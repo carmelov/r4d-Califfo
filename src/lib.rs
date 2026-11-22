@@ -1,0 +1,239 @@
+// src/lib.rs
+// Libreria core di r4d-Califfo
+
+#![allow(non_snake_case)]
+
+pub mod ui;
+pub mod constants;
+pub mod models;
+pub mod clf_io;
+pub mod math_engine;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::f64::consts::PI;
+
+    #[test]
+    fn test_struttura_base() {
+        // Verifica che i default siano allineati ad Azzera_dati() del C#
+        let geom = models::Geometria::default();
+        assert_eq!(geom.teoria, constants::TERZAGHI);
+        // Valori da Azzera_dati(): Bfond=100, Lfond=200, Hfond=50 (cm)
+        assert_eq!(geom.Bfond, 100.0);
+        assert_eq!(geom.Lfond, 200.0);
+        assert_eq!(geom.Hfond, 50.0);
+    }
+
+    #[test]
+    fn test_costanti() {
+        assert_eq!(constants::TERZAGHI, 0);
+        assert_eq!(constants::MEYERHOF, 1);
+        assert_eq!(constants::BRINCH70, 2);
+        assert_eq!(constants::VESIC, 3);
+        assert_eq!(constants::EC7, 4);
+        assert_eq!(constants::NMAXSTR, 5);
+        assert_eq!(constants::NMAXCOMB, 50);
+    }
+
+    #[test]
+    fn test_nc_terzaghi_drenato() {
+        // fi = 25° = 0.4363 rad
+        let fi = 25.0 * PI / 180.0;
+        let nc_val = math_engine::Nc(fi, constants::TERZAGHI);
+        // Nc Terzaghi fi=25° = (Nq-1)/tan(fi) ≈ 25.13
+        assert!((nc_val - 25.13).abs() < 0.1, "Nc Terzaghi fi=25°: {}", nc_val);
+    }
+
+    #[test]
+    fn test_nq_terzaghi_drenato() {
+        let fi = 25.0 * PI / 180.0;
+        let nq_val = math_engine::Nq(fi, constants::TERZAGHI);
+        // Nq Terzaghi fi=25° ≈ 12.72
+        assert!((nq_val - 12.72).abs() < 0.1, "Nq Terzaghi fi=25°: {}", nq_val);
+    }
+
+    #[test]
+    fn test_ny_terzaghi_drenato() {
+        let fi = 25.0 * PI / 180.0;
+        let ctx = math_engine::CalcContext::default();
+        let ny_res = math_engine::Ny(fi, constants::TERZAGHI, constants::STANDARD, &ctx);
+        // Ny Terzaghi fi=25° da interpolazione tabella ≈ 10.28
+        assert!((ny_res.value - 10.28).abs() < 0.1, "Ny Terzaghi fi=25°: {}", ny_res.value);
+        assert!(ny_res.warnings.is_empty());
+    }
+
+    #[test]
+    fn test_nc_non_drenato() {
+        let fi = 0.0;
+        let nc_val = math_engine::Nc(fi, constants::TERZAGHI);
+        // Nc Terzaghi non drenato = 1.5*PI + 1 = 5.71
+        assert!((nc_val - 5.712).abs() < 0.01, "Nc Terzaghi non drenato: {}", nc_val);
+    }
+
+    #[test]
+    fn test_qlim_terzaghi() {
+        let ctx = math_engine::CalcContext::default();
+        let mut inp = models::QLimiteInput::default();
+        inp.teoria = constants::TERZAGHI;
+        inp.Bv = 1.0;
+        inp.Lv = 2.0;
+        inp.Be = 1.0;
+        inp.Le = 2.0;
+        inp.D = 0.5;
+        inp.q = 9.0;
+        inp.gamma2 = 18.0;
+        inp.fi = 25.0 * PI / 180.0;
+        inp.C = 20.0;
+        inp.N = 1000.0;
+
+        let qlim_val = math_engine::Qlim(&inp, &ctx);
+        assert!(qlim_val > 0.0, "Qlim Terzaghi: {}", qlim_val);
+    }
+
+
+    #[test]
+    fn test_validazione_csharp_terzaghi_25gradi() {
+        use std::f64::consts::PI;
+    
+        // Valori di riferimento da CALIFFO 1.7.0.0 C# per Val-TRZ_1a_DR.clf
+        let fi = 25.0 * PI / 180.0;
+        let nc_ref = 25.135;
+        let nq_ref = 12.720;
+        let ny_ref = 10.280;
+
+        let nc_val = math_engine::Nc(fi, constants::TERZAGHI);
+        let nq_val = math_engine::Nq(fi, constants::TERZAGHI);
+        let ctx = math_engine::CalcContext::default();
+        let ny_res = math_engine::Ny(fi, constants::TERZAGHI, constants::STANDARD, &ctx);
+
+        // Tolleranza di 0.001 (3 decimali) per validazione scientifica
+        assert!(
+            (nc_val - nc_ref).abs() < 0.001,
+            "Nc: Rust={}, C#={}", nc_val, nc_ref
+        );
+        assert!(
+            (nq_val - nq_ref).abs() < 0.001,
+            "Nq: Rust={}, C#={}", nq_val, nq_ref
+        );
+        assert!(
+            (ny_res.value - ny_ref).abs() < 0.001,
+            "Ny: Rust={}, C#={}", ny_res.value, ny_ref
+        );
+        assert!(ny_res.warnings.is_empty());
+    }
+
+    #[test]
+    fn test_qlim_terzaghi_nastriforme() {
+        let ctx = math_engine::CalcContext::default();
+        let mut inp = models::QLimiteInput::default();
+    
+        inp.teoria = constants::TERZAGHI;
+        inp.ennegamma = constants::STANDARD;
+        inp.punz = false;
+        inp.sisma = 0;
+    
+        // Val-TRZ_1a_DR.clf (unità interne C#: cm, daN, daN/cm²)
+        inp.Bv = 120.0;
+        inp.Lv = 10000.0;
+        inp.Be = 120.0;
+        inp.Le = 10000.0;
+        inp.D = 120.0;
+    
+        inp.fi = 25.0 * PI / 180.0;
+        inp.C = 0.2;
+        inp.gamma2 = 0.0018;
+        inp.q = 0.0018 * 120.0;
+        inp.N = 0.0;
+        inp.Vx = 0.0;
+        inp.Vy = 0.0;
+        inp.Mx = 0.0;
+        inp.My = 0.0;
+
+        let qlim_val = math_engine::Qlim(&inp, &ctx);
+    
+        // qult atteso: 888.48 kPa = 8.8848 daN/cm²
+        let qult_ref = 8.8848;
+    
+        assert!(
+            (qlim_val - qult_ref).abs() < 0.01,
+            "qult: Rust={} daN/cm², C#=8.8848 daN/cm²",
+            qlim_val
+        );
+    }
+
+    #[test]
+    fn test_pipeline_end_to_end_val_trz_1a_dr() {
+        use crate::models::CaliffoProject;
+        use std::path::Path;
+        
+        // Carica il file .clf di validazione
+        let path = Path::new("Esempi validazione/Val-TRZ_1a_DR.clf");
+        if !path.exists() {
+            println!("File di test non trovato, skip del test");
+            println!("Copia Val-TRZ_1a_DR.clf nella cartella 'Esempi validazione/'");
+            return;
+        }
+        
+        let project = CaliffoProject::load(path).expect("Errore caricamento file .clf");
+        let mut warnings = Vec::new();
+        
+        // Prepara l'input con la pipeline completa (Riempi_input)
+        let inp = math_engine::riempi_input(
+            &project.gf,
+            &project.soll_st,
+            0, // prima combinazione (numsoll = 0)
+            project.gf.teoria,
+            &project.m,
+            &mut warnings,
+        );
+        
+        // Calcola Qlim con il motore Rust
+        let ctx = math_engine::CalcContext::default();
+        let qlim = math_engine::Qlim(&inp, &ctx);
+        
+        // Valori di riferimento da CALIFFO 1.7.0.0 C# per Val-TRZ_1a_DR.clf
+        // (fondazione nastriforme, Terzaghi, drenata, fi=25°, c=0.2 daN/cm², γ=0.0018 daN/cm³)
+        // qult atteso: 888.48 kPa = 8.8848 daN/cm² (unità interne C#)
+        let qult_ref = 8.8848;
+        
+        println!("=== Test Pipeline End-to-End ===");
+        println!("File: Val-TRZ_1a_DR.clf");
+        println!("Teoria: Terzaghi (drenata)");
+        println!("Bfond={} cm, Lfond={} cm, Hfond={} cm", project.gf.Bfond, project.gf.Lfond, project.gf.Hfond);
+        println!("gamman[0]={} daN/cm³, fi[0]={}°, c[0]={} daN/cm²", 
+                project.gf.str.gamman[0], project.gf.str.fi[0], project.gf.str.c[0]);
+        println!("qult calcolato (Rust): {} daN/cm²", qlim);
+        println!("qult atteso (C#):      {} daN/cm²", qult_ref);
+        println!("Differenza:            {} daN/cm²", (qlim - qult_ref).abs());
+        if !warnings.is_empty() {
+            println!("Warnings (magagne):");
+            for w in &warnings {
+                println!("  - {}", w);
+            }
+        }
+        
+        // Tolleranza: 0.1 daN/cm² (circa 10 kPa, ~1% del valore)
+        assert!(
+            (qlim - qult_ref).abs() < 0.1,
+            "qult: Rust={} daN/cm², C#={} daN/cm², diff={}",
+            qlim, qult_ref, (qlim - qult_ref).abs()
+        );
+        
+        // Verifica anche i fattori Nc, Nq, Ny
+        let fi = 25.0 * std::f64::consts::PI / 180.0;
+        let nc = math_engine::Nc(fi, constants::TERZAGHI);
+        let nq = math_engine::Nq(fi, constants::TERZAGHI);
+        let ny_res = math_engine::Ny(fi, constants::TERZAGHI, constants::STANDARD, &ctx);
+        
+        println!("\nFattori capacità portante:");
+        println!("Nc = {} (atteso: 25.135)", nc);
+        println!("Nq = {} (atteso: 12.720)", nq);
+        println!("Ny = {} (atteso: 10.280)", ny_res.value);
+        
+        assert!((nc - 25.135).abs() < 0.001, "Nc: {} vs 25.135", nc);
+        assert!((nq - 12.720).abs() < 0.001, "Nq: {} vs 12.720", nq);
+        assert!((ny_res.value - 10.280).abs() < 0.001, "Ny: {} vs 10.280", ny_res.value);
+    }
+
+}

@@ -1,0 +1,21 @@
+[package]
+name = "r4d-califfo"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "r4d-califfo"
+path = "src/main.rs"
+
+[lib]
+name = "r4d_califfo"
+path = "src/lib.rs"
+
+[dependencies]
+# UI framework
+egui = "0.30"
+eframe = "0.30"
+rfd = "0.14"
+
+# Per il parsing dei file .clf (già usato)
+# (aggiungi altre dipendenze se servono)

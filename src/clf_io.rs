@@ -1,0 +1,378 @@
+// src/clf_io.rs
+// Logica di lettura e scrittura dei file .clf
+// Replica esatta dei metodi File_apri() e File_salva() da CaliffoPrinc.cs
+//
+// NOTA CRITICA DI FIDELITÀ: nel C# originale, per i punti di applicazione
+// forza (soll_stpf/soll_sipf/soll_slepf) NON si legge né si scrive 'approccio'.
+// Questo parser Rust riproduce esattamente questo comportamento.
+
+use std::fs;
+use std::io::{self, BufRead, Write, BufWriter};
+use std::path::Path;
+use crate::models::*;
+use crate::constants::*;
+
+impl CaliffoProject {
+    /// Helper per parsare float gestendo il "bug storico" della virgola iniziale
+    /// nelle vecchie versioni del programma (manG)
+    fn parse_f32(line: &str, fix_comma_bug: bool) -> io::Result<f32> {
+        let cleaned = if fix_comma_bug {
+            let trimmed = line.trim();
+            if trimmed.starts_with(',') {
+                &trimmed[1..]
+            } else {
+                trimmed
+            }
+        } else {
+            line.trim()
+        };
+
+        cleaned.parse::<f32>().map_err(|e| {
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!("Errore parsing float '{}': {}", cleaned, e)
+            )
+        })
+    }
+
+    /// Helper per parsare interi
+    fn parse_i32(line: &str) -> io::Result<i32> {
+        line.trim().parse::<i32>().map_err(|e| {
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!("Errore parsing int '{}': {}", line.trim(), e)
+            )
+        })
+    }
+
+    /// Helper per parsare booleani (il C# usa float.Parse(...)!=0 per drenata/punz,
+    /// e int.Parse(...)!=0 per nobeta/azzkv/manual: qui accettiamo entrambi)
+    fn parse_bool_float(line: &str) -> io::Result<bool> {
+        let val = Self::parse_f32(line, false)?;
+        Ok(val != 0.0)
+    }
+
+    fn parse_bool_int(line: &str) -> io::Result<bool> {
+        Ok(Self::parse_i32(line)? != 0)
+    }
+
+    /// Verifica che ci siano abbastanza righe, altrimenti errore EOF esplicito
+    fn check_range(lines: &[String], idx: usize, msg: &str) -> io::Result<()> {
+        if idx >= lines.len() {
+            Err(io::Error::new(io::ErrorKind::UnexpectedEof, format!("EOF prematuro: {}", msg)))
+        } else {
+            Ok(())
+        }
+    }
+
+    /// Legge un blocco di sollecitazioni GLOBALE (statiche/sismiche/SLE/SismaGlobale)
+    /// Struttura: numsoll, poi per ogni comb: n,mx,my,vx,vy, poi approccio
+    fn leggi_sollecitazioni(lines: &[String], idx: &mut usize) -> io::Result<Sollecitazioni> {
+        let mut soll = Sollecitazioni::default();
+        Self::check_range(lines, *idx, "numsoll")?;
+        soll.numsoll = Self::parse_i32(&lines[*idx])?;
+        *idx += 1;
+
+        for k in 0..soll.numsoll as usize {
+            if k < NMAXCOMB {
+                for campo in 0..5 {
+                    Self::check_range(lines, *idx, "valore sollecitazione")?;
+                    let v = Self::parse_f32(&lines[*idx], false)?;
+                    match campo {
+                        0 => soll.N[k] = v,
+                        1 => soll.Mx[k] = v,
+                        2 => soll.My[k] = v,
+                        3 => soll.Vx[k] = v,
+                        _ => soll.Vy[k] = v,
+                    }
+                    *idx += 1;
+                }
+            }
+        }
+        Self::check_range(lines, *idx, "approccio")?;
+        soll.approccio = Self::parse_i32(&lines[*idx])?;
+        *idx += 1;
+        Ok(soll)
+    }
+
+    /// Legge un blocco di sollecitazioni per PUNTO DI APPLICAZIONE FORZA.
+    /// ATENZIONE: come nell'originale C#, qui NON c'è 'approccio'!
+    fn leggi_sollecitazioni_pf(lines: &[String], idx: &mut usize) -> io::Result<Sollecitazioni> {
+        let mut soll = Sollecitazioni::default();
+        Self::check_range(lines, *idx, "numsoll_pf")?;
+        soll.numsoll = Self::parse_i32(&lines[*idx])?;
+        *idx += 1;
+
+        for k in 0..soll.numsoll as usize {
+            if k < NMAXCOMB {
+                for campo in 0..5 {
+                    Self::check_range(lines, *idx, "valore sollecitazione pf")?;
+                    let v = Self::parse_f32(&lines[*idx], false)?;
+                    match campo {
+                        0 => soll.N[k] = v,
+                        1 => soll.Mx[k] = v,
+                        2 => soll.My[k] = v,
+                        3 => soll.Vx[k] = v,
+                        _ => soll.Vy[k] = v,
+                    }
+                    *idx += 1;
+                }
+            }
+        }
+        Ok(soll)
+    }
+
+    /// Scrive un blocco di sollecitazioni globale (con approccio)
+    fn scrivi_sollecitazioni(writer: &mut BufWriter<fs::File>, soll: &Sollecitazioni) -> io::Result<()> {
+        writeln!(writer, "{}", soll.numsoll)?;
+        for k in 0..soll.numsoll as usize {
+            if k < NMAXCOMB {
+                writeln!(writer, "{:.6}", soll.N[k])?;
+                writeln!(writer, "{:.6}", soll.Mx[k])?;
+                writeln!(writer, "{:.6}", soll.My[k])?;
+                writeln!(writer, "{:.6}", soll.Vx[k])?;
+                writeln!(writer, "{:.6}", soll.Vy[k])?;
+            }
+        }
+        writeln!(writer, "{}", soll.approccio)?;
+        Ok(())
+    }
+
+    /// Scrive un blocco di sollecitazioni per punto forza (SENZA approccio, come C#)
+    fn scrivi_sollecitazioni_pf(writer: &mut BufWriter<fs::File>, soll: &Sollecitazioni) -> io::Result<()> {
+        writeln!(writer, "{}", soll.numsoll)?;
+        for k in 0..soll.numsoll as usize {
+            if k < NMAXCOMB {
+                writeln!(writer, "{:.6}", soll.N[k])?;
+                writeln!(writer, "{:.6}", soll.Mx[k])?;
+                writeln!(writer, "{:.6}", soll.My[k])?;
+                writeln!(writer, "{:.6}", soll.Vx[k])?;
+                writeln!(writer, "{:.6}", soll.Vy[k])?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Legge un file .clf (Replica esatta di File_apri() da CaliffoPrinc.cs)
+    pub fn load(path: &Path) -> io::Result<Self> {
+        let file = fs::File::open(path)?;
+        let reader = io::BufReader::new(file);
+        let lines: Vec<String> = reader.lines().collect::<Result<_, _>>()?;
+
+        let mut idx = 0;
+        let mut project = CaliffoProject::default();
+
+        // 1. Versione del file
+        Self::check_range(&lines, idx, "versione")?;
+        let versione = lines[idx].trim().to_string();
+        idx += 1;
+        let inc = match versione.as_str() {
+            "CLF_1.1" => 1,
+            "CLF_1.2" => 2,
+            "CLF_1.3" => 3,
+            _ => return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!("Versione file non supportata: '{}'", versione)
+            )),
+        };
+
+        // 2. Dati generali fondazione
+        project.gf.teoria = Self::parse_i32(&lines[idx])?; idx += 1;
+        project.gf.ennegamma = Self::parse_i32(&lines[idx])?; idx += 1;
+        project.gf.sisma = Self::parse_i32(&lines[idx])?; idx += 1;
+        project.gf.trsisma = Self::parse_i32(&lines[idx])?; idx += 1;
+        project.gf.rdq = Self::parse_f32(&lines[idx], false)?; idx += 1;
+        project.gf.Bfond = Self::parse_f32(&lines[idx], false)?; idx += 1;
+        project.gf.Lfond = Self::parse_f32(&lines[idx], false)?; idx += 1;
+        project.gf.Hfond = Self::parse_f32(&lines[idx], false)?; idx += 1;
+        project.gf.alfap = Self::parse_f32(&lines[idx], false)?; idx += 1;
+        project.gf.alfab = Self::parse_f32(&lines[idx], false)?; idx += 1;
+        project.gf.q0 = Self::parse_f32(&lines[idx], false)?; idx += 1;
+
+        // 3. Stratigrafia (5 strati fissi nel file)
+        for k in 0..NMAXSTR {
+            project.gf.str.gamman[k] = Self::parse_f32(&lines[idx], false)?; idx += 1;
+            project.gf.str.gammas[k] = Self::parse_f32(&lines[idx], false)?; idx += 1;
+            project.gf.str.fi[k] = Self::parse_f32(&lines[idx], false)?; idx += 1;
+            project.gf.str.C[k] = Self::parse_f32(&lines[idx], false)?; idx += 1;
+            project.gf.str.cu[k] = Self::parse_f32(&lines[idx], false)?; idx += 1;
+            project.gf.str.h[k] = Self::parse_f32(&lines[idx], false)?; idx += 1;
+            project.gf.str.Eed[k] = Self::parse_f32(&lines[idx], false)?; idx += 1;
+            project.gf.str.Dr[k] = Self::parse_f32(&lines[idx], false)?; idx += 1;
+        }
+
+        project.gf.str.nstrati = Self::parse_i32(&lines[idx])?; idx += 1;
+        project.gf.pfalda = Self::parse_f32(&lines[idx], false)?; idx += 1;
+        project.gf.drenata = Self::parse_bool_float(&lines[idx])?; idx += 1;
+        project.gf.punz = Self::parse_bool_float(&lines[idx])?; idx += 1;
+        // Il C# legge critpunz con float.Parse(...): manteniamo la coerenza
+        project.gf.critpunz = Self::parse_f32(&lines[idx], false)? as i32; idx += 1;
+
+        // 4. Sollecitazioni Statiche
+        project.soll_st = Self::leggi_sollecitazioni(&lines, &mut idx)?;
+        // 5. Sollecitazioni Sismiche
+        project.soll_si = Self::leggi_sollecitazioni(&lines, &mut idx)?;
+
+        // 6. Sollecitazioni Sismiche Globali (da inc >= 3)
+        if inc >= 3 {
+            project.soll_sg = Self::leggi_sollecitazioni(&lines, &mut idx)?;
+        }
+
+        // 7. Sollecitazioni SLE (da inc >= 2)
+        if inc >= 2 {
+            project.soll_sle = Self::leggi_sollecitazioni(&lines, &mut idx)?;
+        }
+
+        // 8. Vertici poligono generico
+        project.gf.numv = Self::parse_i32(&lines[idx])?; idx += 1;
+        for k in 0..project.gf.numv as usize {
+            if k < 100 {
+                project.gf.x[k] = Self::parse_f32(&lines[idx], false)?; idx += 1;
+                project.gf.y[k] = Self::parse_f32(&lines[idx], false)?; idx += 1;
+            }
+        }
+
+        // 9. Punti di applicazione forza
+        project.gf.numpf = Self::parse_i32(&lines[idx])?; idx += 1;
+        for k in 0..project.gf.numpf as usize {
+            if k < NMAXFRZ {
+                project.gf.xpf[k] = Self::parse_f32(&lines[idx], false)?; idx += 1;
+                project.gf.ypf[k] = Self::parse_f32(&lines[idx], false)?; idx += 1;
+
+                // Carichi statici per punto (SENZA approccio!)
+                project.soll_stpf[k] = Self::leggi_sollecitazioni_pf(&lines, &mut idx)?;
+                // Carichi sismici per punto (SENZA approccio!)
+                project.soll_sipf[k] = Self::leggi_sollecitazioni_pf(&lines, &mut idx)?;
+                // Carichi SLE per punto (da inc >= 2, SENZA approccio!)
+                if inc >= 2 {
+                    project.soll_slepf[k] = Self::leggi_sollecitazioni_pf(&lines, &mut idx)?;
+                }
+            }
+        }
+
+        // 10. Dati sismici sito
+        project.gf.sis.latid = Self::parse_f32(&lines[idx], false)?; idx += 1;
+        project.gf.sis.longit = Self::parse_f32(&lines[idx], false)?; idx += 1;
+        project.gf.sis.cat_terre = Self::parse_i32(&lines[idx])?; idx += 1;
+        project.gf.sis.slu = Self::parse_i32(&lines[idx])?; idx += 1;
+        project.gf.sis.vn = Self::parse_f32(&lines[idx], false)?; idx += 1;
+        project.gf.sis.classe = Self::parse_i32(&lines[idx])?; idx += 1;
+        project.gf.sis.topog = Self::parse_i32(&lines[idx])?; idx += 1;
+        project.gf.sis.st = Self::parse_f32(&lines[idx], false)?; idx += 1;
+        if inc >= 1 {
+            project.gf.sis.khi = Self::parse_f32(&lines[idx], false)?; idx += 1;
+        }
+        project.gf.sis.khk = Self::parse_f32(&lines[idx], false)?; idx += 1;
+        project.gf.sis.kv = Self::parse_f32(&lines[idx], false)?; idx += 1;
+        project.gf.sis.nobeta = Self::parse_bool_int(&lines[idx])?; idx += 1;
+        project.gf.sis.azzkv = Self::parse_bool_int(&lines[idx])?; idx += 1;
+        if inc >= 1 {
+            project.gf.sis.scltkhi = Self::parse_i32(&lines[idx])?; idx += 1;
+        }
+
+        // 11. Calcolo Manuale G (con il fix del bug della virgola!)
+        project.gf.manG.fi = Self::parse_f32(&lines[idx], false)?; idx += 1;
+        project.gf.manG.Eed = Self::parse_f32(&lines[idx], true)?; idx += 1;
+        project.gf.manG.OCR = Self::parse_f32(&lines[idx], true)?; idx += 1;
+        project.gf.manG.alfa = Self::parse_f32(&lines[idx], true)?; idx += 1;
+        project.gf.manG.k0 = Self::parse_f32(&lines[idx], true)?; idx += 1;
+        project.gf.manG.ni = Self::parse_f32(&lines[idx], true)?; idx += 1;
+        project.gf.manG.Es = Self::parse_f32(&lines[idx], true)?; idx += 1;
+        project.gf.manG.G = Self::parse_f32(&lines[idx], true)?; idx += 1;
+        if inc >= 1 {
+            project.gf.manG.manual = Self::parse_bool_int(&lines[idx])?;
+            // idx non viene più incrementato perché è l'ultima lettura
+        }
+        Ok(project)
+    }
+
+    /// Scrive un file .clf (Replica esatta di File_salva() da CaliffoPrinc.cs)
+    /// Salva sempre nella versione più recente (CLF_1.3)
+    pub fn save(&self, path: &Path) -> io::Result<()> {
+        let file = fs::File::create(path)?;
+        let mut writer = BufWriter::new(file);
+
+        writeln!(writer, "CLF_1.3")?;
+
+        writeln!(writer, "{}", self.gf.teoria)?;
+        writeln!(writer, "{}", self.gf.ennegamma)?;
+        writeln!(writer, "{}", self.gf.sisma)?;
+        writeln!(writer, "{}", self.gf.trsisma)?;
+        writeln!(writer, "{:.6}", self.gf.rdq)?;
+        writeln!(writer, "{:.6}", self.gf.Bfond)?;
+        writeln!(writer, "{:.6}", self.gf.Lfond)?;
+        writeln!(writer, "{:.6}", self.gf.Hfond)?;
+        writeln!(writer, "{:.6}", self.gf.alfap)?;
+        writeln!(writer, "{:.6}", self.gf.alfab)?;
+        writeln!(writer, "{:.6}", self.gf.q0)?;
+
+        for k in 0..NMAXSTR {
+            writeln!(writer, "{:.6}", self.gf.str.gamman[k])?;
+            writeln!(writer, "{:.6}", self.gf.str.gammas[k])?;
+            writeln!(writer, "{:.6}", self.gf.str.fi[k])?;
+            writeln!(writer, "{:.6}", self.gf.str.C[k])?;
+            writeln!(writer, "{:.6}", self.gf.str.cu[k])?;
+            writeln!(writer, "{:.6}", self.gf.str.h[k])?;
+            writeln!(writer, "{:.6}", self.gf.str.Eed[k])?;
+            writeln!(writer, "{:.6}", self.gf.str.Dr[k])?;
+        }
+
+        writeln!(writer, "{}", self.gf.str.nstrati)?;
+        writeln!(writer, "{:.6}", self.gf.pfalda)?;
+        writeln!(writer, "{:.6}", if self.gf.drenata { 1.0 } else { 0.0 })?;
+        writeln!(writer, "{:.6}", if self.gf.punz { 1.0 } else { 0.0 })?;
+        writeln!(writer, "{:.6}", self.gf.critpunz)?;
+
+        Self::scrivi_sollecitazioni(&mut writer, &self.soll_st)?;
+        Self::scrivi_sollecitazioni(&mut writer, &self.soll_si)?;
+        Self::scrivi_sollecitazioni(&mut writer, &self.soll_sg)?;
+        Self::scrivi_sollecitazioni(&mut writer, &self.soll_sle)?;
+
+        writeln!(writer, "{}", self.gf.numv)?;
+        for k in 0..self.gf.numv as usize {
+            if k < 100 {
+                writeln!(writer, "{:.6}", self.gf.x[k])?;
+                writeln!(writer, "{:.6}", self.gf.y[k])?;
+            }
+        }
+
+        writeln!(writer, "{}", self.gf.numpf)?;
+        for k in 0..self.gf.numpf as usize {
+            if k < NMAXFRZ {
+                writeln!(writer, "{:.6}", self.gf.xpf[k])?;
+                writeln!(writer, "{:.6}", self.gf.ypf[k])?;
+                // SENZA approccio, come nell'originale C#
+                Self::scrivi_sollecitazioni_pf(&mut writer, &self.soll_stpf[k])?;
+                Self::scrivi_sollecitazioni_pf(&mut writer, &self.soll_sipf[k])?;
+                Self::scrivi_sollecitazioni_pf(&mut writer, &self.soll_slepf[k])?;
+            }
+        }
+
+        writeln!(writer, "{:.6}", self.gf.sis.latid)?;
+        writeln!(writer, "{:.6}", self.gf.sis.longit)?;
+        writeln!(writer, "{}", self.gf.sis.cat_terre)?;
+        writeln!(writer, "{}", self.gf.sis.slu)?;
+        writeln!(writer, "{:.6}", self.gf.sis.vn)?;
+        writeln!(writer, "{}", self.gf.sis.classe)?;
+        writeln!(writer, "{}", self.gf.sis.topog)?;
+        writeln!(writer, "{:.6}", self.gf.sis.st)?;
+        writeln!(writer, "{:.6}", self.gf.sis.khi)?;
+        writeln!(writer, "{:.6}", self.gf.sis.khk)?;
+        writeln!(writer, "{:.6}", self.gf.sis.kv)?;
+        writeln!(writer, "{}", if self.gf.sis.nobeta { 1 } else { 0 })?;
+        writeln!(writer, "{}", if self.gf.sis.azzkv { 1 } else { 0 })?;
+        writeln!(writer, "{}", self.gf.sis.scltkhi)?;
+
+        writeln!(writer, "{:.6}", self.gf.manG.fi)?;
+        writeln!(writer, "{:.6}", self.gf.manG.Eed)?;
+        writeln!(writer, "{:.6}", self.gf.manG.OCR)?;
+        writeln!(writer, "{:.6}", self.gf.manG.alfa)?;
+        writeln!(writer, "{:.6}", self.gf.manG.k0)?;
+        writeln!(writer, "{:.6}", self.gf.manG.ni)?;
+        writeln!(writer, "{:.6}", self.gf.manG.Es)?;
+        writeln!(writer, "{:.6}", self.gf.manG.G)?;
+        writeln!(writer, "{}", if self.gf.manG.manual { 1 } else { 0 })?;
+
+        Ok(())
+    }
+}
