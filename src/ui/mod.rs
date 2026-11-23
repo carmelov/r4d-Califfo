@@ -1,7 +1,5 @@
-// src/ui/mod.rs
-// Modulo UI di r4d-Califfo
-// Replica il layout dell'originale CALIFFO 1.7.0.0
-
 pub mod app;
+pub mod sup_rottura;
+pub mod unita_misura;
 
 pub use app::CaliffoApp;

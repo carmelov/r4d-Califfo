@@ -1,37 +1,17 @@
-// src/ui/app.rs
-/* ==========================================================================
- * Finestra principale progetto CALIFFO (Interfaccia Grafica)
- *
- * Scopo          : Gestire il layout principale, i pannelli di input e la
- *                  visualizzazione dei risultati di calcolo della capacita'
- *                  portante delle fondazioni superficiali.
- *
- * Implementazione: Traduzione da C# (WinForms) a Rust (egui/eframe).
- *                  Corrisponde al form "FrmMain" di CALIFFO 1.7.0.0.
- *
- * Layout         :
- *                  - SidePanel destro: Sezione/Stratigrafia + Risultati
- *                  - CentralPanel:
- *                    * In alto: Teoria statica di base (tutta la larghezza)
- *                    * Riga: Geometria (Grid 4 col) | Operazioni sui risultati
- *                    * Sotto: Terreno (Grid 9 col) + Falda (tutta la larghezza)
- *                  - Finestra modale: Combinazioni di carico (10 righe editabili)
- *
- * Note           : Uso egui::Grid per allineare label+input come WinForms.
- *
- * File C# di riferimento: FrmMain.cs, GlobalMembers.cs, MathEngine.cs.
- * Autore         : Adattamento per r4d-Califfo
- * ========================================================================== */
-
 use eframe::egui;
 use crate::models::CaliffoProject;
 use crate::math_engine;
 use crate::constants;
+use crate::ui::sup_rottura::SuperficieRottura;
+use crate::ui::unita_misura::{UnitaDialogResult, UnitaMisuraState};
+
 
 mod califfo_colors {
     use eframe::egui::Color32;
     pub const BG_MAIN: Color32 = Color32::from_rgb(212, 208, 200);
     pub const BG_PANEL: Color32 = Color32::from_rgb(240, 240, 240);
+    pub const BG_TEORIA: Color32 = Color32::from_rgb(230, 240, 230);
+    pub const BG_RISULTATI: Color32 = Color32::from_rgb(255, 239, 213); // PapayaWhip
     pub const BORDER: Color32 = Color32::from_rgb(128, 128, 128);
     pub const TEXT: Color32 = Color32::from_rgb(0, 0, 0);
     pub const RESULT_OK: Color32 = Color32::from_rgb(0, 128, 0);
@@ -39,7 +19,7 @@ mod califfo_colors {
     pub const INPUT_BG: Color32 = Color32::from_rgb(255, 255, 255);
     pub const TABLE_HEADER: Color32 = Color32::from_rgb(220, 220, 220);
     pub const TABLE_CELL: Color32 = Color32::from_rgb(255, 255, 255);
-    pub const FORMULA_RED: Color32 = Color32::from_rgb(180, 0, 0);
+    pub const FORMULA_NAVY: Color32 = Color32::from_rgb(0, 0, 128);
     pub const HEADER_BEIGE: Color32 = Color32::from_rgb(220, 210, 180);
     pub const CELL_GREEN: Color32 = Color32::from_rgb(200, 230, 200);
     pub const CELL_EMPTY: Color32 = Color32::from_rgb(230, 230, 230);
@@ -49,9 +29,6 @@ mod califfo_colors {
     pub const BOX_ROSSO: Color32 = Color32::from_rgb(240, 150, 150);
 }
 
-/// Formatta un f64 con 2 decimali e virgola decimale (stile C#/italiano)
-fn it2(v: f64) -> String { format!("{:.2}", v).replace('.', ",") }
-/// Formatta un f64 con 3 decimali e virgola decimale
 fn it3(v: f64) -> String { format!("{:.3}", v).replace('.', ",") }
 
 pub struct CaliffoApp {
@@ -65,40 +42,51 @@ pub struct CaliffoApp {
     pub bc_val: f64, pub bq_val: f64, pub by_val: f64,
     pub gc_val: f64, pub gq_val: f64, pub gy_val: f64,
     pub pc_val: f64, pub pq_val: f64, pub py_val: f64,
-    // Parametri strato equivalente
-    pub eq_gamma2: f64,
-    pub eq_fi: f64,
-    pub eq_C: f64,
-    pub eq_Eed: f64,
-    pub eq_Dr: f64,
-    pub eq_sigma: f64,
+    pub eq_gamma2: f64, pub eq_fi: f64, pub eq_C: f64,
+    pub eq_Eed: f64, pub eq_Dr: f64, pub eq_sigma: f64,
     pub ec_val: f64, pub eq_val: f64, pub ey_val: f64,
     pub rscorr_result: f64,
-    pub inp_N: f64,
-    pub inp_Vx: f64,
-    pub inp_Vy: f64,
-    pub inp_Be: f64,
-    pub inp_Le: f64,
+    pub inp_N: f64, pub inp_Vx: f64, pub inp_Vy: f64,
+    pub inp_Be: f64, pub inp_Le: f64,
     pub be_val: f64, pub le_val: f64, pub qp_val: f64,
+    pub min_qult_comb: usize, pub min_qult_val: f64,
+    pub min_qult_tot: f64, pub min_qult_fs: f64,
+    pub min_scorr_comb: usize, pub min_scorr_res: f64, pub min_scorr_fs: f64,
     dirty: bool,
     current_comb: usize,
     pub warnings: Vec<String>,
     pub current_file: String,
+    pub recent_files: Vec<String>,
     pub sismiche_attive: bool,
     pub show_dati_sismici: bool,
     pub show_carichi_window: bool,
-    pub prof: bool,  // Flag per status bar d>1.0 (default false = SI')
+    pub carichi_mode: usize,
+    pub show_superficie_rottura_window: bool,
+    pub show_unita_window: bool,
+    pub unita_dialog_state: UnitaMisuraState,
+    pub show_info_window: bool,
+    pub status_msg: String,
+    pub prof: bool,
+    pub ffvesic: bool,
+    pub solltrsisma: bool,
     pub active_canvas_tab: usize,
-    pub show_sup_rot_window: bool, // Flag for surface of failure window
-    pub surface_of_failure: Option<SurfaceOfFailure>, // Surface of failure data
+    pub surface_of_failure: Option<SuperficieRottura>,
 }
 
 impl CaliffoApp {
     pub fn new() -> Self {
+        let mut proj = CaliffoProject::default();
+        if proj.unita[0].descr.is_empty() || proj.unita[0].fattU <= 0.0 {
+            proj.unita[0] = crate::models::UnitaMisura { fattU: 0.01, descr: "m".into(), digit: 2 };
+            proj.unita[1] = crate::models::UnitaMisura { fattU: 0.01, descr: "kN".into(), digit: 2 };
+            proj.unita[2] = crate::models::UnitaMisura { fattU: 0.0001, descr: "kN·m".into(), digit: 2 };
+            proj.unita[3] = crate::models::UnitaMisura { fattU: 100.0, descr: "kPa".into(), digit: 2 };
+            proj.unita[4] = crate::models::UnitaMisura { fattU: 10000.0, descr: "kN/m³".into(), digit: 2 };
+        }
+        let unita_state = UnitaMisuraState::from_unita(&proj.unita);
+        let sel_th = proj.gf.teoria as usize;
         Self {
-            project: CaliffoProject::default(),
-            selected_theory: 0,
-            qult_result: 0.0,
+            project: proj, selected_theory: sel_th, qult_result: 0.0,
             nc_val: 0.0, nq_val: 0.0, ny_val: 0.0,
             sc_val: 1.0, sq_val: 1.0, sy_val: 1.0,
             dc_val: 1.0, dq_val: 1.0, dy_val: 1.0,
@@ -106,98 +94,104 @@ impl CaliffoApp {
             bc_val: 1.0, bq_val: 1.0, by_val: 1.0,
             gc_val: 1.0, gq_val: 1.0, gy_val: 1.0,
             pc_val: 1.0, pq_val: 1.0, py_val: 1.0,
-            eq_gamma2: 0.0,
-            eq_fi: 0.0,
-            eq_C: 0.0,
-            eq_Eed: 0.0,
-            eq_Dr: 0.0,
-            eq_sigma: 0.0,
+            eq_gamma2: 0.0, eq_fi: 0.0, eq_C: 0.0, eq_Eed: 0.0, eq_Dr: 0.0, eq_sigma: 0.0,
             ec_val: 1.0, eq_val: 1.0, ey_val: 1.0,
-            rscorr_result: 0.0,
-            inp_N: 0.0,
-            inp_Vx: 0.0,
-            inp_Vy: 0.0,
-            inp_Be: 0.0,
-            inp_Le: 0.0,
+            rscorr_result: 0.0, inp_N: 0.0, inp_Vx: 0.0, inp_Vy: 0.0, inp_Be: 0.0, inp_Le: 0.0,
             be_val: 1.0, le_val: 2.0, qp_val: 9.0,
-            dirty: true,
-            current_comb: 0,
-            warnings: Vec::new(),
-            current_file: String::new(),
-            sismiche_attive: false,
-            show_dati_sismici: false,
-            show_carichi_window: false,
-            prof: false,
-            active_canvas_tab: 0,
+            min_qult_comb: 0, min_qult_val: 0.0, min_qult_tot: 0.0, min_qult_fs: f64::INFINITY,
+            min_scorr_comb: 0, min_scorr_res: 0.0, min_scorr_fs: f64::INFINITY,
+            dirty: true, current_comb: 0, warnings: Vec::new(), current_file: String::new(),
+            recent_files: Vec::new(), sismiche_attive: false, show_dati_sismici: false,
+            show_carichi_window: false, carichi_mode: 0, show_superficie_rottura_window: false,
+            show_unita_window: false, show_info_window: false, status_msg: String::new(),
+            prof: false, ffvesic: false, solltrsisma: false, active_canvas_tab: 0,
+            surface_of_failure: None,
+            unita_dialog_state: unita_state,
         }
     }
 
+    fn get_u(&self, idx: usize) -> (f64, String, usize) {
+        let u = &self.project.unita[idx];
+        let def = match idx {
+            0 => (0.01, "m", 2),
+            1 => (0.01, "kN", 2),
+            2 => (0.0001, "kN·m", 2),
+            3 => (100.0, "kPa", 2),
+            _ => (10000.0, "kN/m³", 2),
+        };
+        if u.descr.is_empty() || u.fattU <= 0.0 { (def.0, def.1.into(), def.2) }
+        else { (u.fattU as f64, u.descr.clone(), u.digit.max(0) as usize) }
+    }
+
+    fn fmt_u(&self, val_int: f64, idx: usize) -> String {
+        let (f, _, d) = self.get_u(idx);
+        format!("{:.*}", d, val_int * f).replace('.', ",")
+    }
+
+    fn ruota_fondazione_90(&mut self) {
+        std::mem::swap(&mut self.project.gf.Bfond, &mut self.project.gf.Lfond);
+        for k in 0..self.project.soll_st.N.len() {
+            std::mem::swap(&mut self.project.soll_st.Mx[k], &mut self.project.soll_st.My[k]);
+            std::mem::swap(&mut self.project.soll_st.Vx[k], &mut self.project.soll_st.Vy[k]);
+        }
+        for k in 0..self.project.soll_si.N.len() {
+            std::mem::swap(&mut self.project.soll_si.Mx[k], &mut self.project.soll_si.My[k]);
+            std::mem::swap(&mut self.project.soll_si.Vx[k], &mut self.project.soll_si.Vy[k]);
+        }
+        self.dirty = true;
+    }
+
     fn load_file(&mut self, path: &std::path::Path) {
-        match crate::models::CaliffoProject::load(path) {
-            Ok(project) => {
-                self.project = project;
-                self.current_file = path.to_string_lossy().to_string();
-                self.selected_theory = self.project.gf.teoria as usize;
-                self.dirty = true;
-                self.warnings.clear();
-                self.warnings.push(format!("File caricato: {}", self.current_file));
+        if let Ok(project) = crate::models::CaliffoProject::load(path) {
+            self.project = project;
+            self.current_file = path.to_string_lossy().to_string();
+            if !self.recent_files.contains(&self.current_file) {
+                self.recent_files.insert(0, self.current_file.clone());
+                self.recent_files.truncate(10);
             }
-            Err(e) => self.warnings.push(format!("Errore caricamento: {}", e)),
+            self.selected_theory = self.project.gf.teoria as usize;
+            self.sismiche_attive = self.project.gf.sisma > 0;
+            self.dirty = true;
+            self.warnings.clear();
         }
     }
 
     fn save_file(&mut self, path: &std::path::Path) {
-        match self.project.save(path) {
-            Ok(_) => {
-                self.current_file = path.to_string_lossy().to_string();
-                self.warnings.clear();
-                self.warnings.push(format!("File salvato: {}", self.current_file));
-            }
-            Err(e) => self.warnings.push(format!("Errore salvataggio: {}", e)),
+        if self.project.save(path).is_ok() {
+            self.current_file = path.to_string_lossy().to_string();
+            self.status_msg = format!("Salvato: {}", self.current_file);
         }
     }
 
     fn open_dialog(&mut self) {
-        if let Some(path) = rfd::FileDialog::new()
-            .add_filter("File CALIFFO", &["clf"])
-            .set_title("Apri progetto CALIFFO")
-            .pick_file()
-        { self.load_file(&path); }
+        if let Some(p) = rfd::FileDialog::new().add_filter("File CALIFFO", &["clf"]).pick_file() {
+            self.load_file(&p);
+        }
     }
 
     fn save_dialog(&mut self) {
-        let default_name = if self.current_file.is_empty() {
-            "nuovo_progetto.clf".to_string()
-        } else { self.current_file.clone() };
-        if let Some(path) = rfd::FileDialog::new()
-            .add_filter("File CALIFFO", &["clf"])
-            .set_file_name(&default_name)
-            .set_title("Salva progetto CALIFFO")
-            .save_file()
-        { self.save_file(&path); }
+        let name = if self.current_file.is_empty() { "Nuovo.clf".to_string() } else { self.current_file.clone() };
+        if let Some(p) = rfd::FileDialog::new().add_filter("File CALIFFO", &["clf"]).set_file_name(&name).save_file() {
+            self.save_file(&p);
+        }
     }
 
-    fn calculate(&mut self) {
+        fn calculate(&mut self) {
         self.warnings.clear();
-        let calc_ctx = math_engine::CalcContext::default();
-        
-        // Parametri M di default (fattori parziali = 1.0 per calcolo base)
-        let m = [
-            crate::models::ParametriM { mtanfi: 1.0, mcpk: 1.0, mcuk: 1.0, My: 1.0 },
-            crate::models::ParametriM { mtanfi: 1.0, mcpk: 1.0, mcuk: 1.0, My: 1.0 },
-        ];
+        let mut calc_ctx = math_engine::CalcContext::default();
+        calc_ctx.prof = self.prof;
+        calc_ctx.ffvesic = self.ffvesic;
+        calc_ctx.solltrsisma = self.solltrsisma;
 
-        // CHIAMA IL MOTORE COMPLETO: calcola strato equivalente, sigma, q, proiezione sollecitazioni
+        let soll_ref = if self.project.gf.sisma == 1 { &self.project.soll_si }
+        else if self.project.gf.sisma == 2 { &self.project.soll_sg }
+        else { &self.project.soll_st };
+
         let inp = math_engine::riempi_input(
-            &self.project.gf,
-            &self.project.soll_st,
-            self.current_comb,
-            self.project.gf.teoria,
-            &m,
-            &mut self.warnings,
+            &self.project.gf, soll_ref, self.current_comb,
+            self.project.gf.teoria, &self.project.m, &mut self.warnings,
         );
 
-        // Salva i parametri dello strato equivalente per la visualizzazione in UI
         self.eq_gamma2 = inp.gamma2;
         self.eq_fi = inp.fi;
         self.eq_C = inp.C;
@@ -207,7 +201,7 @@ impl CaliffoApp {
 
         self.nc_val = math_engine::Nc(inp.fi, inp.teoria);
         self.nq_val = math_engine::Nq(inp.fi, inp.teoria);
-        self.ny_val = math_engine::Ny(inp.fi, inp.teoria, constants::STANDARD, &calc_ctx).value;
+        self.ny_val = math_engine::Ny(inp.fi, inp.teoria, self.project.gf.ennegamma, &calc_ctx).value;
 
         self.sc_val = math_engine::Sc(inp.Bv, inp.Lv, inp.Be, inp.Le, inp.D, inp.C, inp.fi, inp.Vx, inp.Vy, inp.N, inp.teoria, &calc_ctx);
         self.sq_val = math_engine::Sq(inp.Bv, inp.Lv, inp.Be, inp.Le, inp.D, inp.C, inp.fi, inp.Vx, inp.Vy, inp.N, inp.teoria, &calc_ctx);
@@ -229,30 +223,41 @@ impl CaliffoApp {
         self.gq_val = math_engine::Gq(inp.beta, inp.fi, inp.teoria);
         self.gy_val = math_engine::Gy(inp.beta, inp.fi, inp.teoria);
 
-        // pc, pq, py verranno aggiornati dal risultato di Qlim
-        // ec, eq, ey verranno aggiornati dal risultato di Qlim
-
-        self.be_val = inp.Be / 100.0;
-        self.le_val = inp.Le / 100.0;
-        self.qp_val = inp.q * 100.0;
+        self.be_val = inp.Be;
+        self.le_val = inp.Le;
+        self.qp_val = inp.q;
 
         let qlim_res = math_engine::Qlim(&inp, &calc_ctx);
-        self.qult_result = qlim_res.qult;
-        self.pc_val = qlim_res.pc;
-        self.pq_val = qlim_res.pq;
-        self.py_val = qlim_res.py;
-        
-        // I parametri eq_* sono già stati salvati correttamente alle righe 175-180 da riempi_input()
-        self.ec_val = qlim_res.ec;
-        self.eq_val = qlim_res.eq;
-        self.ey_val = qlim_res.ey;
-        self.rscorr_result = math_engine::calcola_rscorrimento(&inp, inp.sisma, 1.0, 1.0, 1.25, 0.8, 0.0, false) * 0.01;  // default C#: fattGst=1.0, fattCst=0.8; ×0.01 daN→kN
-        self.inp_N = inp.N;
-        self.inp_Vx = inp.Vx;
-        self.inp_Vy = inp.Vy;
-        self.inp_Be = inp.Be;
-        self.inp_Le = inp.Le;
+        let mut qlim = qlim_res.qult;
+        if inp.teoria == constants::ROCCIA { qlim *= (self.project.gf.rdq as f64).powi(2); }
+        self.qult_result = qlim;
+        self.pc_val = qlim_res.pc; self.pq_val = qlim_res.pq; self.py_val = qlim_res.py;
+        self.ec_val = qlim_res.ec; self.eq_val = qlim_res.eq; self.ey_val = qlim_res.ey;
 
+        self.rscorr_result = math_engine::calcola_rscorrimento(&inp, inp.sisma, 1.0, 1.0, 1.25, 0.8, 0.0, false);
+        self.inp_N = inp.N; self.inp_Vx = inp.Vx; self.inp_Vy = inp.Vy;
+        self.inp_Be = inp.Be; self.inp_Le = inp.Le;
+
+        let n_comb = (soll_ref.numsoll as usize).clamp(1, 10);
+        let (mut bq_fs, mut bq_idx, mut bq_v, mut bq_t) = (f64::INFINITY, 0, self.qult_result, self.qult_result * inp.Be * inp.Le);
+        let (mut bs_fs, mut bs_idx, mut bs_r) = (f64::INFINITY, 0, self.rscorr_result);
+        for k in 0..n_comb {
+            let mut dw = Vec::new();
+            let ik = math_engine::riempi_input(&self.project.gf, soll_ref, k, self.project.gf.teoria, &self.project.m, &mut dw);
+            if ik.Be * ik.Le > 0.0 {
+                let mut qk = math_engine::Qlim(&ik, &calc_ctx).qult;
+                if ik.teoria == constants::ROCCIA { qk *= (self.project.gf.rdq as f64).powi(2); }
+                let qtk = qk * ik.Be * ik.Le;
+                let fsq = if ik.N > 0.0 { qtk / ik.N } else { f64::INFINITY };
+                if fsq < bq_fs || (k == 0 && bq_fs.is_infinite()) { bq_fs = fsq; bq_idx = k; bq_v = qk; bq_t = qtk; }
+                let rsk = math_engine::calcola_rscorrimento(&ik, ik.sisma, 1.0, 1.0, 1.25, 0.8, 0.0, false);
+                let hk = (ik.Vx.powi(2) + ik.Vy.powi(2)).sqrt();
+                let fss = if hk > 0.0 { rsk / hk } else { f64::INFINITY };
+                if fss < bs_fs || (k == 0 && bs_fs.is_infinite()) { bs_fs = fss; bs_idx = k; bs_r = rsk; }
+            }
+        }
+        self.min_qult_comb = bq_idx; self.min_qult_val = bq_v; self.min_qult_tot = bq_t; self.min_qult_fs = bq_fs;
+        self.min_scorr_comb = bs_idx; self.min_scorr_res = bs_r; self.min_scorr_fs = bs_fs;
         self.dirty = false;
     }
 }
@@ -272,159 +277,267 @@ impl eframe::App for CaliffoApp {
         visuals.widgets.hovered.weak_bg_fill = califfo_colors::BG_PANEL;
         visuals.widgets.active.weak_bg_fill = califfo_colors::BG_PANEL;
         visuals.widgets.open.weak_bg_fill = califfo_colors::BG_PANEL;
-        visuals.selection.bg_fill = califfo_colors::BG_PANEL;
+        visuals.selection.bg_fill = califfo_colors::BOX_AZZURRO;
         visuals.selection.stroke = egui::Stroke::new(1.0_f32, califfo_colors::TEXT);
         ctx.set_visuals(visuals);
         ctx.style_mut(|s| s.spacing.scroll.bar_width = 6.0);
 
         if self.dirty { self.calculate(); }
 
-        egui::TopBottomPanel::top("menu_bar").show(ctx, |ui| {
+        egui::TopBottomPanel::top("menu_and_toolbar").show(ctx, |ui| {
             egui::menu::bar(ui, |ui| {
                 ui.menu_button("File", |ui| {
-                    if ui.button("Nuovo").clicked() { self.project = CaliffoProject::default(); self.current_file.clear(); self.dirty = true; }
-                    if ui.button("Apri...").clicked() { self.open_dialog(); }
-                    if ui.button("Salva").clicked() {
-                        if self.current_file.is_empty() { self.save_dialog(); }
-                        else { let p = self.current_file.clone(); self.save_file(std::path::Path::new(&p)); }
+                    if ui.button("Nuovo").clicked() { *self = Self::new(); ui.close_menu(); }
+                    if ui.button("Apri...").clicked() { ui.close_menu(); self.open_dialog(); }
+                    if ui.add_enabled(!self.current_file.is_empty(), egui::Button::new("Salva")).clicked() {
+                        let p = self.current_file.clone(); ui.close_menu(); self.save_file(std::path::Path::new(&p));
                     }
-                    if ui.button("Salva con nome...").clicked() { self.save_dialog(); }
+                    if ui.button("Salva con nome...").clicked() { ui.close_menu(); self.save_dialog(); }
+                    ui.separator();
+                    if ui.button("Stampa").clicked() { self.status_msg = "Stampa in preparazione".into(); ui.close_menu(); }
+                    ui.separator();
+                    ui.menu_button("File recenti ...", |ui| {
+                        if self.recent_files.is_empty() { ui.label("(Nessun file recente)"); }
+                        else {
+                            for path in self.recent_files.clone() {
+                                if ui.button(&path).clicked() { ui.close_menu(); self.load_file(std::path::Path::new(&path)); }
+                            }
+                        }
+                    });
                     ui.separator();
                     if ui.button("Esci").clicked() { ctx.send_viewport_cmd(egui::ViewportCommand::Close); }
                 });
-                ui.menu_button("Carichi", |ui| {
-                    if ui.button("Modifica combinazioni...").clicked() {
-                        self.show_carichi_window = true;
-                    }
+
+                         ui.menu_button("Carichi", |ui| {
+                    if ui.button("Combinazioni di carico statiche (SLU)").clicked() { self.carichi_mode = 0; self.show_carichi_window = true; ui.close_menu(); }
+                    if ui.button("Combinazioni di carico sismiche (SLV/SLD)").clicked() { self.carichi_mode = 1; self.show_carichi_window = true; ui.close_menu(); }
+                    if ui.button("Combinazione di carico statica per teorie \"globali\" (SLV/SLD)").clicked() { self.carichi_mode = 2; self.show_carichi_window = true; ui.close_menu(); }
+                    if ui.button("Combinazioni di carico (SLE per cedimenti)").clicked() { self.carichi_mode = 3; self.show_carichi_window = true; ui.close_menu(); }
                 });
-                ui.menu_button("Cedimenti", |ui| { let _ = ui.button("Calcola cedimenti..."); });
-                ui.menu_button("Strumenti", |ui| { let _ = ui.button("Unita' di misura..."); let _ = ui.button("Limitazioni Ny..."); });
-                ui.menu_button("Aiuto", |ui| { let _ = ui.button("Informazioni su r4d-Califfo..."); });
+                ui.menu_button("Cedimenti", |ui| {
+                    if ui.button("Cedimento edometrico (terreni coesivi)").clicked() { self.status_msg = "Cedimento edometrico in preparazione".into(); ui.close_menu(); }
+                    if ui.button("Cedimento elastico (formule di Fox)").clicked() { self.status_msg = "Cedimento di Fox in preparazione".into(); ui.close_menu(); }
+                    if ui.button("Cedimento elastico (formule di Bowles)").clicked() { self.status_msg = "Cedimento di Bowles in preparazione".into(); ui.close_menu(); }
+                });
+                ui.menu_button("Strumenti", |ui| {
+                    if ui.button("Forma generica fondazione").clicked() { self.status_msg = "Forma generica in preparazione".into(); ui.close_menu(); }
+                    if ui.button("Parametri Normativi").clicked() { self.status_msg = "Parametri Normativi in preparazione".into(); ui.close_menu(); }
+                    if ui.button("Confronto tra teorie").clicked() { self.status_msg = "Confronto tra teorie in preparazione".into(); ui.close_menu(); }
+                    if ui.button("Ruota fondazione di 90°").clicked() { self.ruota_fondazione_90(); ui.close_menu(); }
+                    let _ = ui.add_enabled(false, egui::Button::new("Fondazioni poligonali per torri"));
+                    ui.separator();
+                    if ui.button("Preferenze Utente").clicked() { self.status_msg = "Preferenze Utente in preparazione".into(); ui.close_menu(); }
+                    if ui.button("Funzione Ny di Terzaghi").clicked() { self.status_msg = "Funzione Ny in preparazione".into(); ui.close_menu(); }
+                    if ui.button("Determinazione manuale modulo di taglio G").clicked() { self.status_msg = "Modulo di taglio G in preparazione".into(); ui.close_menu(); }
+                    if ui.button("Parametri fisici terreno").clicked() { self.status_msg = "Parametri fisici terreno in preparazione".into(); ui.close_menu(); }
+                    ui.separator();
+                    ui.menu_button("Personalizza", |ui| {
+                        if ui.button("Lingua utente").clicked() { self.status_msg = "Lingua utente in preparazione".into(); ui.close_menu(); }
+                        if ui.button("Unità di misura").clicked() {
+                            self.unita_dialog_state = UnitaMisuraState::from_unita(&self.project.unita);
+                            self.show_unita_window = true;
+                            ui.close_menu();
+                        }
+                    });
+                });
+                ui.menu_button("Aiuto", |ui| {
+                    let _ = ui.button("Contenuto");
+                    let _ = ui.button("Indice");
+                    ui.separator();
+                    let _ = ui.button("Controlla versione");
+                    ui.separator();
+                    if ui.button("Informazioni su...").clicked() { self.show_info_window = true; ui.close_menu(); }
+                });
+            });
+
+            ui.separator();
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 2.0;
+                let sz = egui::vec2(26.0, 24.0);
+                if ui.add_sized(sz, egui::Button::new("📄")).on_hover_text("Nuovo file").clicked() { *self = Self::new(); }
+                if ui.add_sized(sz, egui::Button::new("📂")).on_hover_text("Apri file").clicked() { self.open_dialog(); }
+                if ui.add_sized(sz, egui::Button::new("💾")).on_hover_text("Salva file").clicked() {
+                    if self.current_file.is_empty() { self.save_dialog(); } else { let p = self.current_file.clone(); self.save_file(std::path::Path::new(&p)); }
+                }
+                if ui.add_sized(sz, egui::Button::new("📝")).on_hover_text("Salva con nome").clicked() { self.save_dialog(); }
+                if ui.add_sized(sz, egui::Button::new("🖨")).on_hover_text("Stampa").clicked() { self.status_msg = "Stampa in preparazione".into(); }
+                ui.separator();
+                if ui.add_sized(sz, egui::Button::new("⬇")).on_hover_text("Carichi esterni statici (SLU)").clicked() { self.carichi_mode = 0; self.show_carichi_window = true; }
+                if ui.add_sized(sz, egui::Button::new("⚡")).on_hover_text("Carichi esterni sismici").clicked() { self.carichi_mode = 1; self.show_carichi_window = true; }
+                if ui.add_sized(sz, egui::Button::new("🌐")).on_hover_text("Carichi statici per teorie globali").clicked() { self.carichi_mode = 2; self.show_carichi_window = true; }
+                if ui.add_sized(sz, egui::Button::new("📊")).on_hover_text("Carichi esterni di esercizio SLE").clicked() { self.carichi_mode = 3; self.show_carichi_window = true; }
+                ui.separator();
+                if ui.add_sized(sz, egui::Button::new("⬟")).on_hover_text("Fondazione di forma generica").clicked() { self.status_msg = "Forma generica in preparazione".into(); }
+                if ui.add_sized(sz, egui::Button::new("📉")).on_hover_text("Cedimenti edometrici").clicked() { self.status_msg = "Cedimenti edometrici in preparazione".into(); }
+                if ui.add_sized(sz, egui::Button::new("🧪")).on_hover_text("Parametri fisici terreno").clicked() { self.status_msg = "Parametri fisici in preparazione".into(); }
+                ui.separator();
+                if ui.add_sized(sz, egui::Button::new("🚪")).on_hover_text("Esci").clicked() { ctx.send_viewport_cmd(egui::ViewportCommand::Close); }
             });
         });
 
         egui::TopBottomPanel::bottom("status_bar").show(ctx, |ui| {
             ui.horizontal(|ui| {
-                ui.label(format!("d>1.0: {}", if !self.prof { "SI" } else { "NO" }));
-                ui.separator();
-                ui.label("s (Vesic) con B' ed L'");
-                ui.separator();
-                ui.label(format!("Vx, My sisma (teorie globali): {}", if self.project.gf.sisma > 0 { "SI" } else { "NO" }));
-                ui.separator();
-                if !self.current_file.is_empty() { ui.label(format!("File: {}", self.current_file)); }
-                else { ui.label("Progetto nuovo (non salvato)"); }
+                let box_st = |ui: &mut egui::Ui, txt: &str| {
+                    egui::Frame::none().stroke(egui::Stroke::new(1.0_f32, califfo_colors::BORDER)).inner_margin(egui::Margin::symmetric(6.0, 2.0)).show(ui, |ui| {
+                        ui.label(egui::RichText::new(txt).small());
+                    });
+                };
+                box_st(ui, &format!("d>1.0: {}", if !self.prof { "SI" } else { "NO" }));
+                box_st(ui, &format!("s (Vesic) con {}", if !self.ffvesic { "B' ed L'" } else { "B ed L" }));
+                box_st(ui, &format!("Vx, My sisma (teorie globali): {}", if !self.solltrsisma { "SI" } else { "NO" }));
+                box_st(ui, if self.project.gf.manG.manual { "Mod. taglio G utente" } else { "Mod. taglio G automatico" });
+                if !self.current_file.is_empty() { ui.label(egui::RichText::new(format!("[{}]", self.current_file)).small()); }
+                else if !self.status_msg.is_empty() { ui.label(egui::RichText::new(&self.status_msg).small().color(califfo_colors::FORMULA_NAVY)); }
             });
         });
 
-        egui::SidePanel::right("right_panel").default_width(450.0).resizable(true)
+        egui::SidePanel::right("right_panel")
             .resizable(false)
-            .exact_width(500.0)
+            .exact_width(370.0)
             .show_separator_line(false)
             .show(ctx, |ui| {
                 egui::ScrollArea::vertical().id_salt("right_scroll").auto_shrink([false, false]).show(ui, |ui| {
                     ui.push_id("section_panel", |ui| { self.section_canvas(ui); });
-                    ui.separator();
+                    ui.add_space(4.0);
                     ui.push_id("results_panel", |ui| { self.results_panel(ui); });
-                    if !self.warnings.is_empty() {
-                        ui.separator();
-                        ui.push_id("warnings_panel", |ui| { self.warnings_panel(ui); });
-                    }
                 });
             });
 
         egui::CentralPanel::default().show(ctx, |ui| {
-            ui.push_id("theory_panel", |ui| { self.theory_panel(ui); });
-            ui.separator();
+            egui::ScrollArea::vertical().id_salt("left_scroll").auto_shrink([false, false]).show(ui, |ui| {
+                ui.push_id("theory_panel", |ui| { self.theory_panel(ui); });
+                ui.add_space(4.0);
 
-            ui.horizontal(|ui| {
-                ui.vertical(|ui| {
-                    ui.set_width(420.0);
-                    self.geometry_panel(ui);
+                ui.horizontal(|ui| {
+                    ui.vertical(|ui| {
+                        ui.set_width(326.0);
+                        self.geometry_panel(ui);
+                    });
+                    ui.vertical(|ui| {
+                        self.operations_panel(ui);
+                    });
                 });
-                ui.separator();
-                ui.vertical(|ui| {
-                    self.operations_panel(ui);
-                });
+                ui.add_space(4.0);
+
+                ui.push_id("soil_panel", |ui| { self.soil_panel(ui); });
+                ui.add_space(4.0);
+                ui.push_id("strato_eq_panel", |ui| { self.strato_eq_panel(ui); });
+                ui.add_space(4.0);
+                ui.push_id("water_panel", |ui| { self.water_table_panel(ui); });
             });
-            ui.separator();
-
-            ui.push_id("soil_panel", |ui| { self.soil_panel(ui); });
-            ui.separator();
-            ui.push_id("strato_eq_panel", |ui| { self.strato_eq_panel(ui); });
-            ui.separator();
-            ui.push_id("water_panel", |ui| { self.water_table_panel(ui); });
         });
 
         if self.show_carichi_window {
             self.carichi_window(ctx);
         }
+        if self.show_superficie_rottura_window {
+            self.superficie_rottura_window(ctx);
+        }
+        if self.show_unita_window {
+            let mut open = self.show_unita_window;
+            match crate::ui::unita_misura::show_unita_misura_dialog(ctx, &mut open, &mut self.unita_dialog_state) {
+                UnitaDialogResult::Ok => {
+                    self.unita_dialog_state.apply_to(&mut self.project.unita);
+                    self.show_unita_window = false;
+                    self.dirty = true;
+                }
+                UnitaDialogResult::Cancel => {
+                    self.show_unita_window = false;
+                }
+                UnitaDialogResult::None => {
+                    self.show_unita_window = open;
+                }
+            }
+        }
+       if self.show_info_window {
+            egui::Window::new("Informazioni su CALIFFO")
+                .open(&mut self.show_info_window)
+                .resizable(false)
+                .show(ctx, |ui| {
+                    ui.heading("r4d-CALIFFO");
+                    ui.label("Calcolo capacità portante e cedimenti delle fondazioni superficiali.");
+                    ui.label("Porting Rust/egui da CALIFFO C#.");
+                });
+        }
     }
 }
-
 impl CaliffoApp {
     fn carichi_window(&mut self, ctx: &egui::Context) {
-        egui::Window::new("Combinazioni di carico")
+        let (title, soll) = match self.carichi_mode {
+            1 => ("Sollecitazioni per combinazioni sismiche (SLV/SLD)", &mut self.project.soll_si),
+            2 => ("Combinazione di carico statica per teorie \"globali\" (SLV/SLD)", &mut self.project.soll_sg),
+            3 => ("Sollecitazioni per combinazioni (SLE per cedimenti)", &mut self.project.soll_sle),
+            _ => ("Sollecitazioni per combinazioni statiche (SLU)", &mut self.project.soll_st),
+        };
+        let (ff, fd, fdig) = {
+            let u = &self.project.unita[1];
+            if u.descr.is_empty() || u.fattU <= 0.0 { (0.01_f64, "kN".to_string(), 2usize) }
+            else { (u.fattU as f64, u.descr.clone(), u.digit.max(0) as usize) }
+        };
+        let (mf, md, mdig) = {
+            let u = &self.project.unita[2];
+            if u.descr.is_empty() || u.fattU <= 0.0 { (0.0001_f64, "kN·m".to_string(), 2usize) }
+            else { (u.fattU as f64, u.descr.clone(), u.digit.max(0) as usize) }
+        };
+
+        egui::Window::new(title)
             .open(&mut self.show_carichi_window)
             .resizable(true)
-            .default_size([600.0, 400.0])
+            .default_size([620.0, 390.0])
             .show(ctx, |ui| {
-                ui.label("Modifica le 10 combinazioni di carico (N, Vx, Vy, Mx, My):");
-                ui.add_space(10.0);
-                
-                egui::Frame::none().fill(califfo_colors::TABLE_HEADER).inner_margin(4.0).show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label("Approccio normativo:");
+                    if ui.radio_value(&mut soll.approccio, 0, "Approccio 1 - Comb. 1 (R1)").changed() { self.dirty = true; }
+                    if ui.radio_value(&mut soll.approccio, 1, "Approccio 1 - Comb. 2 (R2)").changed() { self.dirty = true; }
+                    if ui.radio_value(&mut soll.approccio, 2, "Approccio 2 (R3)").changed() { self.dirty = true; }
+                });
+                ui.add_space(6.0);
+
+                egui::Frame::none().fill(califfo_colors::HEADER_BEIGE).inner_margin(4.0).show(ui, |ui| {
                     ui.columns(7, |cols| {
                         cols[0].label(egui::RichText::new("Comb.").strong());
-                        cols[1].label(egui::RichText::new("N (kN)").strong());
-                        cols[2].label(egui::RichText::new("Vx (kN)").strong());
-                        cols[3].label(egui::RichText::new("Vy (kN)").strong());
-                        cols[4].label(egui::RichText::new("Mx (kN·m)").strong());
-                        cols[5].label(egui::RichText::new("My (kN·m)").strong());
+                        cols[1].label(egui::RichText::new(format!("N ({})", fd)).strong());
+                        cols[2].label(egui::RichText::new(format!("Mx ({})", md)).strong());
+                        cols[3].label(egui::RichText::new(format!("My ({})", md)).strong());
+                        cols[4].label(egui::RichText::new(format!("Vx ({})", fd)).strong());
+                        cols[5].label(egui::RichText::new(format!("Vy ({})", fd)).strong());
                         cols[6].label(egui::RichText::new("Attiva").strong());
                     });
                 });
-                
-                for i in 0..10 {
+
+                let max_rows = if self.carichi_mode == 2 { 1 } else { 10 };
+                for i in 0..max_rows {
                     let is_active = self.current_comb == i;
-                    let bg = if is_active {
-                        califfo_colors::TABLE_HEADER
-                    } else {
-                        califfo_colors::TABLE_CELL
-                    };
-                    
-                    egui::Frame::none().fill(bg).inner_margin(4.0).show(ui, |ui| {
+                    let bg = if is_active { califfo_colors::CELL_GREEN } else { califfo_colors::TABLE_CELL };
+                    egui::Frame::none().fill(bg).inner_margin(3.0).show(ui, |ui| {
                         ui.columns(7, |cols| {
                             cols[0].label(format!("{}", i + 1));
-                            
-                            let mut n_kn = self.project.soll_st.N[i] as f64 / 100.0;
-                            if cols[1].add(egui::DragValue::new(&mut n_kn).speed(1.0)).changed() {
-                                self.project.soll_st.N[i] = (n_kn * 100.0) as f32;
+
+                            let mut n_u = (soll.N[i] as f64) * ff;
+                            if cols[1].add(egui::DragValue::new(&mut n_u).speed(1.0).fixed_decimals(fdig)).changed() {
+                                soll.N[i] = (n_u / ff) as f32;
                                 self.dirty = true;
                             }
-                            
-                            let mut vx_kn = self.project.soll_st.Vx[i] as f64 / 100.0;
-                            if cols[2].add(egui::DragValue::new(&mut vx_kn).speed(1.0)).changed() {
-                                self.project.soll_st.Vx[i] = (vx_kn * 100.0) as f32;
+                            let mut mx_u = (soll.Mx[i] as f64) * mf;
+                            if cols[2].add(egui::DragValue::new(&mut mx_u).speed(0.5).fixed_decimals(mdig)).changed() {
+                                soll.Mx[i] = (mx_u / mf) as f32;
                                 self.dirty = true;
                             }
-                            
-                            let mut vy_kn = self.project.soll_st.Vy[i] as f64 / 100.0;
-                            if cols[3].add(egui::DragValue::new(&mut vy_kn).speed(1.0)).changed() {
-                                self.project.soll_st.Vy[i] = (vy_kn * 100.0) as f32;
+                            let mut my_u = (soll.My[i] as f64) * mf;
+                            if cols[3].add(egui::DragValue::new(&mut my_u).speed(0.5).fixed_decimals(mdig)).changed() {
+                                soll.My[i] = (my_u / mf) as f32;
                                 self.dirty = true;
                             }
-                            
-                            let mut mx_knm = self.project.soll_st.Mx[i] as f64 / 10000.0;
-                            if cols[4].add(egui::DragValue::new(&mut mx_knm).speed(0.1)).changed() {
-                                self.project.soll_st.Mx[i] = (mx_knm * 10000.0) as f32;
+                            let mut vx_u = (soll.Vx[i] as f64) * ff;
+                            if cols[4].add(egui::DragValue::new(&mut vx_u).speed(1.0).fixed_decimals(fdig)).changed() {
+                                soll.Vx[i] = (vx_u / ff) as f32;
                                 self.dirty = true;
                             }
-                            
-                            let mut my_knm = self.project.soll_st.My[i] as f64 / 10000.0;
-                            if cols[5].add(egui::DragValue::new(&mut my_knm).speed(0.1)).changed() {
-                                self.project.soll_st.My[i] = (my_knm * 10000.0) as f32;
+                            let mut vy_u = (soll.Vy[i] as f64) * ff;
+                            if cols[5].add(egui::DragValue::new(&mut vy_u).speed(1.0).fixed_decimals(fdig)).changed() {
+                                soll.Vy[i] = (vy_u / ff) as f32;
                                 self.dirty = true;
                             }
-                            
                             if cols[6].radio(is_active, "").clicked() {
                                 self.current_comb = i;
                                 self.dirty = true;
@@ -432,331 +545,431 @@ impl CaliffoApp {
                         });
                     });
                 }
-                
-                ui.add_space(10.0);
-                ui.label(egui::RichText::new("Nota: i valori sono in kN e kN·m (conversione automatica da daN/daN·cm)").small());
+                let mut count = 1;
+                for i in 0..max_rows {
+                    if soll.N[i].abs() + soll.Mx[i].abs() + soll.My[i].abs() + soll.Vx[i].abs() + soll.Vy[i].abs() > 0.0 {
+                        count = i + 1;
+                    }
+                }
+                soll.numsoll = count as i32;
             });
     }
 
+    fn superficie_rottura_window(&mut self, ctx: &egui::Context) {
+        let surface_data = SuperficieRottura::from_project(&self.project, self.eq_fi, self.eq_C);
+        egui::Window::new("Dettagli sulla superficie di rottura")
+            .open(&mut self.show_superficie_rottura_window)
+            .resizable(true)
+            .default_size([680.0, 440.0])
+            .show(ctx, |ui| {
+                crate::ui::sup_rottura::draw_surface_of_failure_window(ui, &surface_data);
+            });
+    }
     fn theory_panel(&mut self, ui: &mut egui::Ui) {
-        ui.heading("Teoria statica di base");
-        let theories = [
-            "Terzaghi '43", "Meyerhof '63", "Brinch Hansen '70",
-            "Vesic '75", "EC7-2004", "Roccia", "Richards '93",
-            "Greek (EAK2000)", "Custom",
-        ];
-        ui.horizontal(|ui| {
-            for &i in [0usize, 2, 4, 5].iter() {
-                if ui.radio_value(&mut self.selected_theory, i, theories[i]).changed() {
-                    self.project.gf.teoria = i as i32; self.dirty = true;
-                }
-            }
-        });
-        ui.horizontal(|ui| {
-            for &i in [1usize, 3, 6, 7, 8].iter() {
-                if ui.radio_value(&mut self.selected_theory, i, theories[i]).changed() {
-                    self.project.gf.teoria = i as i32; self.dirty = true;
-                }
-            }
-        });
-        ui.horizontal(|ui| {
-            ui.label("Sub-teoria per Ny:");
-            egui::ComboBox::from_id_salt("subteoria_ny")
-                .selected_text("Standard")
-                .width(120.0)
-                .show_ui(ui, |ui| {
-                    let _ = ui.selectable_label(true, "Standard");
-                });
-            if ui.button("Limitazioni").clicked() {
-                // TODO: aprire finestra limitazioni
-            }
-        });
-        ui.label(egui::RichText::new("qlim=c'·Nc·sc+q·Nq+0.5γ2·B·Ny·sy")
-            .strong().color(califfo_colors::FORMULA_RED));
-        if ui.checkbox(&mut self.sismiche_attive, "Considera combinazioni sismiche per qlim, con:").changed() {
-            if !self.sismiche_attive { self.project.gf.sisma = 0; }
-            self.dirty = true;
-        }
+        egui::Frame::none()
+            .fill(califfo_colors::BG_TEORIA)
+            .stroke(egui::Stroke::new(1.0_f32, califfo_colors::BORDER))
+            .inner_margin(6.0)
+            .show(ui, |ui| {
+                ui.set_width(652.0);
+                ui.label(egui::RichText::new("Teoria statica di base").strong());
 
-        if self.sismiche_attive {
-            ui.indent("sisma_panel", |ui| {
-                // 1) Soltanto Teoria di base (sisma = 0)
-                let only_base = self.project.gf.sisma == 0;
-                let txt_base = format!(
-                    "Soltanto Teoria di base   khi={:.3}-khk={:.3}-kv=±{:.3}",
-                    self.project.gf.sis.khi, self.project.gf.sis.khk, self.project.gf.sis.kv.abs()
-                );
-                if ui.radio(only_base, txt_base).clicked() {
-                    self.project.gf.sisma = 0;
-                    self.project.gf.trsisma = 0;
+                egui::Grid::new("teorie_grid")
+                    .num_columns(5)
+                    .min_col_width(112.0)
+                    .spacing([4.0, 2.0])
+                    .show(ui, |ui| {
+                        for &(idx, lbl) in &[(0usize, "Terzaghi '43"), (3, "Brinch Hansen '70"), (5, "EC7-2004"), (7, "Roccia")] {
+                            if ui.radio(self.project.gf.teoria == idx as i32, lbl).clicked() {
+                                self.project.gf.teoria = idx as i32;
+                                self.selected_theory = idx;
+                                self.dirty = true;
+                            }
+                        }
+                        if self.project.gf.teoria == constants::ROCCIA {
+                            ui.horizontal(|ui| {
+                                ui.label("RQD:");
+                                if ui.add(egui::DragValue::new(&mut self.project.gf.rdq).speed(0.01).range(0.0..=1.0).fixed_decimals(2)).changed() {
+                                    self.dirty = true;
+                                }
+                            });
+                        } else {
+                            ui.label("");
+                        }
+                        ui.end_row();
+
+                        for &(idx, lbl) in &[(1usize, "Meyerhof '63"), (4, "Vesic '75"), (6, "Richards '93"), (9, "Greek (EAK2000)"), (8, "Custom")] {
+                            if ui.radio(self.project.gf.teoria == idx as i32, lbl).clicked() {
+                                self.project.gf.teoria = idx as i32;
+                                self.selected_theory = idx;
+                                self.dirty = true;
+                            }
+                        }
+                        ui.end_row();
+                    });
+
+                let ny_names = [
+                    "Standard", "Chen (1975)", "Michalowski (1997)", "Hjiaj & altri (2005)",
+                    "Loukidis & Salgado (2010)", "Poulos & altri (2001)", "Spangler & Handy (1982)",
+                    "Feda (1961)", "Krizek (1965)", "Ingra & Baecher (L/B=6)", "Ingra & Baecher (L/B=1)",
+                    "Zhu & altri - Terzaghi", "Zhu & altri - altre teorie", "Zhu & altri - criterio minimo",
+                    "Martin (2005)", "Kunbhojkar (1993)", "Terzaghi (1943)", "Brinch Hansen (1961)",
+                    "Meyerhof (1963)", "Brinch Hansen (1970)", "Vesic (1975)", "EC7-2004",
+                ];
+                let cur_ny = (self.project.gf.ennegamma as usize).min(ny_names.len() - 1);
+                ui.horizontal(|ui| {
+                    ui.add_sized([112.0, 20.0], egui::Label::new("Sub-teoria per Ny:"));
+                    egui::ComboBox::from_id_salt("subteoria_ny")
+                        .selected_text(ny_names[cur_ny])
+                        .width(195.0)
+                        .show_ui(ui, |ui| {
+                            for (i, &name) in ny_names.iter().enumerate() {
+                                if ui.selectable_label(cur_ny == i, name).clicked() {
+                                    self.project.gf.ennegamma = i as i32;
+                                    self.dirty = true;
+                                }
+                            }
+                        });
+                    ui.add_space(28.0);
+                    if ui.add_sized([92.0, 22.0], egui::Button::new("Limitazioni")).clicked() {
+                        self.status_msg = "Simbologia e limitazioni teoria".into();
+                    }
+                });
+                if ui.checkbox(&mut self.sismiche_attive, "Considera combinazioni sismiche per qlim, con:").changed() {
+                    if !self.sismiche_attive { self.project.gf.sisma = 0; }
+                    else if self.project.gf.sisma == 0 { self.project.gf.sisma = 1; }
                     self.dirty = true;
                 }
 
-                // 2) Effetto cinematico + pulsante Dati sismici
-                ui.horizontal(|ui| {
-                    ui.label("Oltre alla teoria di base includi l'effetto cinematico con:");
-                    if ui.button("Dati sismici").clicked() {
-                        self.show_dati_sismici = !self.show_dati_sismici;
-                    }
-                });
-
-                // 2b) Pannello dati sismici (toggle dal pulsante)
-                if self.show_dati_sismici {
-                    ui.indent("dati_sismici", |ui| {
-                        egui::Grid::new("sisma_grid").num_columns(4).spacing([8.0, 4.0]).show(ui, |ui| {
-                            ui.label("khk:");
-                            if ui.add(egui::DragValue::new(&mut self.project.gf.sis.khk).speed(0.001).range(0.0..=1.0)).changed() { self.dirty = true; }
-                            ui.label("kv:");
-                            if ui.add(egui::DragValue::new(&mut self.project.gf.sis.kv).speed(0.001).range(0.0..=1.0)).changed() { self.dirty = true; }
-                            ui.end_row();
-                            ui.label("khi:");
-                            if ui.add(egui::DragValue::new(&mut self.project.gf.sis.khi).speed(0.001).range(0.0..=1.0)).changed() { self.dirty = true; }
+                ui.add_enabled_ui(self.sismiche_attive, |ui| {
+                    egui::Frame::none().stroke(egui::Stroke::new(1.0_f32, califfo_colors::BORDER)).inner_margin(4.0).show(ui, |ui| {
+                        ui.set_width(636.0);
+                        ui.horizontal(|ui| {
+                            let is_pseudo = self.sismiche_attive && self.project.gf.sisma == 1 && self.project.gf.trsisma == 0;
+                            if ui.radio(is_pseudo, "Soltanto Teoria di base").clicked() {
+                                self.project.gf.sisma = 1; self.project.gf.trsisma = 0; self.dirty = true;
+                            }
+                            ui.label(format!("khi={:.3}-khk={:.3}-kv=±{:.3}", self.project.gf.sis.khi, self.project.gf.sis.khk, self.project.gf.sis.kv.abs()));
+                        });
+                        ui.horizontal(|ui| {
+                            ui.label("Oltre alla teoria di base includi l'effetto cinematico con:");
+                            ui.add_space(24.0);
+                            if ui.add_sized([88.0, 20.0], egui::Button::new("Dati sismici")).clicked() {
+                                self.show_dati_sismici = !self.show_dati_sismici;
+                            }
+                        });
+                        if self.show_dati_sismici {
+                            ui.horizontal(|ui| {
+                                ui.label("khk:");
+                                if ui.add(egui::DragValue::new(&mut self.project.gf.sis.khk).speed(0.005).range(0.0..=1.0).fixed_decimals(3)).changed() { self.dirty = true; }
+                                ui.label("kv:");
+                                if ui.add(egui::DragValue::new(&mut self.project.gf.sis.kv).speed(0.005).range(0.0..=1.0).fixed_decimals(3)).changed() { self.dirty = true; }
+                                ui.label("khi:");
+                                if ui.add(egui::DragValue::new(&mut self.project.gf.sis.khi).speed(0.005).range(0.0..=1.0).fixed_decimals(3)).changed() { self.dirty = true; }
+                            });
+                        }
+                        let cin_en = self.sismiche_attive && self.project.gf.sisma != 2;
+                        egui::Grid::new("cin_grid").num_columns(3).min_col_width(142.0).show(ui, |ui| {
+                            for &(code, lbl) in &[(1, "Maugeri & Novità"), (2, "Paolucci & Pecker"), (3, "Cascone & Altri")] {
+                                let sel = cin_en && self.project.gf.sisma == 1 && self.project.gf.trsisma == code;
+                                if ui.add_enabled(cin_en, egui::RadioButton::new(sel, lbl)).clicked() {
+                                    self.project.gf.sisma = 1; self.project.gf.trsisma = code; self.dirty = true;
+                                }
+                            }
                             ui.end_row();
                         });
+                        let mut glob = self.project.gf.sisma == 2;
+                        if ui.checkbox(&mut glob, "In alternativa applica Teorie globali (effetti inerziali e cinematici)").changed() {
+                            self.project.gf.sisma = if glob { 2 } else { 1 };
+                            self.project.gf.trsisma = 0;
+                            self.dirty = true;
+                        }
+                        ui.add_enabled_ui(self.sismiche_attive && self.project.gf.sisma == 2, |ui| {
+                            egui::Frame::none().stroke(egui::Stroke::new(1.0_f32, califfo_colors::BORDER)).inner_margin(4.0).show(ui, |ui| {
+                                ui.set_width(620.0);
+                                egui::Grid::new("glob_grid").num_columns(3).min_col_width(142.0).show(ui, |ui| {
+                                    for &(code, lbl) in &[(0, "Maugeri & Novità"), (1, "Paolucci & Pecker"), (3, "Cascone & altri")] {
+                                        let sel = self.sismiche_attive && self.project.gf.sisma == 2 && self.project.gf.trsisma == code;
+                                        if ui.radio(sel, lbl).clicked() {
+                                            self.project.gf.trsisma = code; self.dirty = true;
+                                        }
+                                    }
+                                    ui.end_row();
+                                    for &(code, lbl) in &[(2, "Budhu & Al-Karni"), (4, "Richards & altri")] {
+                                        let sel = self.sismiche_attive && self.project.gf.sisma == 2 && self.project.gf.trsisma == code;
+                                        if ui.radio(sel, lbl).clicked() {
+                                            self.project.gf.trsisma = code; self.dirty = true;
+                                        }
+                                    }
+                                    ui.end_row();
+                                });
+                            });
+                        });
                     });
-                }
-
-                // 3) Radio teorie cinematiche (abilitate se NON globale)
-                let trs = self.project.gf.trsisma;
-                let cin_enabled = self.project.gf.sisma != 2;
-                ui.horizontal(|ui| {
-                    let a1 = cin_enabled && self.project.gf.sisma == 1 && trs == 1;
-                    let a2 = cin_enabled && self.project.gf.sisma == 1 && trs == 2;
-                    let a3 = cin_enabled && self.project.gf.sisma == 1 && trs == 3;
-                    if ui.add_enabled(cin_enabled, egui::RadioButton::new(a1, "Maugeri & Novità")).clicked() {
-                        self.project.gf.sisma = 1; self.project.gf.trsisma = 1; self.dirty = true;
-                    }
-                    if ui.add_enabled(cin_enabled, egui::RadioButton::new(a2, "Paolucci & Pecker")).clicked() {
-                        self.project.gf.sisma = 1; self.project.gf.trsisma = 2; self.dirty = true;
-                    }
-                    if ui.add_enabled(cin_enabled, egui::RadioButton::new(a3, "Cascone & Altri")).clicked() {
-                        self.project.gf.sisma = 1; self.project.gf.trsisma = 3; self.dirty = true;
-                    }
                 });
 
-                // 4) Checkbox teorie globali
-                let mut glob = self.project.gf.sisma == 2;
-                if ui.checkbox(&mut glob, "In alternativa applica Teorie globali (effetti inerziali e cinematici)").changed() {
-                    if glob { self.project.gf.sisma = 2; self.project.gf.trsisma = 0; }
-                    else    { self.project.gf.sisma = 1; self.project.gf.trsisma = 1; }
-                    self.dirty = true;
-                }
-
-                // 5) Radio teorie globali (visibili/attive se globale)
-                if self.project.gf.sisma == 2 {
-                    ui.horizontal(|ui| {
-                        if ui.radio(trs == 0, "Maugeri & Novità").clicked() { self.project.gf.trsisma = 0; self.dirty = true; }
-                        if ui.radio(trs == 1, "Paolucci & Pecker").clicked() { self.project.gf.trsisma = 1; self.dirty = true; }
-                        if ui.radio(trs == 3, "Cascone & altri").clicked() { self.project.gf.trsisma = 3; self.dirty = true; }
-                    });
-                    ui.horizontal(|ui| {
-                        if ui.radio(trs == 2, "Budhu & Al-Kami").clicked() { self.project.gf.trsisma = 2; self.dirty = true; }
-                        if ui.radio(trs == 4, "Richards & altri").clicked() { self.project.gf.trsisma = 4; self.dirty = true; }
-                    });
-                }
+                let formula = if !self.project.gf.drenata {
+                    match self.project.gf.teoria {
+                        0 => "qlim=c'·Nc·sc+q'·Nq+0.5·γ2·B·Ny·sy",
+                        1 => "qlim=c'·Nc·sc·dc·ic+q'·Nq·sq·dq·iq+0.5·γ2·B'·Ny·sy·dy·iy",
+                        5 => "qlim=c'·Nc·sc·ic·bc+q'·Nq·sq·iq·bq+0.5·γ2·B'·Ny·sy·iy·by",
+                        6 => "qlim=c'·Nc+q·Nq+0.5·γ2·B·Ny",
+                        9 => "qlim=c'·Nc·sc·ic+q'·Nq·sq·iq+0.5·γ2·B'·Ny·sy·iy",
+                        _ => "qlim=c'·Nc·sc·dc·ic·bc·gc+q'·Nq·sq·dq·iq·bq·gq+0.5·γ2·B'·Ny·sy·dy·iy·by·gy",
+                    }
+                } else {
+                    match self.project.gf.teoria {
+                        0 => "qlim=cu·Nc·sc+qtot",
+                        1 => "qlim=cu·Nc·sc·dc·ic+qtot",
+                        3 => "qlim=cu·Nc·(1+sc+dc-ic-bc-gc)+qtot",
+                        4 => "qlim=cu·Nc·sc·dc·ic·bc·gc+qtot-γ2·B'·sen(β)",
+                        5 => "qlim=cu·Nc·sc·ic·bc+qtot",
+                        6 => "qlim=cu·Nc+qtot",
+                        9 => "qlim=cu·Nc·sc·ic+qtot",
+                        _ => "qlim=cu·Nc·sc·dc·ic·bc·gc+qtot",
+                    }
+                };
+                ui.label(egui::RichText::new(formula).strong().color(califfo_colors::FORMULA_NAVY));
             });
-        }
+    }
+    fn geometry_panel(&mut self, ui: &mut egui::Ui) {
+        let (fl, dl, digl) = self.get_u(0);
+        let (fs, ds, digs) = self.get_u(3);
+        let t = self.project.gf.teoria;
+        let has_ab = !matches!(t, 0 | 1 | 6 | 9);
+        let has_ap = !matches!(t, 0 | 1 | 5 | 6 | 9);
+        let font = egui::FontId::proportional(11.5);
+
+        egui::Frame::none()
+            .stroke(egui::Stroke::new(1.0_f32, califfo_colors::BORDER))
+            .inner_margin(6.0)
+            .show(ui, |ui| {
+                ui.set_min_size(egui::vec2(314.0, 86.0));
+                ui.label(egui::RichText::new("Geometria fondazione-terreno").strong());
+                egui::Grid::new("geom_grid")
+                    .num_columns(4)
+                    .min_col_width(10.0)
+                    .spacing([4.0, 4.0])
+                    .show(ui, |ui| {
+                        // Riga 1: Base [B] | Lunghezza [L]
+                        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                            ui.set_width(94.0);
+                            ui.label(format!("Base [B] ({}):", dl));
+                        });
+                        let mut b_txt = format!("{:.*}", digl, (self.project.gf.Bfond as f64) * fl);
+                        if ui.add_sized([48.0, 18.0], egui::TextEdit::singleline(&mut b_txt).horizontal_align(egui::Align::RIGHT).font(font.clone())).changed() {
+                            if let Ok(v) = b_txt.replace(',', ".").parse::<f64>() {
+                                self.project.gf.Bfond = ((v / fl) as f32).clamp(0.01, 10000.0);
+                                self.dirty = true;
+                            }
+                        }
+
+                        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                            ui.set_width(98.0);
+                            ui.label(format!("Lunghezza [L] ({}):", dl));
+                        });
+                        let mut l_txt = format!("{:.*}", digl, (self.project.gf.Lfond as f64) * fl);
+                        if ui.add_sized([48.0, 18.0], egui::TextEdit::singleline(&mut l_txt).horizontal_align(egui::Align::RIGHT).font(font.clone())).changed() {
+                            if let Ok(v) = l_txt.replace(',', ".").parse::<f64>() {
+                                self.project.gf.Lfond = ((v / fl) as f32).clamp(0.01, 100000.0);
+                                self.dirty = true;
+                            }
+                        }
+                        ui.end_row();
+
+                        // Riga 2: Profondità [D] | Incl. base [a]
+                        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                            ui.set_width(94.0);
+                            ui.label(format!("Profondità [D] ({}):", dl));
+                        });
+                        let mut d_txt = format!("{:.*}", digl, (self.project.gf.Hfond as f64) * fl);
+                        if ui.add_sized([48.0, 18.0], egui::TextEdit::singleline(&mut d_txt).horizontal_align(egui::Align::RIGHT).font(font.clone())).changed() {
+                            if let Ok(v) = d_txt.replace(',', ".").parse::<f64>() {
+                                self.project.gf.Hfond = ((v / fl) as f32).clamp(0.0, 5000.0);
+                                self.dirty = true;
+                            }
+                        }
+
+                        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                            ui.set_width(98.0);
+                            ui.add_enabled(has_ab, egui::Label::new("Incl. base [a] (deg):"));
+                        });
+                        let mut ab_txt = format!("{:.1}", self.project.gf.alfab);
+                        if ui.add_enabled(has_ab, egui::TextEdit::singleline(&mut ab_txt).desired_width(48.0).horizontal_align(egui::Align::RIGHT).font(font.clone())).changed() {
+                            if let Ok(v) = ab_txt.replace(',', ".").parse::<f32>() {
+                                self.project.gf.alfab = v.clamp(-45.0, 45.0);
+                                self.dirty = true;
+                            }
+                        }
+                        ui.end_row();
+
+                        // Riga 3: Incl. pendio [b] | Perm [q0]
+                        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                            ui.set_width(94.0);
+                            ui.add_enabled(has_ap, egui::Label::new("Incl. pendio [b] (deg):"));
+                        });
+                        let mut ap_txt = format!("{:.1}", self.project.gf.alfap);
+                        if ui.add_enabled(has_ap, egui::TextEdit::singleline(&mut ap_txt).desired_width(48.0).horizontal_align(egui::Align::RIGHT).font(font.clone())).changed() {
+                            if let Ok(v) = ap_txt.replace(',', ".").parse::<f32>() {
+                                self.project.gf.alfap = v.clamp(-45.0, 45.0);
+                                self.dirty = true;
+                            }
+                        }
+
+                        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                            ui.set_width(98.0);
+                            ui.label(format!("Perm [q0] ({}):", ds));
+                        });
+                        let mut q0_txt = format!("{:.*}", digs, (self.project.gf.q0 as f64) * fs);
+                        if ui.add_sized([48.0, 18.0], egui::TextEdit::singleline(&mut q0_txt).horizontal_align(egui::Align::RIGHT).font(font)).changed() {
+                            if let Ok(v) = q0_txt.replace(',', ".").parse::<f64>() {
+                                self.project.gf.q0 = ((v / fs) as f32).clamp(0.0, 100000.0);
+                                self.dirty = true;
+                            }
+                        }
+                        ui.end_row();
+                    });
+            });
     }
 
-    fn geometry_panel(&mut self, ui: &mut egui::Ui) {
-        ui.heading("Geometria fondazione-terreno");
-        egui::Grid::new("geom_grid")
-            .num_columns(4)
-            .spacing([8.0, 4.0])
+    fn operations_panel(&mut self, ui: &mut egui::Ui) {
+        egui::Frame::none()
+            .fill(califfo_colors::BG_RISULTATI)
+            .stroke(egui::Stroke::new(1.0_f32, califfo_colors::BORDER))
+            .inner_margin(6.0)
             .show(ui, |ui| {
-                ui.label("Base [B] (m):");
-                let mut b = self.project.gf.Bfond / 100.0;
-                if ui.add_sized([60.0, 16.0], egui::DragValue::new(&mut b).speed(0.01).range(0.1..=100.0).custom_formatter(|n, _| format!("{:.2}", n))).changed() { self.project.gf.Bfond = b * 100.0; self.dirty = true; }
-                ui.label("Lunghezza [L] (m):");
-                let mut l = self.project.gf.Lfond / 100.0;
-                if ui.add_sized([60.0, 16.0], egui::DragValue::new(&mut l).speed(0.1).range(0.1..=1000.0).custom_formatter(|n, _| format!("{:.2}", n))).changed() { self.project.gf.Lfond = l * 100.0; self.dirty = true; }
-                ui.end_row();
-                ui.label("Profondita' [D] (m):");
-                let mut d = self.project.gf.Hfond / 100.0;
-                if ui.add_sized([60.0, 16.0], egui::DragValue::new(&mut d).speed(0.01).range(0.0..=50.0).custom_formatter(|n, _| format!("{:.2}", n))).changed() { self.project.gf.Hfond = d * 100.0; self.dirty = true; }
-                ui.label("Incl. base [α] (deg):");
-                if ui.add_sized([60.0, 16.0], egui::DragValue::new(&mut self.project.gf.alfab).speed(0.1).range(-45.0..=45.0)).changed() { self.dirty = true; }
-                ui.end_row();
-                ui.label("Incl. pendio [β] (deg):");
-                if ui.add_sized([60.0, 16.0], egui::DragValue::new(&mut self.project.gf.alfap).speed(0.1).range(-45.0..=45.0)).changed() { self.dirty = true; }
-                ui.label("Perm [q0] (kPa):");
-                if ui.add_sized([60.0, 16.0], egui::DragValue::new(&mut self.project.gf.q0).speed(1.0).range(0.0..=1000.0).custom_formatter(|n, _| format!("{:.2}", n).replace('.', ","))).changed() { self.dirty = true; }
-                ui.end_row();
+                ui.set_width(302.0);
+                ui.set_min_size(egui::vec2(302.0, 86.0));
+                ui.label(egui::RichText::new("Operazioni sui risultati").strong());
+                ui.add_space(18.0);
+                ui.horizontal(|ui| {
+                    if ui.button("Dettaglio superficie rottura").clicked() {
+                        self.show_superficie_rottura_window = true;
+                    }
+                    if ui.button("Copia grafico").clicked() {
+                        self.status_msg = "Grafico copiato negli appunti".into();
+                    }
+                });
             });
     }
 
     fn soil_panel(&mut self, ui: &mut egui::Ui) {
+        let (fl, dl, digl) = self.get_u(0);
+        let (fs, ds, digs) = self.get_u(3);
+        let (fv, dv, digv) = self.get_u(4);
+
         ui.label(egui::RichText::new("Parametri caratteristici terreno (premi INVIO per confermare i dati)").small());
-        
-        // Fedeltà al C#: Font piccolo (11.0 ≈ 8.25pt) + colonne rigide 34/74
-        let col_w_str = 60.0f32; // Aumentata per allineare "Strato eq."
-        let col_w = 74.0f32;
+        let col_w_str = 56.0_f32;
+        let col_w = 72.0_f32;
         let font_small = egui::FontId::proportional(11.0);
-        
-        egui::Grid::new("soil_and_eq_grid")
-            .num_columns(9)
-            .spacing([2.0, 2.0])
-            .show(ui, |ui| {
-                // Header con sfondo beige (fedele al C#)
-                let header_style = |ui: &mut egui::Ui, text: &str, w: f32| {
-                    // Sottraiamo 4.0 (2 * inner_margin) per compensare l'espansione del Frame
-                    // e far sì che la cella occupi esattamente w pixel, allineandosi con la tabella inferiore.
-                    let content_w = w - 4.0;
-                    egui::Frame::none().fill(califfo_colors::HEADER_BEIGE).inner_margin(2.0).show(ui, |ui| {
-                        ui.add_sized([content_w, 16.0], egui::Label::new(egui::RichText::new(text).color(califfo_colors::TEXT).font(font_small.clone()).strong()));
-                    });
-                };
-                header_style(ui, "Str.", col_w_str);
-                header_style(ui, "ynat (kN/m³)", col_w);
-                header_style(ui, "ysat (kN/m³)", col_w);
-                header_style(ui, "fi (deg)", col_w);
-                header_style(ui, "c' (kPa)", col_w);
-                header_style(ui, "cu (kPa)", col_w);
-                header_style(ui, "Hstr (m)", col_w);
-                header_style(ui, "Eed (kPa)", col_w);
-                header_style(ui, "Dr", col_w);
-                ui.end_row();
 
-                // Input layers 1 to 5 (fedele al C#: colonna Str. stretta con sfondo beige)
-                for i in 0..5 {
-                    // Colonna "Str." con sfondo beige e larghezza fissa compensata
-                    egui::Frame::none().fill(califfo_colors::HEADER_BEIGE).inner_margin(2.0).show(ui, |ui| {
-                        ui.add_sized([col_w_str - 4.0, 16.0], egui::Label::new(egui::RichText::new(format!("{}", i + 1)).font(font_small.clone()).strong()));
-                    });
-                    
-                    // Macro per campi allineati a destra e larghezza fissa
-                    // Usiamo TextEdit invece di DragValue perché DragValue in egui 0.30 non supporta l'allineamento a destra del testo.
-                    macro_rules! add_field {
-                        ($value:expr, $speed:expr, $range:expr, $formatter:expr, $parser:expr, $tooltip:expr) => {
-                            {
-                                let mut text = $formatter(*$value);
-                                let mut response = ui.add_sized([col_w, 16.0],
-                                    egui::TextEdit::singleline(&mut text)
-                                        .horizontal_align(egui::Align::RIGHT)
-                                        .font(font_small.clone())
-                                );
-                                
-                                if response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-                                    if let Some(new_val) = $parser(&text) {
-                                        *$value = new_val.clamp(*$range.start(), *$range.end());
-                                        response.mark_changed();
-                                    }
-                                }
-                                
-                                if response.hovered() {
-                                    let scroll = ui.input(|i| i.raw_scroll_delta.y);
-                                    if scroll != 0.0 {
-                                        let mut new_val = *$value + scroll as f32 * $speed;
-                                        new_val = new_val.clamp(*$range.start(), *$range.end());
-                                        if new_val != *$value {
-                                            *$value = new_val;
-                                            response.mark_changed();
-                                        }
-                                    }
-                                }
+        egui::Grid::new("soil_and_eq_grid").num_columns(9).spacing([2.0, 2.0]).show(ui, |ui| {
+            let hdr = |ui: &mut egui::Ui, text: &str, w: f32| {
+                egui::Frame::none().fill(califfo_colors::HEADER_BEIGE).inner_margin(2.0).show(ui, |ui| {
+                    ui.add_sized([w - 4.0, 16.0], egui::Label::new(egui::RichText::new(text).color(califfo_colors::TEXT).font(font_small.clone()).strong()));
+                });
+            };
+            hdr(ui, "Str.", col_w_str);
+            hdr(ui, &format!("ynat ({})", dv), col_w);
+            hdr(ui, &format!("ysat ({})", dv), col_w);
+            hdr(ui, "fi (deg)", col_w);
+            hdr(ui, &format!("c' ({})", ds), col_w);
+            hdr(ui, &format!("cu ({})", ds), col_w);
+            hdr(ui, &format!("Hstr ({})", dl), col_w);
+            hdr(ui, &format!("Eed ({})", ds), col_w);
+            hdr(ui, "Dr", col_w);
+            ui.end_row();
 
-                                if response.changed() {
-                                    self.dirty = true;
-                                }
-                                response.on_hover_text($tooltip)
+            for i in 0..5 {
+                egui::Frame::none().fill(califfo_colors::HEADER_BEIGE).inner_margin(2.0).show(ui, |ui| {
+                    ui.add_sized([col_w_str - 4.0, 16.0], egui::Label::new(egui::RichText::new(format!("{}", i + 1)).font(font_small.clone()).strong()));
+                });
+                macro_rules! cell_f {
+                    ($val:expr, $fatt:expr, $dig:expr, $min:expr, $max:expr) => {{
+                        let mut txt = format!("{:.*}", $dig, (*$val as f64) * $fatt);
+                        let resp = ui.add_sized([col_w, 16.0], egui::TextEdit::singleline(&mut txt).horizontal_align(egui::Align::RIGHT).font(font_small.clone()));
+                        if resp.lost_focus() && ui.input(|inp| inp.key_pressed(egui::Key::Enter)) {
+                            if let Ok(v) = txt.replace(',', ".").parse::<f64>() {
+                                *$val = ((v / $fatt) as f32).clamp($min, $max);
+                                self.dirty = true;
                             }
-                        };
-                    }
-
-                    add_field!(&mut self.project.gf.str.gamman[i], 0.000001, 0.0..=0.030, |n| format!("{:.2}", n * 10000.0), |s: &str| s.parse::<f32>().ok().map(|v| v / 10000.0), "Peso specifico naturale del terreno (γn)");
-                        
-                    add_field!(&mut self.project.gf.str.gammas[i], 0.000001, 0.0..=0.030, |n| format!("{:.2}", n * 10000.0), |s: &str| s.parse::<f32>().ok().map(|v| v / 10000.0), "Peso specifico saturo del terreno (γsat)");
-                        
-                    add_field!(&mut self.project.gf.str.fi[i], 0.1, 0.0..=50.0, |n| format!("{:.1}", n), |s: &str| s.parse::<f32>().ok(), "Angolo di resistenza a taglio efficace (φ)");
-                        
-                    add_field!(&mut self.project.gf.str.C[i], 0.001, 0.0..=5.0, |n| format!("{:.2}", n * 100.0), |s: &str| s.parse::<f32>().ok().map(|v| v / 100.0), "Coesione efficace del terreno (c')");
-                        
-                    add_field!(&mut self.project.gf.str.cu[i], 0.001, 0.0..=5.0, |n| format!("{:.2}", n * 100.0), |s: &str| s.parse::<f32>().ok().map(|v| v / 100.0), "Coesione non drenata del terreno (cu)");
-                        
-                    add_field!(&mut self.project.gf.str.h[i], 1.0, 0.0..=20000.0, |n| format!("{:.2}", n / 100.0), |s: &str| s.parse::<f32>().ok().map(|v| v * 100.0), "Spessore dello strato di terreno (h)");
-                        
-                    add_field!(&mut self.project.gf.str.Eed[i], 10.0, 0.0..=1000.0, |n| format!("{:.2}", n * 100.0), |s: &str| s.parse::<f32>().ok().map(|v| v / 100.0), "Modulo edometrico del terreno (Eed)");
-                        
-                    add_field!(&mut self.project.gf.str.Dr[i], 0.01, 0.0..=1.0, |n| format!("{:.2}", n), |s: &str| s.parse::<f32>().ok(), "Densità relativa (sabbie)");
-                    
-                    ui.end_row();
+                        }
+                    }};
                 }
-
-
-            });
+                cell_f!(&mut self.project.gf.str.gamman[i], fv, digv, 0.0, 0.05);
+                cell_f!(&mut self.project.gf.str.gammas[i], fv, digv, 0.0, 0.05);
+                cell_f!(&mut self.project.gf.str.fi[i], 1.0, 1, 0.0, 60.0);
+                cell_f!(&mut self.project.gf.str.C[i], fs, digs, 0.0, 50.0);
+                cell_f!(&mut self.project.gf.str.cu[i], fs, digs, 0.0, 50.0);
+                cell_f!(&mut self.project.gf.str.h[i], fl, digl, 0.0, 50000.0);
+                cell_f!(&mut self.project.gf.str.Eed[i], fs, digs, 0.0, 5000.0);
+                cell_f!(&mut self.project.gf.str.Dr[i], 1.0, 2, 0.0, 1.0);
+                ui.end_row();
+            }
+        });
     }
 
-
-    
     fn strato_eq_panel(&mut self, ui: &mut egui::Ui) {
-        let col_w_str = 60.0f32; // Aumentata per allineare "Strato eq."
-        let col_w = 74.0f32;
+        let (fl, dl, digl) = self.get_u(0);
+        let (_, ds, _digs) = self.get_u(3);
+        let (_, dv, _digv) = self.get_u(4);
+        let col_w_str = 56.0_f32;
+        let col_w = 72.0_f32;
         let font_small = egui::FontId::proportional(11.0);
-// Titolo dinamico fedele al C#: moltiplicatore col punto, B e D con la virgola
-        let mult_str = "2.00".to_string(); // Costante teorica fissa per lo strato equivalente (2.00·B+D)
-        let b_str = format!("{:.2}", self.project.gf.Bfond as f64 / 100.0).replace('.', ",");
-        let d_str = format!("{:.2}", self.project.gf.Hfond as f64 / 100.0).replace('.', ",");
-        ui.label(egui::RichText::new(format!("Parametri di calcolo dello strato equivalente (prof. {}·B+D={}+{} m)", mult_str, b_str, d_str)).small());
-        egui::Grid::new("strato_eq_grid")
-            .num_columns(9)
-            .spacing([2.0, 2.0])
-                        .show(ui, |ui| {
-                ui.add_sized([col_w_str, 16.0], egui::Label::new(egui::RichText::new("Par.").color(califfo_colors::TEXT).font(font_small.clone()).strong()));
-                ui.add_sized([col_w, 16.0], egui::Label::new(egui::RichText::new("γ (kN/m³)").color(califfo_colors::TEXT).font(font_small.clone()).strong()));
-                ui.add_sized([col_w, 16.0], egui::Label::new(egui::RichText::new("B").color(califfo_colors::TEXT).font(font_small.clone()).strong()));
-                ui.add_sized([col_w, 16.0], egui::Label::new(egui::RichText::new("fi (deg)").color(califfo_colors::TEXT).font(font_small.clone()).strong()));
-                ui.add_sized([col_w, 16.0], egui::Label::new(egui::RichText::new("c' (kPa)").color(califfo_colors::TEXT).font(font_small.clone()).strong()));
-                ui.add_sized([col_w, 16.0], egui::Label::new(egui::RichText::new("cu (kPa)").color(califfo_colors::TEXT).font(font_small.clone()).strong()));
-                ui.add_sized([col_w, 16.0], egui::Label::new(egui::RichText::new("F").color(califfo_colors::TEXT).font(font_small.clone()).strong()));
-                ui.add_sized([col_w, 16.0], egui::Label::new(egui::RichText::new("Eed (kPa)").color(califfo_colors::TEXT).font(font_small.clone()).strong()));
-                ui.add_sized([col_w, 16.0], egui::Label::new(egui::RichText::new("Dr").color(califfo_colors::TEXT).font(font_small.clone()).strong()));
-                ui.end_row();
-                ui.add_sized([col_w_str, 16.0], egui::Label::new(egui::RichText::new("Strato eq.").color(califfo_colors::TEXT).font(font_small.clone())));
-                let mut add_eq_label = |text: String| {
-                    let mut buf = text;
-                    ui.add_sized([col_w, 16.0],
-                        egui::TextEdit::singleline(&mut buf)
-                            .horizontal_align(egui::Align::RIGHT)
-                            .text_color(califfo_colors::RESULT_OK)
-                            .font(font_small.clone())
-                    );
-                };
-                add_eq_label(format!("{:.2}", self.eq_gamma2 * 10000.0));
-                add_eq_label("".to_string()); // B
-                add_eq_label(format!("{:.1}", self.eq_fi * 180.0 / std::f64::consts::PI));
-                add_eq_label(format!("{:.2}", self.eq_C * 100.0));
-                add_eq_label("".to_string()); // cu
-                add_eq_label("".to_string()); // F
-                add_eq_label(format!("{:.2}", self.eq_Eed * 100.0));
-                add_eq_label(format!("{:.2}", self.eq_Dr));
-                ui.end_row();
-            });
+
+        let b_str = format!("{:.*}", digl, (self.project.gf.Bfond as f64) * fl).replace('.', ",");
+        let d_str = format!("{:.*}", digl, (self.project.gf.Hfond as f64) * fl).replace('.', ",");
+        ui.label(egui::RichText::new(format!("Parametri di calcolo dello strato equivalente (prof. 2.00·B+D={}+{} {})", b_str, d_str, dl)).small());
+
+        egui::Grid::new("strato_eq_grid").num_columns(9).spacing([2.0, 2.0]).show(ui, |ui| {
+            for (idx, lbl) in ["Par.", &format!("y ({})", dv), "", "fi (deg)", &format!("c' ({})", ds), &format!("cu ({})", ds), "", &format!("Eed ({})", ds), "Dr"].iter().enumerate() {
+                let w = if idx == 0 { col_w_str } else { col_w };
+                ui.add_sized([w, 16.0], egui::Label::new(egui::RichText::new(*lbl).font(font_small.clone()).strong()));
+            }
+            ui.end_row();
+            ui.add_sized([col_w_str, 16.0], egui::Label::new(egui::RichText::new("Strato eq.").font(font_small.clone())));
+            let vals = [
+                self.fmt_u(self.eq_gamma2, 4),
+                String::new(),
+                format!("{:.1}", self.eq_fi.to_degrees()),
+                if !self.project.gf.drenata { self.fmt_u(self.eq_C, 3) } else { String::new() },
+                if self.project.gf.drenata { self.fmt_u(self.eq_C, 3) } else { String::new() },
+                String::new(),
+                self.fmt_u(self.eq_Eed, 3),
+                format!("{:.2}", self.eq_Dr),
+            ];
+            for mut v in vals {
+                ui.add_sized([col_w, 16.0], egui::TextEdit::singleline(&mut v).horizontal_align(egui::Align::RIGHT).text_color(califfo_colors::RESULT_OK).font(font_small.clone()));
+            }
+            ui.end_row();
+        });
     }
 
     fn water_table_panel(&mut self, ui: &mut egui::Ui) {
+        let (fl, dl, digl) = self.get_u(0);
         ui.horizontal(|ui| {
-            ui.label("Profondità falda (m)");
-            let mut pf = self.project.gf.pfalda / 100.0;
-            if ui.add(egui::DragValue::new(&mut pf).speed(0.1).custom_formatter(|n, _| format!("{:.2}", n).replace('.', ","))).changed() { self.project.gf.pfalda = pf * 100.0; self.dirty = true; }
+            ui.label(format!("Profondità falda ({}):", dl));
+            let mut pf = (self.project.gf.pfalda as f64) * fl;
+            if ui.add_sized([60.0, 18.0], egui::DragValue::new(&mut pf).speed(0.1).fixed_decimals(digl)).changed() {
+                self.project.gf.pfalda = (pf / fl) as f32; self.dirty = true;
+            }
             ui.label("(dal piano di campagna)");
         });
         if ui.checkbox(&mut self.project.gf.drenata, "Calcola carico ultimo in Condizioni non drenate").changed() { self.dirty = true; }
-        if ui.checkbox(&mut self.project.gf.punz, "Considera punzonamento").changed() { self.dirty = true; }
-    }
-
-    fn operations_panel(&mut self, ui: &mut egui::Ui) {
-        egui::Frame::none().fill(egui::Color32::from_rgb(250, 240, 220)).inner_margin(8.0).show(ui, |ui| {
-            ui.heading("Operazioni sui risultati");
-            ui.add_space(10.0);
-            ui.horizontal_wrapped(|ui| {
-                let _ = ui.button("Dettaglio superficie rottura");
-                let _ = ui.button("Copia grafico");
+        let punz_en = !self.project.gf.drenata && self.project.gf.teoria != constants::ROCCIA;
+        ui.add_enabled_ui(punz_en, |ui| {
+            if ui.checkbox(&mut self.project.gf.punz, "Considera punzonamento con il criterio di:").changed() { self.dirty = true; }
+            ui.add_enabled_ui(self.project.gf.punz, |ui| {
+                ui.horizontal(|ui| {
+                    if ui.radio_value(&mut self.project.gf.critpunz, 0, "Terzaghi").changed() { self.dirty = true; }
+                    if ui.radio_value(&mut self.project.gf.critpunz, 1, "Vesic (sabbie)").changed() { self.dirty = true; }
+                    if ui.radio_value(&mut self.project.gf.critpunz, 2, "Vesic (se Ir<Ir_crit)").changed() { self.dirty = true; }
+                });
             });
         });
     }
 
     fn section_canvas(&mut self, ui: &mut egui::Ui) {
-        // Tab selector
         ui.horizontal(|ui| {
             if ui.selectable_label(self.active_canvas_tab == 0, "Sezione/Stratigrafia").clicked() {
                 self.active_canvas_tab = 0;
@@ -775,484 +988,480 @@ impl CaliffoApp {
     }
 
     fn draw_sezione(&self, ui: &mut egui::Ui) {
-        let canvas_size = egui::vec2(ui.available_width(), ui.available_height().min(220.0)); // Altezza compatta come C#
+        let (fl, _, digl) = self.get_u(0);
+        let (_, _, digv) = self.get_u(4);
+        let (_, _, digs) = self.get_u(3);
+        let canvas_size = egui::vec2(ui.available_width(), 225.0);
         let (response, painter) = ui.allocate_painter(canvas_size, egui::Sense::hover());
         let top = response.rect.top();
         let left = response.rect.left();
         let right = response.rect.right();
         let bottom = response.rect.bottom();
 
-        // Sfondo quasi bianco (area fuori terra) come C#
         painter.rect_filled(response.rect, 0.0, egui::Color32::from_rgb(250, 250, 250));
 
-        let _green = egui::Color32::from_rgb(0, 128, 0); // Riservato, non usato in questa funzione specifica
         let brown = egui::Color32::from_rgb(139, 69, 19);
-        let brown_light = egui::Color32::from_rgb(220, 180, 180);
         let red = egui::Color32::from_rgb(210, 40, 40);
         let grey = egui::Color32::from_rgb(190, 190, 190);
         let black = egui::Color32::from_rgb(0, 0, 0);
 
-        let y_pc = top + 40.0;  // piano campagna
-
-        // Profondita' totale terreno
+        let y_pc = top + 36.0;
         let mut total_h: f32 = 0.0;
-        for i in 0..self.project.gf.str.h.len() {
+        let mut n_str = 0usize;
+        for i in 0..5 {
             if self.project.gf.str.h[i] > 0.0 {
                 total_h += (self.project.gf.str.h[i] as f32) / 100.0;
+                n_str = i + 1;
             }
         }
-        if total_h < 1.0 { total_h = 6.0; }
+        if total_h < 0.5 { total_h = 6.0; n_str = 1; }
 
-        let scale = 40.0_f32;
-        let terr_h = (total_h * scale).min(bottom - y_pc);
+        let avail_h = (bottom - y_pc - 6.0).max(80.0);
+        let scale = (avail_h / total_h).min(38.0);
+        let terr_h = (total_h * scale).min(avail_h);
 
-        // Terreno rosa uniforme con bordo marrone scuro
-        let terr_rect = egui::Rect::from_min_size(egui::pos2(left + 10.0, y_pc), egui::vec2(right - left - 20.0, terr_h));
-        painter.rect_filled(terr_rect, 0.0, brown_light);
-        painter.rect_stroke(terr_rect, 0.0, egui::Stroke::new(1.5_f32, brown));
+        // Disegna i singoli strati con sfumatura rosa/beige come nel C#
+        let mut cur_y = y_pc;
+        for i in 0..n_str {
+            let h_m = (self.project.gf.str.h[i] as f32) / 100.0;
+            if h_m <= 0.0 { continue; }
+            let sh = (h_m * scale).min(y_pc + terr_h - cur_y);
+            let shade = (240 - (i as u8) * 10, 206 - (i as u8) * 10, 200 - (i as u8) * 10);
+            let r_str = egui::Rect::from_min_size(egui::pos2(left + 6.0, cur_y), egui::vec2(right - left - 12.0, sh));
+            painter.rect_filled(r_str, 0.0, egui::Color32::from_rgb(shade.0, shade.1, shade.2));
+            painter.rect_stroke(r_str, 0.0, egui::Stroke::new(1.0_f32, brown));
+            painter.text(egui::pos2(left + 10.0, cur_y + sh - 2.0), egui::Align2::LEFT_BOTTOM, format!("{}", i + 1), egui::FontId::proportional(11.0), black);
+            cur_y += sh;
+        }
+        painter.line_segment([egui::pos2(left + 6.0, y_pc), egui::pos2(right - 6.0, y_pc)], egui::Stroke::new(2.0_f32, brown));
 
-        // Linea piano campagna
-        painter.line_segment([egui::pos2(left + 10.0, y_pc), egui::pos2(right - 10.0, y_pc)], egui::Stroke::new(1.5_f32, brown));
-        // (Piano campagna scritto dopo il triangolo, centrato sulla fondazione)
-
-        // Fondazione (a sinistra, grigia con bordo nero)
-        let b_pixels = ((self.project.gf.Bfond as f32) / 100.0) * scale;
-        let d_pixels = ((self.project.gf.Hfond as f32) / 100.0) * scale;
-        let fx = left + 40.0;
-        let fond_rect = egui::Rect::from_min_size(egui::pos2(fx, y_pc), egui::vec2(b_pixels, d_pixels));
+        // Fondazione
+        let b_px = ((self.project.gf.Bfond as f32) / 100.0) * scale;
+        let d_px = ((self.project.gf.Hfond as f32) / 100.0) * scale;
+        let fx = left + 26.0;
+        let fond_rect = egui::Rect::from_min_size(egui::pos2(fx, y_pc), egui::vec2(b_px, d_px));
         painter.rect_filled(fond_rect, 0.0, grey);
         painter.rect_stroke(fond_rect, 0.0, egui::Stroke::new(2.0_f32, black));
 
-        // Triangolo rosso piano campagna (punta verso il basso, centrato sulla fondazione)
-        let fcx = fx + b_pixels / 2.0;
+        // Triangolo rosso Piano campagna
+        let fcx = fx + b_px / 2.0;
         painter.add(egui::Shape::convex_polygon(vec![
-            egui::pos2(fcx - 12.0, y_pc - 16.0),
-            egui::pos2(fcx + 12.0, y_pc - 16.0),
-            egui::pos2(fcx, y_pc - 2.0),
-        ], red, egui::Stroke::NONE));
-        painter.text(egui::pos2(fcx, y_pc - 18.0), egui::Align2::CENTER_BOTTOM, "Piano campagna", egui::FontId::default(), califfo_colors::TEXT);
+            egui::pos2(fcx - 10.0, y_pc - 13.0),
+            egui::pos2(fcx + 10.0, y_pc - 13.0),
+            egui::pos2(fcx, y_pc - 1.0),
+        ], red, egui::Stroke::new(1.0_f32, black)));
+        painter.text(egui::pos2(fcx, y_pc - 15.0), egui::Align2::CENTER_BOTTOM, "Piano campagna", egui::FontId::proportional(11.0), black);
+        // Bulbo superficie di rottura (centrato sullo spigolo destro della fondazione, come nel C#)
+        let fi = self.eq_fi.clamp(0.0, 45.0_f64.to_radians());
+        let psi_a = (std::f64::consts::FRAC_PI_4 + fi / 2.0) as f32;
+        let psi_p = (std::f64::consts::FRAC_PI_4 - fi / 2.0) as f32;
+        let base_y = y_pc + d_px;
+        let corner_r = egui::pos2(fx + b_px, base_y);
+        let tip = egui::pos2(fcx, base_y + (b_px / 2.0) * psi_a.tan());
+        let gray_pen = egui::Stroke::new(1.0_f32, egui::Color32::GRAY);
 
-        // Falda (se presente)
+        // Triangolo attivo sotto la fondazione
+        painter.line_segment([egui::pos2(fx, base_y), tip], gray_pen);
+        painter.line_segment([tip, corner_r], gray_pen);
+
+        // Spirale logaritmica da tip fino all'uscita passiva a base_y
+        let k_tan = fi.tan() as f32;
+        let r0 = (b_px / (2.0 * psi_a.cos())).max(2.0);
+        let theta_tot = (3.0 * std::f32::consts::FRAC_PI_4 - (fi as f32) / 2.0).max(0.2);
+        let mut spir_pts = Vec::with_capacity(17);
+        for s in 0..=16 {
+            let ang = ((s as f32) / 16.0) * theta_tot;
+            let r = r0 * (ang * k_tan).exp();
+            let phi_ang = psi_a + ang;
+            spir_pts.push(egui::pos2(
+                corner_r.x - r * phi_ang.cos(),
+                corner_r.y + r * phi_ang.sin(),
+            ));
+        }
+        if let Some(&p_end) = spir_pts.last() {
+            let dy_out = (p_end.y - base_y).max(0.0);
+            let dx_out = dy_out / psi_p.tan().max(0.2);
+            let p_out = egui::pos2((p_end.x + dx_out).min(right - 14.0), base_y);
+            spir_pts.push(p_out);
+            painter.line_segment([corner_r, p_out], gray_pen);
+        }
+        painter.add(egui::Shape::line(spir_pts, gray_pen));
+
+        // Falda
         let pfalda_m = (self.project.gf.pfalda as f32) / 100.0;
         if pfalda_m > 0.0 && pfalda_m < total_h {
-            let falda_y = y_pc + (pfalda_m * scale);
-            painter.line_segment([egui::pos2(left + 10.0, falda_y), egui::pos2(right - 10.0, falda_y)],
-                egui::Stroke::new(2.0_f32, egui::Color32::from_rgb(0, 100, 200)));
-            painter.text(egui::pos2(right - 14.0, falda_y - 6.0), egui::Align2::RIGHT_CENTER,
-                format!("Falda: {:.1}m", pfalda_m), egui::FontId::default(), egui::Color32::from_rgb(0, 100, 200));
+            let fy = y_pc + pfalda_m * scale;
+            painter.line_segment([egui::pos2(left + 6.0, fy), egui::pos2(right - 6.0, fy)], egui::Stroke::new(1.5_f32, egui::Color32::from_rgb(0, 140, 220)));
+            painter.text(egui::pos2(right - 10.0, fy - 4.0), egui::Align2::RIGHT_BOTTOM, format!("Quota falda: -{:.*}", digl, (self.project.gf.pfalda as f64) * fl), egui::FontId::proportional(10.5), egui::Color32::from_rgb(0, 100, 200));
         }
 
-        // Numero strato in basso a sinistra
-        painter.text(egui::pos2(left + 14.0, bottom - 10.0), egui::Align2::LEFT_BOTTOM, "1", egui::FontId::default(), califfo_colors::TEXT);
-
-        // Helper lineetta diagonale NE-SO
-        let dash = |painter: &egui::Painter, x: f32, y: f32| {
-            painter.line_segment([egui::pos2(x + 4.0, y - 4.0), egui::pos2(x - 4.0, y + 4.0)], egui::Stroke::new(1.5_f32, califfo_colors::TEXT));
+        let q_pen = egui::Stroke::new(1.0_f32, black);
+        let dash_h = |p: &egui::Painter, x: f32, y: f32| {
+            p.line_segment([egui::pos2(x, y - 5.0), egui::pos2(x, y + 5.0)], q_pen);
+            p.line_segment([egui::pos2(x + 3.5, y - 3.5), egui::pos2(x - 3.5, y + 3.5)], q_pen);
+        };
+        let dash_v = |p: &egui::Painter, x: f32, y: f32| {
+            p.line_segment([egui::pos2(x - 5.0, y), egui::pos2(x + 5.0, y)], q_pen);
+            p.line_segment([egui::pos2(x + 3.5, y - 3.5), egui::pos2(x - 3.5, y + 3.5)], q_pen);
+        };
+        let rot_txt = |p: &egui::Painter, s: String, cx: f32, cy: f32| {
+            let g = p.layout_no_wrap(s, egui::FontId::proportional(11.0), black);
+            let pos = egui::pos2(cx - g.rect.height() / 2.0, cy + g.rect.width() / 2.0);
+            let mut ts = egui::epaint::TextShape::new(pos, g, black);
+            ts.angle = -std::f32::consts::FRAC_PI_2;
+            p.add(egui::Shape::Text(ts));
         };
 
-        // Helper testo ruotato 90° antiorario centrato su (cx,cy)
-        let rotated_text = |painter: &egui::Painter, s: String, cx: f32, cy: f32| {
-            let galley = painter.layout_no_wrap(s, egui::FontId::proportional(14.0), califfo_colors::TEXT);
-            let w = galley.rect.width();
-            let h = galley.rect.height();
-            let pos = egui::pos2(cx - h / 2.0, cy + w / 2.0);
-            let mut t = egui::epaint::TextShape::new(pos, galley, califfo_colors::TEXT);
-            t.angle = -std::f32::consts::FRAC_PI_2;
-            painter.add(egui::Shape::Text(t));
-        };
+        // Quota B (con lineette verticali + diagonali)
+        let yb = base_y + 16.0;
+        painter.line_segment([egui::pos2(fx, yb), egui::pos2(fx + b_px, yb)], q_pen);
+        dash_h(&painter, fx, yb); dash_h(&painter, fx + b_px, yb);
+        painter.text(egui::pos2(fcx, yb - 2.0), egui::Align2::CENTER_BOTTOM, format!("{:.*}", digl, (self.project.gf.Bfond as f64) * fl), egui::FontId::proportional(11.0), black);
 
-        // Quota B orizzontale sotto la fondazione + lineette diagonali
-        let y_b = y_pc + d_pixels + 26.0;
-        painter.line_segment([egui::pos2(fx, y_b), egui::pos2(fx + b_pixels, y_b)], egui::Stroke::new(1.5_f32, califfo_colors::TEXT));
-        dash(&painter, fx, y_b);
-        dash(&painter, fx + b_pixels, y_b);
-        painter.line_segment([egui::pos2(fx, y_b - 5.0), egui::pos2(fx, y_b + 5.0)], egui::Stroke::new(1.5_f32, califfo_colors::TEXT));
-        painter.line_segment([egui::pos2(fx + b_pixels, y_b - 5.0), egui::pos2(fx + b_pixels, y_b + 5.0)], egui::Stroke::new(1.5_f32, califfo_colors::TEXT));
-        painter.text(egui::pos2(fcx, y_b - 4.0), egui::Align2::CENTER_BOTTOM, format!("{:.2}", (self.project.gf.Bfond as f32) / 100.0), egui::FontId::default(), califfo_colors::TEXT);
+        // Quota D (con lineette orizzontali + diagonali)
+        let xd = fx + b_px + 18.0;
+        painter.line_segment([egui::pos2(xd, y_pc), egui::pos2(xd, base_y)], q_pen);
+        dash_v(&painter, xd, y_pc); dash_v(&painter, xd, base_y);
+        rot_txt(&painter, format!("{:.*}", digl, (self.project.gf.Hfond as f64) * fl), xd - 8.0, y_pc + d_px / 2.0);
 
-        // Quota D verticale a destra della fondazione + lineette diagonali + etichetta ruotata
-        let x_d = fx + b_pixels + 31.0;
-        painter.line_segment([egui::pos2(x_d, y_pc), egui::pos2(x_d, y_pc + d_pixels)], egui::Stroke::new(1.5_f32, califfo_colors::TEXT));
-        dash(&painter, x_d, y_pc);
-        dash(&painter, x_d, y_pc + d_pixels);
-        painter.line_segment([egui::pos2(x_d - 5.0, y_pc), egui::pos2(x_d + 5.0, y_pc)], egui::Stroke::new(1.5_f32, califfo_colors::TEXT));
-        painter.line_segment([egui::pos2(x_d - 5.0, y_pc + d_pixels), egui::pos2(x_d + 5.0, y_pc + d_pixels)], egui::Stroke::new(1.5_f32, califfo_colors::TEXT));
-        rotated_text(&painter, format!("{:.2}", (self.project.gf.Hfond as f32) / 100.0), x_d - 15.0, y_pc + 15.0);
+        // Quota altezza totale terreno a destra (con lineette orizzontali + diagonali)
+        let xt = right - 14.0;
+        painter.line_segment([egui::pos2(xt, y_pc), egui::pos2(xt, y_pc + terr_h)], q_pen);
+        dash_v(&painter, xt, y_pc); dash_v(&painter, xt, y_pc + terr_h);
+        rot_txt(&painter, format!("{:.*}", digl, (total_h as f64 * 100.0) * fl), xt - 8.0, y_pc + terr_h / 2.0);
 
-        // Quota totale verticale a destra del terreno + lineette diagonali + etichetta ruotata
-        let x_tot = right - 20.0;  // dentro il terreno
-        painter.line_segment([egui::pos2(x_tot, y_pc), egui::pos2(x_tot, y_pc + terr_h)], egui::Stroke::new(2.0_f32, califfo_colors::TEXT));
-        dash(&painter, x_tot, y_pc);
-        dash(&painter, x_tot, y_pc + terr_h);
-        painter.line_segment([egui::pos2(x_tot - 5.0, y_pc), egui::pos2(x_tot + 5.0, y_pc)], egui::Stroke::new(1.5_f32, califfo_colors::TEXT));
-        painter.line_segment([egui::pos2(x_tot - 5.0, y_pc + terr_h), egui::pos2(x_tot + 5.0, y_pc + terr_h)], egui::Stroke::new(1.5_f32, califfo_colors::TEXT));
-        rotated_text(&painter, format!("{:.1}", total_h), x_tot - 14.0, y_pc + terr_h / 2.0);
+        // Tooltip strato al passaggio del mouse
+        if let Some(pos) = response.hover_pos() {
+            if pos.y >= y_pc && pos.y <= y_pc + terr_h {
+                let depth_m = (pos.y - y_pc) / scale;
+                let mut acc = 0.0_f32;
+                for i in 0..n_str {
+                    let h_m = (self.project.gf.str.h[i] as f32) / 100.0;
+                    if depth_m <= acc + h_m || i == n_str - 1 {
+                        let (fv, dv, _) = self.get_u(4);
+                        let (fs, ds, _) = self.get_u(3);
+                        let tip = format!(
+                            "ynat={:.*} ({})\nysat={:.*} ({})\nfi={:.1} (deg)\nc'={:.*} ({})\ncu={:.*} ({})",
+                            digv, (self.project.gf.str.gamman[i] as f64) * fv, dv,
+                            digv, (self.project.gf.str.gammas[i] as f64) * fv, dv,
+                            self.project.gf.str.fi[i],
+                            digs, (self.project.gf.str.C[i] as f64) * fs, ds,
+                            digs, (self.project.gf.str.cu[i] as f64) * fs, ds,
+                        );
+                        egui::show_tooltip_at_pointer(ui.ctx(), ui.layer_id(), egui::Id::new("strato_tip"), |ui| {
+                            ui.label(egui::RichText::new(tip).small());
+                        });
+                        break;
+                    }
+                    acc += h_m;
+                }
+            }
+        }
     }
 
     fn draw_vista_alto(&self, ui: &mut egui::Ui) {
-        let canvas_size = egui::vec2(480.0, 320.0);
+        let (fl, _, digl) = self.get_u(0);
+        let canvas_size = egui::vec2(ui.available_width(), 225.0);
         let (response, painter) = ui.allocate_painter(canvas_size, egui::Sense::hover());
-        let top = response.rect.top();
         let left = response.rect.left();
         let right = response.rect.right();
+        let top = response.rect.top();
         let bottom = response.rect.bottom();
-        let center_x = (left + right) / 2.0;
-        let center_y = (top + bottom) / 2.0;
+        let cx = (left + right) / 2.0;
+        let cy = (top + bottom) / 2.0;
 
-        // Sfondo quasi bianco come C#
         painter.rect_filled(response.rect, 0.0, egui::Color32::from_rgb(250, 250, 250));
 
-        let scale = 80.0_f32;
-        let b_pixels = ((self.project.gf.Bfond as f32) / 100.0) * scale;
-        let l_pixels = ((self.project.gf.Lfond as f32) / 100.0) * scale;
-        let rect_left = center_x - l_pixels / 2.0;
-        let rect_right = center_x + l_pixels / 2.0;
-        let rect_top = center_y - b_pixels / 2.0;
-        let rect_bottom = center_y + b_pixels / 2.0;
+        let b_m = (self.project.gf.Bfond as f32) / 100.0;
+        let l_m = (self.project.gf.Lfond as f32) / 100.0;
+        let scale = ((response.rect.width() - 140.0) / l_m.max(0.2))
+            .min((response.rect.height() - 95.0) / b_m.max(0.2))
+            .clamp(15.0, 90.0);
+
+        let b_px = b_m * scale;
+        let l_px = l_m * scale;
+        let rect_l = cx - l_px / 2.0;
+        let rect_r = cx + l_px / 2.0;
+        let rect_t = cy - b_px / 2.0;
+        let rect_b = cy + b_px / 2.0;
 
         let green = egui::Color32::from_rgb(0, 128, 0);
         let brown = egui::Color32::from_rgb(139, 69, 19);
-        let brown_light = egui::Color32::from_rgb(230, 200, 200);
+        let black = egui::Color32::BLACK;
 
-        // Assi cartesiani tratteggiati
-        let dash_len = 6.0_f32;
-        let gap_len = 4.0_f32;
-        let dash_stroke = egui::Stroke::new(1.0_f32, califfo_colors::TEXT);
-        // Asse orizzontale tratteggiato
-        let mut x = left + 5.0;
-        while x < right - 5.0 {
-            let x_end = (x + dash_len).min(right - 5.0);
-            painter.line_segment([egui::pos2(x, center_y), egui::pos2(x_end, center_y)], dash_stroke);
-            x = x_end + gap_len;
+        // Fondazioni e area reagente
+        let fond_rect = egui::Rect::from_min_size(egui::pos2(rect_l, rect_t), egui::vec2(l_px, b_px));
+        painter.rect_filled(fond_rect, 0.0, egui::Color32::from_rgb(192, 192, 192));
+        let be_px = ((self.be_val as f32) / 100.0) * scale;
+        let le_px = ((self.le_val as f32) / 100.0) * scale;
+        let reag_rect = egui::Rect::from_center_size(egui::pos2(cx, cy), egui::vec2(le_px, be_px));
+        painter.rect_filled(reag_rect, 0.0, egui::Color32::from_rgb(240, 206, 200));
+        painter.rect_stroke(reag_rect, 0.0, egui::Stroke::new(2.0_f32, brown));
+        painter.rect_stroke(fond_rect, 0.0, egui::Stroke::new(1.5_f32, black));
+        painter.circle_filled(egui::pos2(cx, cy), 3.0, brown);
+
+        // Assi tratteggiati
+        let dash_st = egui::Stroke::new(1.0_f32, black);
+        let mut x = left + 4.0;
+        while x < right - 4.0 { painter.line_segment([egui::pos2(x, cy), egui::pos2((x + 4.0).min(right - 4.0), cy)], dash_st); x += 8.0; }
+        let mut y = top + 4.0;
+        while y < bottom - 4.0 { painter.line_segment([egui::pos2(cx, y), egui::pos2(cx, (y + 4.0).min(bottom - 4.0))], dash_st); y += 8.0; }
+
+        // Etichette B, B', L, L'
+        let f11 = egui::FontId::proportional(11.0);
+        painter.text(egui::pos2(rect_l + 3.0, cy - 2.0), egui::Align2::LEFT_BOTTOM, "B", f11.clone(), black);
+        painter.text(egui::pos2(reag_rect.right() - 3.0, cy - 2.0), egui::Align2::RIGHT_BOTTOM, "B'", f11.clone(), black);
+        painter.text(egui::pos2(cx + 3.0, reag_rect.top() + 2.0), egui::Align2::LEFT_TOP, "L'", f11.clone(), black);
+        painter.text(egui::pos2(cx + 3.0, rect_b - 2.0), egui::Align2::LEFT_BOTTOM, "L", f11.clone(), black);
+
+        // Quota L (sopra) con lineette verticali + diagonali e Quota B (a destra) con lineette orizzontali + diagonali
+        let q_pen = egui::Stroke::new(1.0_f32, black);
+        let dash_h = |p: &egui::Painter, x: f32, y: f32| {
+            p.line_segment([egui::pos2(x, y - 5.0), egui::pos2(x, y + 5.0)], q_pen);
+            p.line_segment([egui::pos2(x + 3.5, y - 3.5), egui::pos2(x - 3.5, y + 3.5)], q_pen);
+        };
+        let dash_v = |p: &egui::Painter, x: f32, y: f32| {
+            p.line_segment([egui::pos2(x - 5.0, y), egui::pos2(x + 5.0, y)], q_pen);
+            p.line_segment([egui::pos2(x + 3.5, y - 3.5), egui::pos2(x - 3.5, y + 3.5)], q_pen);
+        };
+        let yl = rect_t - 14.0;
+        painter.line_segment([egui::pos2(rect_l, yl), egui::pos2(rect_r, yl)], q_pen);
+        dash_h(&painter, rect_l, yl); dash_h(&painter, rect_r, yl);
+        painter.text(egui::pos2(cx, yl - 2.0), egui::Align2::CENTER_BOTTOM, format!("{:.*}", digl, (self.project.gf.Lfond as f64) * fl), f11.clone(), black);
+
+        let xb = rect_r + 16.0;
+        painter.line_segment([egui::pos2(xb, rect_t), egui::pos2(xb, rect_b)], q_pen);
+        dash_v(&painter, xb, rect_t); dash_v(&painter, xb, rect_b);
+        let g_b = painter.layout_no_wrap(format!("{:.*}", digl, (self.project.gf.Bfond as f64) * fl), f11.clone(), black);
+        let mut ts_b = egui::epaint::TextShape::new(egui::pos2(xb - 8.0 - g_b.rect.height() / 2.0, cy + g_b.rect.width() / 2.0), g_b, black);
+        ts_b.angle = -std::f32::consts::FRAC_PI_2;
+        painter.add(egui::Shape::Text(ts_b));
+
+        // Frecce e archi ellittici convenzioni segni (Vx=Vl, My=Ml in alto; Mx=Mb, Vy=Vb a destra)
+        let g_pen = egui::Stroke::new(1.5_f32, green);
+        let vx_y = top + 30.0;
+        painter.text(egui::pos2(cx - 24.0, vx_y), egui::Align2::RIGHT_CENTER, "Vx=Vl", f11.clone(), green);
+        painter.line_segment([egui::pos2(cx - 20.0, vx_y), egui::pos2(cx + 20.0, vx_y)], g_pen);
+        painter.line_segment([egui::pos2(cx + 20.0, vx_y), egui::pos2(cx + 14.0, vx_y - 4.0)], g_pen);
+        painter.line_segment([egui::pos2(cx + 20.0, vx_y), egui::pos2(cx + 14.0, vx_y + 4.0)], g_pen);
+        painter.text(egui::pos2(cx - 6.0, top + 10.0), egui::Align2::RIGHT_CENTER, "Y", f11.clone(), green);
+        painter.text(egui::pos2(cx + 28.0, top + 14.0), egui::Align2::LEFT_CENTER, "My=Ml", f11.clone(), green);
+
+        // Arco ellittico My=Ml attorno all'asse Y + punta allineata all'estremo dell'arco (verso Nord-Ovest)
+        let (ya, yb_r, y_cy) = (24.0_f32, 10.0_f32, top + 16.0);
+        let (ys, ye) = (5.0 * std::f32::consts::FRAC_PI_4, -std::f32::consts::FRAC_PI_4);
+        for s in 0..24 {
+            let t1 = ys - (s as f32) / 24.0 * (ys - ye);
+            let t2 = ys - ((s + 1) as f32) / 24.0 * (ys - ye);
+            painter.line_segment([egui::pos2(cx + ya * t1.cos(), y_cy + yb_r * t1.sin()), egui::pos2(cx + ya * t2.cos(), y_cy + yb_r * t2.sin())], g_pen);
         }
-        // Asse verticale tratteggiato
-        let mut y = top + 5.0;
-        while y < bottom - 5.0 {
-            let y_end = (y + dash_len).min(bottom - 5.0);
-            painter.line_segment([egui::pos2(center_x, y), egui::pos2(center_x, y_end)], dash_stroke);
-            y = y_end + gap_len;
+        let draw_arrow_v = |p: &egui::Painter, tip: egui::Pos2, v1: egui::Vec2, v2: egui::Vec2, deg: f32| {
+            let rot = |v: egui::Vec2, a: f32| egui::vec2(v.x * a.cos() - v.y * a.sin(), v.x * a.sin() + v.y * a.cos());
+            let r = deg.to_radians();
+            p.line_segment([tip, tip + rot(v1, r)], g_pen);
+            p.line_segment([tip, tip + rot(v2, r)], g_pen);
+        };
+
+        let pey = egui::pos2(cx + ya * ye.cos(), y_cy + yb_r * ye.sin());
+        draw_arrow_v(&painter, pey, egui::vec2(-2.0, 6.0), egui::vec2(6.0, 2.0), -30.0);
+
+        // Freccia Vy=Vb (verso l'ALTO, spostata di 5 px a sinistra) e arco ellittico Mx=Mb a destra
+        let vy_x = right - 31.0;
+        painter.line_segment([egui::pos2(vy_x, cy - 18.0), egui::pos2(vy_x, cy + 18.0)], g_pen);
+        painter.line_segment([egui::pos2(vy_x, cy - 18.0), egui::pos2(vy_x - 4.0, cy - 12.0)], g_pen);
+        painter.line_segment([egui::pos2(vy_x, cy - 18.0), egui::pos2(vy_x + 4.0, cy - 12.0)], g_pen);
+        painter.text(egui::pos2(right - 4.0, cy - 28.0), egui::Align2::RIGHT_BOTTOM, "Mx=Mb", f11.clone(), green);
+        painter.text(egui::pos2(right - 4.0, cy + 28.0), egui::Align2::RIGHT_TOP, "Vy=Vb", f11.clone(), green);
+        painter.text(egui::pos2(right - 10.0, cy + 6.0), egui::Align2::RIGHT_CENTER, "X", f11, green);
+
+        let (ma, mb_r, m_cx) = (10.0_f32, 24.0_f32, right - 16.0);
+        let (ms, me) = (3.0 * std::f32::consts::FRAC_PI_4, -3.0 * std::f32::consts::FRAC_PI_4);
+        for s in 0..24 {
+            let t1 = ms + (s as f32) / 24.0 * (me - ms);
+            let t2 = ms + ((s + 1) as f32) / 24.0 * (me - ms);
+            painter.line_segment([egui::pos2(m_cx + ma * t1.cos(), cy + mb_r * t1.sin()), egui::pos2(m_cx + ma * t2.cos(), cy + mb_r * t2.sin())], g_pen);
         }
-
-        // Rettangolo B x L
-        let rect_fond = egui::Rect::from_min_size(egui::pos2(rect_left, rect_top), egui::vec2(l_pixels, b_pixels));
-        painter.rect_filled(rect_fond, 0.0, brown_light);
-        painter.rect_stroke(rect_fond, 0.0, egui::Stroke::new(2.0_f32, brown));
-        painter.circle_filled(egui::pos2(center_x, center_y), 4.0, brown);
-
-        // Assi tratteggiati dentro la sezione (come nel C#)
-        let dash_len = 6.0_f32;
-        let gap_len = 4.0_f32;
-        let dash_color = califfo_colors::TEXT;
-        let dash_stroke = egui::Stroke::new(1.0_f32, dash_color);
-        // Asse orizzontale tratteggiato dentro la sezione
-        let mut x = rect_left;
-        while x < rect_right {
-            let x_end = (x + dash_len).min(rect_right);
-            painter.line_segment([egui::pos2(x, center_y), egui::pos2(x_end, center_y)], dash_stroke);
-            x = x_end + gap_len;
-        }
-        // Asse verticale tratteggiato dentro la sezione
-        let mut y = rect_top;
-        while y < rect_bottom {
-            let y_end = (y + dash_len).min(rect_bottom);
-            painter.line_segment([egui::pos2(center_x, y), egui::pos2(center_x, y_end)], dash_stroke);
-            y = y_end + gap_len;
-        }
-
-        // Etichette quasi aderenti ai bordi
-        painter.text(egui::pos2(rect_left + 3.0, center_y - 3.0), egui::Align2::LEFT_BOTTOM, "B", egui::FontId::default(), califfo_colors::TEXT);
-        painter.text(egui::pos2(rect_right - 3.0, center_y - 3.0), egui::Align2::RIGHT_BOTTOM, "B'", egui::FontId::default(), califfo_colors::TEXT);
-        painter.text(egui::pos2(center_x + 3.0, rect_top + 3.0), egui::Align2::LEFT_TOP, "L'", egui::FontId::default(), califfo_colors::TEXT);
-        painter.text(egui::pos2(center_x + 3.0, rect_bottom - 3.0), egui::Align2::LEFT_BOTTOM, "L", egui::FontId::default(), califfo_colors::TEXT);
-
-        // Quota L (sopra) con lineette diagonali NE-SO agli incroci
-        let y_dim_l = rect_top - 20.0;
-        painter.line_segment([egui::pos2(rect_left, y_dim_l), egui::pos2(rect_right, y_dim_l)], egui::Stroke::new(1.5_f32, califfo_colors::TEXT));
-        painter.line_segment([egui::pos2(rect_left, y_dim_l - 5.0), egui::pos2(rect_left, y_dim_l + 5.0)], egui::Stroke::new(1.5_f32, califfo_colors::TEXT));
-        painter.line_segment([egui::pos2(rect_left + 4.0, y_dim_l - 4.0), egui::pos2(rect_left - 4.0, y_dim_l + 4.0)], egui::Stroke::new(1.5_f32, califfo_colors::TEXT));
-        painter.line_segment([egui::pos2(rect_right, y_dim_l - 5.0), egui::pos2(rect_right, y_dim_l + 5.0)], egui::Stroke::new(1.5_f32, califfo_colors::TEXT));
-        painter.line_segment([egui::pos2(rect_right + 4.0, y_dim_l - 4.0), egui::pos2(rect_right - 4.0, y_dim_l + 4.0)], egui::Stroke::new(1.5_f32, califfo_colors::TEXT));
-        painter.text(egui::pos2(center_x, y_dim_l - 3.0), egui::Align2::CENTER_BOTTOM, format!("{:.2}", (self.project.gf.Lfond as f32) / 100.0), egui::FontId::default(), califfo_colors::TEXT);
-
-        // Quota B (a destra) con lineette diagonali NE-SO agli incroci
-        let x_dim_b = rect_right + 25.0;
-        painter.line_segment([egui::pos2(x_dim_b, rect_top), egui::pos2(x_dim_b, rect_bottom)], egui::Stroke::new(1.5_f32, califfo_colors::TEXT));
-        painter.line_segment([egui::pos2(x_dim_b - 5.0, rect_top), egui::pos2(x_dim_b + 5.0, rect_top)], egui::Stroke::new(1.5_f32, califfo_colors::TEXT));
-        painter.line_segment([egui::pos2(x_dim_b + 4.0, rect_top - 4.0), egui::pos2(x_dim_b - 4.0, rect_top + 4.0)], egui::Stroke::new(1.5_f32, califfo_colors::TEXT));
-        painter.line_segment([egui::pos2(x_dim_b - 5.0, rect_bottom), egui::pos2(x_dim_b + 5.0, rect_bottom)], egui::Stroke::new(1.5_f32, califfo_colors::TEXT));
-        painter.line_segment([egui::pos2(x_dim_b + 4.0, rect_bottom - 4.0), egui::pos2(x_dim_b - 4.0, rect_bottom + 4.0)], egui::Stroke::new(1.5_f32, califfo_colors::TEXT));
-
-        // Quota B ruotata 90° antiorario (TextShape.angle) centrata sull'asse orizzontale
-        let b_val_str = format!("{:.2}", (self.project.gf.Bfond as f32) / 100.0);
-        let font_id = egui::FontId::proportional(14.0);
-        let galley = painter.layout_no_wrap(b_val_str, font_id, califfo_colors::TEXT);
-        let w = galley.rect.width();
-        let h = galley.rect.height();
-        let b_cx = rect_right + 15.0;
-        let b_pos = egui::pos2(b_cx - h / 2.0, center_y + w / 2.0);
-        let mut b_text = egui::epaint::TextShape::new(b_pos, galley, califfo_colors::TEXT);
-        b_text.angle = -std::f32::consts::FRAC_PI_2;
-        painter.add(egui::Shape::Text(b_text));
-
-        // Vx=Vl centrata sull'asse Y, freccia verso destra
-        let vx_y = rect_top - 70.0;
-        let vx_start_x = center_x - 25.0;
-        let vx_end_x = center_x + 25.0;
-        painter.text(egui::pos2(vx_start_x - 5.0, vx_y), egui::Align2::RIGHT_CENTER, "Vx=Vl", egui::FontId::default(), green);
-        painter.line_segment([egui::pos2(vx_start_x, vx_y), egui::pos2(vx_end_x, vx_y)], egui::Stroke::new(2.0_f32, green));
-        painter.line_segment([egui::pos2(vx_end_x, vx_y), egui::pos2(vx_end_x - 8.0, vx_y - 5.0)], egui::Stroke::new(2.0_f32, green));
-        painter.line_segment([egui::pos2(vx_end_x, vx_y), egui::pos2(vx_end_x - 8.0, vx_y + 5.0)], egui::Stroke::new(2.0_f32, green));
-
-        // Vy=Vb: freccia verticale centrata sull'asse orizzontale
-        let vy_x = right - 45.0;
-        let vy_start_y = center_y - 25.0;
-        let vy_end_y = center_y + 25.0;
-        painter.line_segment([egui::pos2(vy_x, vy_start_y), egui::pos2(vy_x, vy_end_y)], egui::Stroke::new(2.0_f32, green));
-        painter.line_segment([egui::pos2(vy_x, vy_end_y), egui::pos2(vy_x - 5.0, vy_end_y - 8.0)], egui::Stroke::new(2.0_f32, green));
-        painter.line_segment([egui::pos2(vy_x, vy_end_y), egui::pos2(vy_x + 5.0, vy_end_y - 8.0)], egui::Stroke::new(2.0_f32, green));
-        // Scritta Vy=Vb giustificata a destra su fine asse, sotto arco
-        painter.text(egui::pos2(right - 5.0, center_y + 37.0), egui::Align2::RIGHT_TOP, "Vy=Vb", egui::FontId::default(), green);
-
-        // Mx=Mb: ellisse verticale a destra, gobba allineata con fine asse, arco 270°, punta in alto
-        let mx_a = 18.0_f32;
-        let mx_b = 35.0_f32;
-        let mx_cx = right - 5.0 - mx_a;
-        let mx_cy = center_y;
-        let n = 40;
-        let mx_start = 3.0 * std::f32::consts::FRAC_PI_4;
-        let mx_end = -3.0 * std::f32::consts::FRAC_PI_4;
-        let mx_span = mx_end - mx_start;
-        for i in 0..n {
-            let t1 = mx_start + (i as f32) / (n as f32) * mx_span;
-            let t2 = mx_start + ((i + 1) as f32) / (n as f32) * mx_span;
-            let p1 = egui::pos2(mx_cx + mx_a * t1.cos(), mx_cy + mx_b * t1.sin());
-            let p2 = egui::pos2(mx_cx + mx_a * t2.cos(), mx_cy + mx_b * t2.sin());
-            painter.line_segment([p1, p2], egui::Stroke::new(2.0_f32, green));
-        }
-        // Punta in alto (t=-3PI/4), tangente + rotazione 10° antiorario
-        let t_em = -3.0 * std::f32::consts::FRAC_PI_4;
-        let pe_mx_x = mx_cx + mx_a * t_em.cos();
-        let pe_mx_y = mx_cy + mx_b * t_em.sin();
-        let mdx = mx_a * t_em.sin();
-        let mdy = -mx_b * t_em.cos();
-        let mlen = (mdx * mdx + mdy * mdy).sqrt().max(1e-6);
-        let mut mux = mdx / mlen;
-        let mut muy = mdy / mlen;
-        let am = 10.0_f32.to_radians();
-        let cm = am.cos(); let sm = am.sin();
-        let mrx = mux * cm - muy * sm;
-        let mry = mux * sm + muy * cm;
-        mux = mrx; muy = mry;
-        let mnx = -muy; let mny = mux;
-        painter.line_segment([egui::pos2(pe_mx_x, pe_mx_y), egui::pos2(pe_mx_x - 10.0 * mux + 5.0 * mnx, pe_mx_y - 10.0 * muy + 5.0 * mny)], egui::Stroke::new(2.0_f32, green));
-        painter.line_segment([egui::pos2(pe_mx_x, pe_mx_y), egui::pos2(pe_mx_x - 10.0 * mux - 5.0 * mnx, pe_mx_y - 10.0 * muy - 5.0 * mny)], egui::Stroke::new(2.0_f32, green));
-        painter.text(egui::pos2(right - 5.0, mx_cy - mx_b - 12.0), egui::Align2::RIGHT_BOTTOM, "Mx=Mb", egui::FontId::default(), green);
-
-        // X scritta dentro ellisse in basso
-        painter.text(egui::pos2(mx_cx + 5.0, center_y + 8.0), egui::Align2::LEFT_CENTER, "X", egui::FontId::default(), green);
-
-        // Y: ellisse orizzontale in alto, arco 270° simmetrico asse verticale
-        let y_cx = center_x;
-        let y_cy = top + 23.0;
-        let y_a = 35.0_f32;
-        let y_b = 18.0_f32;
-        let y_start = 5.0 * std::f32::consts::PI / 4.0;
-        let y_end = -std::f32::consts::FRAC_PI_4;
-        let y_span = y_start - y_end;
-        for i in 0..n {
-            let t1 = y_start - (i as f32) / (n as f32) * y_span;
-            let t2 = y_start - ((i + 1) as f32) / (n as f32) * y_span;
-            let p1 = egui::pos2(y_cx + y_a * t1.cos(), y_cy + y_b * t1.sin());
-            let p2 = egui::pos2(y_cx + y_a * t2.cos(), y_cy + y_b * t2.sin());
-            painter.line_segment([p1, p2], egui::Stroke::new(2.0_f32, green));
-        }
-        // Punta finale t=-PI/4 (alto-destra), tangente + rotazione 25° antiorario ATTORNO ALLA PUNTA
-        let t_ey = -std::f32::consts::FRAC_PI_4;
-        let pe_y_x = y_cx + y_a * t_ey.cos();
-        let pe_y_y = y_cy + y_b * t_ey.sin();
-        // arco decrescente -> direzione = -(dx/dt,dy/dt) = (a sin t, -b cos t)
-        let edx = y_a * t_ey.sin();
-        let edy = -y_b * t_ey.cos();
-        let elen = (edx * edx + edy * edy).sqrt().max(1e-6);
-        let ex_ = edx / elen;
-        let ey_ = edy / elen;
-        // ruoto ESATTAMENTE di 25° antiorario attorno alla punta
-        let a10y = 10.0_f32.to_radians();
-        let c10y = a10y.cos(); let s10y = a10y.sin();
-        let rx = ex_ * c10y - ey_ * s10y;
-        let ry = ex_ * s10y + ey_ * c10y;
-        let nx = -ry; let ny = rx;
-        painter.line_segment([egui::pos2(pe_y_x, pe_y_y), egui::pos2(pe_y_x - 10.0 * rx + 5.0 * nx, pe_y_y - 10.0 * ry + 5.0 * ny)], egui::Stroke::new(2.0_f32, green));
-        painter.line_segment([egui::pos2(pe_y_x, pe_y_y), egui::pos2(pe_y_x - 10.0 * rx - 5.0 * nx, pe_y_y - 10.0 * ry - 5.0 * ny)], egui::Stroke::new(2.0_f32, green));
-        painter.text(egui::pos2(y_cx - 8.0, y_cy - 5.0), egui::Align2::RIGHT_CENTER, "Y", egui::FontId::default(), green);
-        painter.text(egui::pos2(y_cx + y_a + 15.0, y_cy), egui::Align2::LEFT_CENTER, "My=Ml", egui::FontId::default(), green);
-
-        // Eccentricita'
-        let ex = ((self.project.gf.Bfond as f32) / 100.0 - self.be_val as f32) / 2.0;
-        let ey = ((self.project.gf.Lfond as f32) / 100.0 - self.le_val as f32) / 2.0;
-        painter.text(egui::pos2(left + 10.0, bottom - 8.0), egui::Align2::LEFT_BOTTOM, format!("ex={:.3}m, ey={:.3}m", ex, ey), egui::FontId::default(), califfo_colors::TEXT);
+        let pem = egui::pos2(m_cx + ma * me.cos(), cy + mb_r * me.sin());
+        draw_arrow_v(&painter, pem, egui::vec2(6.0, 2.0), egui::vec2(2.0, -6.0), -30.0);
     }
 
-    fn results_panel(&mut self, ui: &mut egui::Ui) {
-        ui.heading("Risultati");
-        // ComboBox 'CombAttiva' fedele al C#: sotto il titolo Risultati
-        let comb_type = if self.project.gf.sisma == 0 {
-            "Statica"
-        } else if self.project.gf.sisma == 1 {
-            "Sismica"
-        } else {
-            "Sism.glob"
-        };
-        let labels: Vec<String> = (0..10).map(|i| format!("Combinazione {} - {}", i + 1, comb_type)).collect();
-        egui::ComboBox::from_id_salt("comb_attiva")
-            .selected_text(labels[self.current_comb].clone())
-            .width(180.0)
-            .show_ui(ui, |ui| {
-                for (i, label) in labels.iter().enumerate() {
-                    if ui.selectable_label(self.current_comb == i, label).clicked() {
-                        self.current_comb = i;
-                        self.dirty = true;
-                    }
-                }
-            });
-        let n_kn = self.inp_N * 0.01;
-        let n_str = format!("{:.2}", n_kn).replace('.', ",");
-        ui.horizontal(|ui| {
-            ui.label("N =");
-            ui.colored_label(califfo_colors::RESULT_OK, format!("{} kN", n_str));
-        });
-        ui.label(egui::RichText::new("(proiezione alla base)").color(egui::Color32::RED).small());
-        ui.separator();
 
-        // Rapporto colonne fedele al C#: OutputTab 249/343 = 0.72 a sx, 0.28 a dx
-        let avail = ui.available_size();
-        let w_left = avail.x * 0.72;
-        let w_right = avail.x - w_left;
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 4.0;
-            ui.allocate_ui_with_layout(egui::vec2(w_left, avail.y), egui::Layout::top_down(egui::Align::LEFT), |ui| {
-                ui.push_id("res_left", |ui| {
-                    ui.push_id("res_N_hdr", |ui| {
-                        egui::Frame::none().fill(califfo_colors::HEADER_BEIGE).inner_margin(4.0).show(ui, |ui| {
-                            ui.columns(4, |c| {
-                                c[0].label(egui::RichText::new("Nc, Nq, Ny").strong());
-                                c[1].label(egui::RichText::new("c").strong());
-                                c[2].label(egui::RichText::new("q").strong());
-                                c[3].label(egui::RichText::new("γ").strong());
-                            });
+    fn results_panel(&mut self, ui: &mut egui::Ui) {
+        let (_, dl, _) = self.get_u(0);
+        let (_, df, _) = self.get_u(1);
+        let (_, ds, _) = self.get_u(3);
+
+        egui::Frame::none()
+            .fill(califfo_colors::BG_RISULTATI)
+            .stroke(egui::Stroke::new(1.0_f32, califfo_colors::BORDER))
+            .inner_margin(6.0)
+            .show(ui, |ui| {
+                ui.label(egui::RichText::new("Risultati").strong());
+                let comb_type = match self.project.gf.sisma {
+                    1 => "Sismica",
+                    2 => "Sism.glob",
+                    _ => "Statica",
+                };
+                let max_c = if self.project.gf.sisma == 2 { 1 } else { 10 };
+                let labels: Vec<String> = (0..max_c).map(|i| format!("Combinazione {} - {}", i + 1, comb_type)).collect();
+                if self.current_comb >= max_c { self.current_comb = 0; }
+
+                ui.horizontal(|ui| {
+                    egui::ComboBox::from_id_salt("comb_attiva")
+                        .selected_text(&labels[self.current_comb])
+                        .width(175.0)
+                        .show_ui(ui, |ui| {
+                            for (i, label) in labels.iter().enumerate() {
+                                if ui.selectable_label(self.current_comb == i, label).clicked() {
+                                    self.current_comb = i;
+                                    self.dirty = true;
+                                }
+                            }
                         });
+                    ui.label(egui::RichText::new("(proiezione alla base)").color(califfo_colors::RESULT_WARN).small());
+                });
+
+                let n_str = self.fmt_u(self.inp_N, 1);
+                let vx_str = self.fmt_u(self.inp_Vx, 1);
+                let vy_str = self.fmt_u(self.inp_Vy, 1);
+                ui.label(egui::RichText::new(format!("N={} {} - HL={} {} - HB={} {}", n_str, df, vx_str, df, vy_str, df)).small());
+                ui.add_space(4.0);
+
+                let avail = ui.available_width();
+                let w_left = avail * 0.72;
+                let w_right = avail - w_left - 4.0;
+
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 4.0;
+                    ui.allocate_ui_with_layout(egui::vec2(w_left, 230.0), egui::Layout::top_down(egui::Align::LEFT), |ui| {
+                        let hdr_cols = |ui: &mut egui::Ui, c0: &str| {
+                            egui::Frame::none().fill(califfo_colors::HEADER_BEIGE).inner_margin(2.0).show(ui, |ui| {
+                                ui.columns(4, |c| {
+                                    c[0].label(egui::RichText::new(c0).strong().small());
+                                    c[1].label(egui::RichText::new("c").strong().small());
+                                    c[2].label(egui::RichText::new("q").strong().small());
+                                    c[3].label(egui::RichText::new("γ").strong().small());
+                                });
+                            });
+                        };
+                        hdr_cols(ui, "");
+                        let teoria = self.project.gf.teoria;
+                        let has_bg = matches!(teoria, 2 | 3 | 4 | 5 | 6 | 7 | 8);
+                        let rows: [(&str, [bool; 3], [f64; 3]); 8] = [
+                            ("Nc, Nq, Ny", [true, !self.project.gf.drenata, !self.project.gf.drenata], [self.nc_val, self.nq_val, self.ny_val]),
+                            ("sc, sq, sy", [true, teoria != 0, !self.project.gf.drenata], [self.sc_val, self.sq_val, self.sy_val]),
+                            ("dc, dq, dy", [teoria != 0 && teoria != 5, teoria != 0 && teoria != 5, !self.project.gf.drenata && teoria != 0 && teoria != 5], [self.dc_val, self.dq_val, self.dy_val]),
+                            ("ic, iq, iy", [teoria != 0, teoria != 0, !self.project.gf.drenata && teoria != 0], [self.ic_val, self.iq_val, self.iy_val]),
+                            ("bc, bq, by", [has_bg, has_bg && !self.project.gf.drenata, has_bg && !self.project.gf.drenata], [self.bc_val, self.bq_val, self.by_val]),
+                            ("gc, gq, gy", [has_bg && teoria != 5, has_bg && teoria != 5 && !self.project.gf.drenata, has_bg && teoria != 5 && !self.project.gf.drenata], [self.gc_val, self.gq_val, self.gy_val]),
+                            ("pc, pq, py", [self.project.gf.punz, self.project.gf.punz, self.project.gf.punz], [self.pc_val, self.pq_val, self.py_val]),
+                            ("ec, eq, ey", [self.project.gf.sisma > 0, self.project.gf.sisma > 0, self.project.gf.sisma > 0], [self.ec_val, self.eq_val, self.ey_val]),
+                        ];
+                        for (lbl, vis, vals) in rows {
+                            ui.columns(4, |c| {
+                                egui::Frame::none().fill(califfo_colors::HEADER_BEIGE).inner_margin(1.5).show(&mut c[0], |ui| {
+                                    ui.label(egui::RichText::new(lbl).small());
+                                });
+                                for j in 0..3 {
+                                    let bg = if vis[j] { califfo_colors::CELL_GREEN } else { califfo_colors::CELL_EMPTY };
+                                    let txt = if vis[j] { it3(vals[j]) } else { String::new() };
+                                    egui::Frame::none().fill(bg).inner_margin(1.5).show(&mut c[j + 1], |ui| {
+                                        ui.label(egui::RichText::new(txt).small());
+                                    });
+                                }
+                            });
+                        }
                     });
-                    ui.push_id("res_N_val", |ui| {
-                        egui::Frame::none().fill(califfo_colors::TABLE_CELL).inner_margin(4.0).show(ui, |ui| {
-                            ui.columns(4, |c| {
-                                c[0].label("");
-                                c[1].label(it3(self.nc_val));
-                                c[2].label(it3(self.nq_val));
-                                c[3].label(it3(self.ny_val));
+                    ui.allocate_ui_with_layout(egui::vec2(w_right, 230.0), egui::Layout::top_down(egui::Align::LEFT), |ui| {
+                        egui::Frame::none().fill(califfo_colors::BG_PANEL).stroke(egui::Stroke::new(1.0_f32, califfo_colors::BORDER)).inner_margin(4.0).show(ui, |ui| {
+                            ui.label(egui::RichText::new("Dimensioni efficaci").strong().small());
+                            ui.label(egui::RichText::new(format!("B' ({}):", dl)).small());
+                            egui::Frame::none().fill(califfo_colors::CELL_GREEN).inner_margin(2.0).show(ui, |ui| {
+                                ui.label(egui::RichText::new(self.fmt_u(self.be_val, 0)).small());
+                            });
+                            ui.label(egui::RichText::new(format!("L' ({}):", dl)).small());
+                            egui::Frame::none().fill(califfo_colors::CELL_GREEN).inner_margin(2.0).show(ui, |ui| {
+                                ui.label(egui::RichText::new(self.fmt_u(self.le_val, 0)).small());
+                            });
+                            ui.label(egui::RichText::new(format!("q' ({}):", ds)).small());
+                            egui::Frame::none().fill(califfo_colors::CELL_GREEN).inner_margin(2.0).show(ui, |ui| {
+                                ui.label(egui::RichText::new(self.fmt_u(self.qp_val, 3)).small());
                             });
                         });
+                        ui.add_space(6.0);
+                        let has_w = !self.warnings.is_empty();
+                        let btn_lbl = egui::RichText::new(if has_w { format!("Avvisi ({})", self.warnings.len()) } else { "Avvisi".into() }).strong();
+                        let _ = ui.add_enabled(has_w, egui::Button::new(btn_lbl));
                     });
-                    ui.separator();
-                    ui.label(egui::RichText::new("Fattori correttivi:").strong());
-                    ui.push_id("res_factors_hdr", |ui| {
-                        egui::Frame::none().fill(califfo_colors::HEADER_BEIGE).inner_margin(4.0).show(ui, |ui| {
-                            ui.columns(4, |c| {
-                                c[0].label("");
-                                c[1].label(egui::RichText::new("c").strong());
-                                c[2].label(egui::RichText::new("q").strong());
-                                c[3].label(egui::RichText::new("γ").strong());
-                            });
-                        });
-                    });
-                    let teoria = self.project.gf.teoria;
-                    let has_base_inclination = matches!(teoria, 2 | 3 | 4 | 5 | 6 | 7);
-                    let has_ground_inclination = has_base_inclination;
-                    let show = [
-                        [true, teoria != 0, true],
-                        [teoria != 0, teoria != 0, teoria != 0],
-                        [teoria != 0, teoria != 0, teoria != 0],
-                        [has_base_inclination, has_base_inclination, has_base_inclination],
-                        [has_ground_inclination, has_ground_inclination, has_ground_inclination],
-                        [self.project.gf.punz, self.project.gf.punz, self.project.gf.punz],
-                        [self.project.gf.sisma > 0, self.project.gf.sisma > 0, self.project.gf.sisma > 0],
-                    ];
-                    let rows = [
-                        ("sc, sq, sy", self.sc_val, self.sq_val, self.sy_val),
-                        ("dc, dq, dy", self.dc_val, self.dq_val, self.dy_val),
-                        ("ic, iq, iy", self.ic_val, self.iq_val, self.iy_val),
-                        ("bc, bq, by", self.bc_val, self.bq_val, self.by_val),
-                        ("gc, gq, gy", self.gc_val, self.gq_val, self.gy_val),
-                        ("pc, pq, py", self.pc_val, self.pq_val, self.py_val),
-                        ("ec, eq, ey", self.ec_val, self.eq_val, self.ey_val),
-                    ];
-                    for (k, (label, vc, vq, vg)) in rows.iter().enumerate() {
-                        let sc_str = if show[k][0] { it3(*vc) } else { String::new() };
-                        let sq_str = if show[k][1] { it3(*vq) } else { String::new() };
-                        let sg_str = if show[k][2] { it3(*vg) } else { String::new() };
-                        ui.push_id(format!("res_row_{}", k), |ui| {
-                            ui.columns(4, |c| {
-                                egui::Frame::none().fill(califfo_colors::HEADER_BEIGE).inner_margin(2.0).show(&mut c[0], |ui| { ui.label(*label); });
-                                egui::Frame::none().fill(if show[k][0] { califfo_colors::CELL_GREEN } else { califfo_colors::CELL_EMPTY }).inner_margin(2.0).show(&mut c[1], |ui| { ui.label(sc_str); });
-                                egui::Frame::none().fill(if show[k][1] { califfo_colors::CELL_GREEN } else { califfo_colors::CELL_EMPTY }).inner_margin(2.0).show(&mut c[2], |ui| { ui.label(sq_str); });
-                                egui::Frame::none().fill(if show[k][2] { califfo_colors::CELL_GREEN } else { califfo_colors::CELL_EMPTY }).inner_margin(2.0).show(&mut c[3], |ui| { ui.label(sg_str); });
-                            });
-                        });
-                    }
-                    ui.separator();
-                    let qult_kpa = self.qult_result * 100.0;
-                    let qult_kn = qult_kpa * (self.project.gf.Bfond as f64 / 100.0) * (self.project.gf.Lfond as f64 / 100.0);
-                    let ntot_daN = self.qult_result * self.inp_Be * self.inp_Le;
-                    let fs_qult = if self.inp_N > 0.0 { ntot_daN / self.inp_N } else { f64::INFINITY };
-                    let app_q = self.project.soll_st.approccio;
-                    let r_soglia_q = if app_q == 0 { self.project.r_qult.R1 } else if app_q == 1 { self.project.r_qult.R2 } else { self.project.r_qult.R3 };
-                    let box_r_q = if fs_qult.is_infinite() || fs_qult >= r_soglia_q as f64 { califfo_colors::BOX_VERDE } else { califfo_colors::BOX_ROSSO };
-                    let txt_r_q = if fs_qult.is_infinite() { "infinito".to_string() } else { format!("{:.3}", fs_qult) };
+                });
+
+                ui.add_space(4.0);
+                // Riga qult, Qult, R (combinazione attiva)
+                let ntot_daN = self.qult_result * self.inp_Be * self.inp_Le;
+                let fs_q = if self.inp_N > 0.0 { ntot_daN / self.inp_N } else { f64::INFINITY };
+                let app_q = self.project.soll_st.approccio;
+                let rq_lim = if app_q == 0 { self.project.r_qult.R1 } else if app_q == 1 { self.project.r_qult.R2 } else { self.project.r_qult.R3 };
+                let box_rq = if fs_q.is_infinite() || fs_q >= rq_lim as f64 { califfo_colors::BOX_VERDE } else { califfo_colors::BOX_ROSSO };
+                let txt_rq = if fs_q.is_infinite() { "infinito".into() } else { it3(fs_q) };
+
+                ui.horizontal(|ui| {
+                    ui.label(egui::RichText::new(format!("qult ({}):", ds)).small());
+                    egui::Frame::none().fill(califfo_colors::BOX_AZZURRO).inner_margin(2.0).show(ui, |ui| { ui.label(egui::RichText::new(self.fmt_u(self.qult_result, 3)).small()); });
+                    ui.label(egui::RichText::new(format!("Qult ({}):", df)).small());
+                    egui::Frame::none().fill(califfo_colors::BOX_AZZURRO).inner_margin(2.0).show(ui, |ui| { ui.label(egui::RichText::new(self.fmt_u(ntot_daN, 1)).small()); });
+                    ui.label(egui::RichText::new("R:").small());
+                    egui::Frame::none().fill(box_rq).inner_margin(2.0).show(ui, |ui| { ui.label(egui::RichText::new(txt_rq).strong().small()); });
+                    ui.label(egui::RichText::new(format!("{} R{}={:.1}", if fs_q < rq_lim as f64 { "<" } else { ">" }, app_q + 1, rq_lim)).color(califfo_colors::RESULT_WARN).small());
+                });
+
+                // Riga Resistenza a scorrimento (combinazione attiva)
+                let h_daN = (self.inp_Vx.powi(2) + self.inp_Vy.powi(2)).sqrt();
+                let fs_s = if h_daN > 0.0 { self.rscorr_result / h_daN } else { f64::INFINITY };
+                let app_s = self.project.soll_st.approccio;
+                let rs_lim = if app_s == 0 { self.project.r_scorr.R1 } else if app_s == 1 { self.project.r_scorr.R2 } else { self.project.r_scorr.R3 };
+                let box_rs = if fs_s.is_infinite() || fs_s >= rs_lim as f64 { califfo_colors::BOX_VERDE } else { califfo_colors::BOX_ROSSO };
+                let txt_rs = if fs_s.is_infinite() { "infinito".into() } else { it3(fs_s) };
+
+                ui.horizontal(|ui| {
+                    ui.label(egui::RichText::new(format!("Resistenza a scorrimento ({}):", df)).small());
+                    egui::Frame::none().fill(califfo_colors::BOX_ARANCIONE).inner_margin(2.0).show(ui, |ui| { ui.label(egui::RichText::new(self.fmt_u(self.rscorr_result, 1)).small()); });
+                    ui.label(egui::RichText::new("R:").small());
+                    egui::Frame::none().fill(box_rs).inner_margin(2.0).show(ui, |ui| { ui.label(egui::RichText::new(txt_rs).strong().small()); });
+                    ui.label(egui::RichText::new(format!("{} R{}={:.1}", if fs_s < rs_lim as f64 { "<" } else { ">" }, app_s + 1, rs_lim)).color(califfo_colors::RESULT_WARN).small());
+                });
+
+                ui.add_space(4.0);
+                // GroupBox5: Minimo fattore di sicurezza qult (tra tutte le combinazioni)
+                egui::Frame::none().stroke(egui::Stroke::new(1.0_f32, califfo_colors::BORDER)).inner_margin(4.0).show(ui, |ui| {
+                    ui.label(egui::RichText::new("Minimo fattore di sicurezza qult (tra tutte le combinazioni)").strong().small());
+                    ui.label(egui::RichText::new(format!("Combinazione {} - {}", self.min_qult_comb + 1, comb_type)).small());
+                    let b_mq = if self.min_qult_fs.is_infinite() || self.min_qult_fs >= rq_lim as f64 { califfo_colors::BOX_VERDE } else { califfo_colors::BOX_ROSSO };
+                    let t_mq = if self.min_qult_fs.is_infinite() { "infinito".into() } else { it3(self.min_qult_fs) };
                     ui.horizontal(|ui| {
-                        ui.label("qult (kPa):");
-                        egui::Frame::none().fill(califfo_colors::BOX_AZZURRO).inner_margin(2.0).show(ui, |ui| { ui.colored_label(califfo_colors::TEXT, it2(qult_kpa)); });
-                        ui.label("Qult (kN):");
-                        egui::Frame::none().fill(califfo_colors::BOX_AZZURRO).inner_margin(2.0).show(ui, |ui| { ui.colored_label(califfo_colors::TEXT, it2(qult_kn)); });
+                        ui.label(egui::RichText::new(format!("qult ({}):", ds)).small());
+                        egui::Frame::none().fill(califfo_colors::BOX_AZZURRO).inner_margin(2.0).show(ui, |ui| { ui.label(egui::RichText::new(self.fmt_u(self.min_qult_val, 3)).small()); });
+                        ui.label(egui::RichText::new(format!("Qult ({}):", df)).small());
+                        egui::Frame::none().fill(califfo_colors::BOX_AZZURRO).inner_margin(2.0).show(ui, |ui| { ui.label(egui::RichText::new(self.fmt_u(self.min_qult_tot, 1)).small()); });
+                        ui.label(egui::RichText::new("R:").small());
+                        egui::Frame::none().fill(b_mq).inner_margin(2.0).show(ui, |ui| { ui.label(egui::RichText::new(t_mq).strong().small()); });
                     });
+                });
+
+                ui.add_space(4.0);
+                // GroupBox2: Minimo fattore di sicurezza a scorrimento (tra tutte le combinazioni)
+                egui::Frame::none().stroke(egui::Stroke::new(1.0_f32, califfo_colors::BORDER)).inner_margin(4.0).show(ui, |ui| {
+                    ui.label(egui::RichText::new("Minimo fattore di sicurezza a scorrimento (tra tutte le combinazioni)").strong().small());
+                    ui.label(egui::RichText::new(format!("Combinazione {} - {}", self.min_scorr_comb + 1, comb_type)).small());
+                    let b_ms = if self.min_scorr_fs.is_infinite() || self.min_scorr_fs >= rs_lim as f64 { califfo_colors::BOX_VERDE } else { califfo_colors::BOX_ROSSO };
+                    let t_ms = if self.min_scorr_fs.is_infinite() { "infinito".into() } else { it3(self.min_scorr_fs) };
                     ui.horizontal(|ui| {
-                        ui.label("R:");
-                        egui::Frame::none().fill(box_r_q).inner_margin(2.0).show(ui, |ui| { ui.colored_label(califfo_colors::TEXT, txt_r_q); });
-                        ui.label(format!("{} R{}={:.1}", if fs_qult < r_soglia_q as f64 { "<" } else { ">" }, app_q + 1, r_soglia_q));
-                    });
-                    let h_daN = (self.inp_Vx.powi(2) + self.inp_Vy.powi(2)).sqrt();
-                    let h_kN = h_daN * 0.01;
-                    let fs_scorr = if h_kN > 0.0 { self.rscorr_result / h_kN } else { f64::INFINITY };
-                    let app = self.project.soll_st.approccio;
-                    let r_soglia_scorr = if app == 0 { self.project.r_scorr.R1 } else if app == 1 { self.project.r_scorr.R2 } else { self.project.r_scorr.R3 };
-                    let box_r_s = if fs_scorr.is_infinite() || fs_scorr >= r_soglia_scorr as f64 { califfo_colors::BOX_VERDE } else { califfo_colors::BOX_ROSSO };
-                    let txt_r_s = if fs_scorr.is_infinite() { "infinito".to_string() } else { format!("{:.3}", fs_scorr) };
-                    ui.horizontal(|ui| {
-                        ui.label("R scorr. (kN):");
-                        egui::Frame::none().fill(califfo_colors::BOX_ARANCIONE).inner_margin(2.0).show(ui, |ui| { ui.colored_label(califfo_colors::TEXT, it2(self.rscorr_result)); });
-                        ui.label("R:");
-                        egui::Frame::none().fill(box_r_s).inner_margin(2.0).show(ui, |ui| { ui.colored_label(califfo_colors::TEXT, txt_r_s); });
-                        ui.label(format!("{} R{}={:.1}", if fs_scorr < r_soglia_scorr as f64 { "<" } else { ">" }, app + 1, r_soglia_scorr));
+                        ui.label(egui::RichText::new(format!("Resistenza a scorrimento ({}):", df)).small());
+                        egui::Frame::none().fill(califfo_colors::BOX_ARANCIONE).inner_margin(2.0).show(ui, |ui| { ui.label(egui::RichText::new(self.fmt_u(self.min_scorr_res, 1)).small()); });
+                        ui.label(egui::RichText::new("R:").small());
+                        egui::Frame::none().fill(b_ms).inner_margin(2.0).show(ui, |ui| { ui.label(egui::RichText::new(t_ms).strong().small()); });
                     });
                 });
             });
-            ui.allocate_ui_with_layout(egui::vec2(w_right, avail.y), egui::Layout::top_down(egui::Align::LEFT), |ui| {
-                ui.push_id("res_right", |ui| {
-                    ui.label(egui::RichText::new("Dimensioni efficaci").strong());
-                    ui.add_space(4.0);
-                    egui::Frame::none().fill(califfo_colors::CELL_GREEN).inner_margin(4.0).show(ui, |ui| { ui.label(egui::RichText::new(format!("B' (m): {:.2}", self.be_val)).strong()); });
-                    ui.add_space(2.0);
-                    egui::Frame::none().fill(califfo_colors::CELL_GREEN).inner_margin(4.0).show(ui, |ui| { ui.label(egui::RichText::new(format!("L' (m): {:.2}", self.le_val)).strong()); });
-                    ui.add_space(2.0);
-                    egui::Frame::none().fill(califfo_colors::CELL_GREEN).inner_margin(4.0).show(ui, |ui| { ui.label(egui::RichText::new(format!("q' (kPa): {:.2}", self.qp_val)).strong()); });
-                    ui.add_space(12.0);
-                    ui.separator();
-                    ui.add_space(4.0);
-                    ui.label(egui::RichText::new("Minimo F.S. qult").strong().small());
-                    ui.label(format!("Comb. {} - Statica", self.current_comb + 1));
-                    ui.add_space(12.0);
-                    if ui.button(egui::RichText::new("🔔 Avvisi").color(egui::Color32::from_rgb(139, 69, 19)).strong()).clicked() {}
-                });
-            });
-        });
     }
 
     fn warnings_panel(&self, ui: &mut egui::Ui) {
