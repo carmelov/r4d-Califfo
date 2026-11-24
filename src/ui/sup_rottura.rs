@@ -335,12 +335,21 @@ pub fn disegna_superficie_rottura(painter: &Painter, rect: Rect, data: &Superfic
         }
     };
 
+    let leg_w = 215.0_f32;
+    let leg_h = 156.0_f32;
+
     let avail_w = (rect.width() - 20.0).max(200.0);
     let avail_h = (rect.height() - 20.0).max(180.0);
-    let mut scala_dis = ((avail_w - 50.0) as f64) / (b_fond + xmax).max(1.0);
+    // Riserva lo spazio per non sovrapporre il cuneo passivo (punto 5) al riquadro Legenda
+    let eff_w = (avail_w - 50.0).min(avail_w - leg_w * 0.48);
+    let mut scala_dis = (eff_w as f64) / (b_fond + xmax).max(1.0);
     if scala_dis * (h_fond + ymax) > (avail_h - 50.0) as f64 {
         scala_dis = ((avail_h - 50.0) as f64) / (h_fond + ymax).max(1.0);
     }
+        if data.theory == MEYERHOF {
+        scala_dis *= 0.78;
+    }
+
     let sd = scala_dis as f32;
     let b_f = b_fond as f32;
     let h_f = h_fond as f32;
@@ -376,6 +385,19 @@ pub fn disegna_superficie_rottura(painter: &Painter, rect: Rect, data: &Superfic
         fill: Color32::from_rgb(255, 218, 185),
         stroke: Stroke::new(2.0_f32, Color32::from_rgb(128, 0, 0)).into(),
     }));
+
+    // Zona occupata dalla fondazione lasciata in bianco (come nel C#)
+    let fond_pts = vec![
+        Pos2::new(x0 - sd * b_f, y0 - sd * (h_f + b_f * tan_b)),
+        Pos2::new(x0, y0 - sd * h_f),
+        Pos2::new(x0, y0),
+        Pos2::new(x0 - sd * b_f, y0 + sd * b_f * tan_e),
+    ];
+    painter.add(Shape::convex_polygon(
+        fond_pts,
+        Color32::WHITE,
+        Stroke::new(1.2_f32, Color32::BLACK),
+    ));
 
     let pc_x = x0 - sd * b_f / 2.0;
     let pc_y = y0 - sd * (h_f + (b_f / 2.0) * tan_b);
@@ -578,6 +600,18 @@ pub fn disegna_superficie_rottura(painter: &Painter, rect: Rect, data: &Superfic
                 let p1 = Pos2::new(x0 - sd * (xp as f32), y0 + sd * (yp as f32));
                 let p2 = Pos2::new(x0 - sd * (x5 as f32), y0 - sd * h_f);
                 painter.add(Shape::convex_polygon(vec![p0, p1, p2], spir_fill, spir_pen));
+
+                // Rigatura interna del triangolo 0-4-5 (come nel C#)
+                let mut delta = 0.2_f32;
+                while delta <= 0.9_f32 {
+                    let f1 = p0 + (p1 - p0) * delta;
+                    let f2 = p0 + (p2 - p0) * delta;
+                    let f3 = p1 + (p2 - p1) * delta;
+                    painter.line_segment([f1, f2], force_pen);
+                    painter.line_segment([p0, f3], force_pen);
+                    delta += 0.2_f32;
+                }
+
                 painter.text(Pos2::new(p2.x + 2.0, p2.y + 1.0), Align2::LEFT_TOP, "5", FontId::proportional(11.0), Color32::BLACK);
                 painter.text(Pos2::new(p1.x + 2.0, p1.y), Align2::LEFT_TOP, "4", FontId::proportional(11.0), Color32::BLACK);
 
@@ -597,18 +631,36 @@ pub fn disegna_superficie_rottura(painter: &Painter, rect: Rect, data: &Superfic
             let p2 = Pos2::new(x0, y0 + sd * b_f * (tanroa as f32));
             painter.add(Shape::convex_polygon(vec![p0, p1, p2], spir_fill, spir_pen));
 
+            let p5 = Pos2::new(x0 + sd * ((b_fond * tanroa / tanrop) as f32), y0);
+            painter.add(Shape::convex_polygon(vec![p0, p2, p5], spir_fill, spir_pen));
+
+            // Rigatura interna dei due triangoli di Richards (come nel C#)
+            let mut delta = 0.2_f32;
+            while delta <= 0.9_f32 {
+                // Triangolo attivo 0-1-2
+                let a1 = p0 + (p1 - p0) * delta;
+                let a2 = p0 + (p2 - p0) * delta;
+                let a3 = p1 + (p2 - p1) * delta;
+                painter.line_segment([a1, a2], force_pen);
+                painter.line_segment([p0, a3], force_pen);
+
+                // Triangolo passivo 0-2-5
+                let b1 = p0 + (p2 - p0) * delta;
+                let b2 = p0 + (p5 - p0) * delta;
+                let b3 = p2 + (p5 - p2) * delta;
+                painter.line_segment([b1, b2], force_pen);
+                painter.line_segment([p0, b3], force_pen);
+                delta += 0.2_f32;
+            }
+
             let font = FontId::proportional(11.0);
             painter.text(Pos2::new(x0 + 3.0, y0 - 13.0), Align2::LEFT_TOP, "0", font.clone(), Color32::BLACK);
             painter.text(Pos2::new(p1.x - 8.0, y0), Align2::LEFT_TOP, "1", font.clone(), Color32::BLACK);
             painter.text(Pos2::new(x0 - 12.0, p2.y), Align2::LEFT_TOP, "2-3-4", font.clone(), Color32::BLACK);
+            painter.text(Pos2::new(p5.x, y0 + 1.0), Align2::LEFT_TOP, "5", font, Color32::BLACK);
 
             l_12 = b_fond / tanroa.atan().cos();
             a_att = b_fond * b_fond * tanroa / 2.0;
-
-            let p5 = Pos2::new(x0 + sd * ((b_fond * tanroa / tanrop) as f32), y0);
-            painter.add(Shape::convex_polygon(vec![p0, p2, p5], spir_fill, spir_pen));
-            painter.text(Pos2::new(p5.x, y0 + 1.0), Align2::LEFT_TOP, "5", font, Color32::BLACK);
-
             l_45 = b_fond * tanroa / tanrop.atan().sin();
             l_05 = b_fond * tanroa / tanrop;
             a_pas = b_fond * b_fond * tanroa * tanroa / (2.0 * tanrop);

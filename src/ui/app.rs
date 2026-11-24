@@ -5,6 +5,7 @@ use crate::constants;
 use crate::ui::sup_rottura::SuperficieRottura;
 use crate::ui::unita_misura::{UnitaDialogResult, UnitaMisuraState};
 use crate::ui::sollecitazioni::{SollecitazioniDialogResult, SollecitazioniDialogState};
+use crate::ui::parametri_normativi::{ParametriDialog, ParametriDialogResult};
 
 
 mod califfo_colors {
@@ -73,6 +74,9 @@ pub struct CaliffoApp {
     pub active_canvas_tab: usize,
     pub surface_of_failure: Option<SuperficieRottura>,
     pub soll_dialog_state: SollecitazioniDialogState,
+    pub show_parametri_window: bool,
+    pub parametri_dialog: ParametriDialog,
+    pub show_magagna_parametri: bool,
 }
 
 impl CaliffoApp {
@@ -87,6 +91,22 @@ impl CaliffoApp {
         }
         let unita_state = UnitaMisuraState::from_unita(&proj.unita);
         let sel_th = proj.gf.teoria as usize;
+        proj.m[0].mtanfi = 1.00;
+        proj.m[1].mtanfi = 1.25;
+        proj.m[0].mcpk = 1.00;
+        proj.m[1].mcpk = 1.25;
+        proj.m[0].mcuk = 1.00;
+        proj.m[1].mcuk = 1.40;
+        proj.m[0].My = 1.00;
+        proj.m[1].My = 1.00;
+
+        proj.r[0].R1 = 1.0;
+        proj.r[0].R2 = 1.8;
+        proj.r[0].R3 = 2.3;
+        proj.r[1].R1 = 1.0;
+        proj.r[1].R2 = 1.1;
+        proj.r[1].R3 = 1.1;
+
         Self {
             project: proj, selected_theory: sel_th, qult_result: 0.0,
             nc_val: 0.0, nq_val: 0.0, ny_val: 0.0,
@@ -110,6 +130,10 @@ impl CaliffoApp {
             surface_of_failure: None,
             unita_dialog_state: unita_state,
             soll_dialog_state: SollecitazioniDialogState::default(),
+            show_parametri_window: false,
+            parametri_dialog: ParametriDialog::default(),
+            show_magagna_parametri: false,
+
         }
          
     }
@@ -337,7 +361,11 @@ impl eframe::App for CaliffoApp {
                 });
                 ui.menu_button("Strumenti", |ui| {
                     if ui.button("Forma generica fondazione").clicked() { self.status_msg = "Forma generica in preparazione".into(); ui.close_menu(); }
-                    if ui.button("Parametri Normativi").clicked() { self.status_msg = "Parametri Normativi in preparazione".into(); ui.close_menu(); }
+                    if ui.button("Parametri Normativi").clicked() {
+                        self.parametri_dialog = ParametriDialog::from_project(&self.project.m, &self.project.r);
+                        self.show_parametri_window = true;
+                        ui.close_menu();
+                    }
                     if ui.button("Confronto tra teorie").clicked() { self.status_msg = "Confronto tra teorie in preparazione".into(); ui.close_menu(); }
                     if ui.button("Ruota fondazione di 90°").clicked() { self.ruota_fondazione_90(); ui.close_menu(); }
                     let _ = ui.add_enabled(false, egui::Button::new("Fondazioni poligonali per torri"));
@@ -483,8 +511,43 @@ impl eframe::App for CaliffoApp {
                     ui.label("Porting Rust/egui da CALIFFO C#.");
                 });
         }
+      if self.show_parametri_window {
+            let mut open = self.show_parametri_window;
+            match crate::ui::parametri_normativi::show_parametri_dialog(ctx, &mut open, &mut self.parametri_dialog) {
+                ParametriDialogResult::Ok => {
+                    let magagna = self.parametri_dialog.apply_to(&mut self.project.m, &mut self.project.r);
+                    self.project.r_qult = self.project.r[0];
+                    self.project.r_scorr = self.project.r[1];
+                    self.show_parametri_window = false;
+                    self.dirty = true;
+                    if magagna {
+                        self.show_magagna_parametri = true;
+                    }
+                }
+                ParametriDialogResult::Cancel => {
+                    self.show_parametri_window = false;
+                }
+                ParametriDialogResult::None => {
+                    self.show_parametri_window = open;
+                }
+            }
+        }
+
+        if self.show_magagna_parametri {
+            egui::Window::new("CALIFFO")
+                .collapsible(false)
+                .resizable(false)
+                .show(ctx, |ui| {
+                    ui.label("Nessuno dei parametri può essere nullo\nI parametri che erano nulli sono stati posti pari ad 1.0\nControlla nuovamente ed inserisci i valori corretti");
+                    if ui.button("OK").clicked() {
+                        self.show_magagna_parametri = false;
+                    }
+                });
+        }
+  
     }
 }
+
 impl CaliffoApp {
     fn open_carichi_dialog(&mut self, mode: usize) {
         self.carichi_mode = mode;
@@ -537,7 +600,7 @@ impl CaliffoApp {
         egui::Window::new("Dettagli sulla superficie di rottura")
             .open(&mut self.show_superficie_rottura_window)
             .resizable(true)
-            .default_size([680.0, 440.0])
+            .default_size([760.0, 440.0])
             .show(ctx, |ui| {
                 crate::ui::sup_rottura::draw_surface_of_failure_window(ui, &surface_data);
             });
@@ -1030,7 +1093,11 @@ impl CaliffoApp {
         painter.text(egui::pos2(fcx, y_pc - 15.0), egui::Align2::CENTER_BOTTOM, "Piano campagna", egui::FontId::proportional(11.0), black);
         // Bulbo superficie di rottura (centrato sullo spigolo destro della fondazione, come nel C#)
         let fi = self.eq_fi.clamp(0.0, 45.0_f64.to_radians());
-        let psi_a = (std::f64::consts::FRAC_PI_4 + fi / 2.0) as f32;
+        let psi_a = if self.project.gf.teoria == 0 {
+            (fi as f32).max(0.08)
+        } else {
+            (std::f64::consts::FRAC_PI_4 + fi / 2.0) as f32
+        };
         let psi_p = (std::f64::consts::FRAC_PI_4 - fi / 2.0) as f32;
         let base_y = y_pc + d_px;
         let corner_r = egui::pos2(fx + b_px, base_y);
@@ -1044,7 +1111,7 @@ impl CaliffoApp {
         // Spirale logaritmica da tip fino all'uscita passiva a base_y
         let k_tan = fi.tan() as f32;
         let r0 = (b_px / (2.0 * psi_a.cos())).max(2.0);
-        let theta_tot = (3.0 * std::f32::consts::FRAC_PI_4 - (fi as f32) / 2.0).max(0.2);
+        let theta_tot = (std::f32::consts::PI - psi_a - psi_p).max(0.2);
         let mut spir_pts = Vec::with_capacity(17);
         for s in 0..=16 {
             let ang = ((s as f32) / 16.0) * theta_tot;
