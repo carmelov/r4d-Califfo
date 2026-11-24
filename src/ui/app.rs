@@ -6,7 +6,10 @@ use crate::ui::sup_rottura::SuperficieRottura;
 use crate::ui::unita_misura::{UnitaDialogResult, UnitaMisuraState};
 use crate::ui::sollecitazioni::{SollecitazioniDialogResult, SollecitazioniDialogState};
 use crate::ui::parametri_normativi::{ParametriDialog, ParametriDialogResult};
-
+use crate::ui::confronto::ConfrontoDialog;
+use crate::ui::preferenze_utente::{UtenteDialog, UtenteDialogResult};
+use crate::math_engine::CalcContext;
+use crate::ui::cedimenti::CedimentiDialog;
 
 mod califfo_colors {
     use eframe::egui::Color32;
@@ -77,6 +80,15 @@ pub struct CaliffoApp {
     pub show_parametri_window: bool,
     pub parametri_dialog: ParametriDialog,
     pub show_magagna_parametri: bool,
+    pub confronto_dialog: ConfrontoDialog,
+    pub show_confronto_window: bool,
+    pub show_preferenze_window: bool,
+    pub utente_dialog: UtenteDialog,
+    pub profmultb: bool,
+    pub calc_ctx: CalcContext,
+    pub show_cedimenti_window: bool,
+    pub cedimenti_dialog: CedimentiDialog,
+
 }
 
 impl CaliffoApp {
@@ -133,6 +145,15 @@ impl CaliffoApp {
             show_parametri_window: false,
             parametri_dialog: ParametriDialog::default(),
             show_magagna_parametri: false,
+            confronto_dialog: ConfrontoDialog::default(),
+            show_confronto_window: false,
+            show_preferenze_window: false,
+            utente_dialog: UtenteDialog::default(),
+            profmultb: false,
+            calc_ctx: CalcContext::default(),
+            show_cedimenti_window: false,
+            cedimenti_dialog: CedimentiDialog::default(),
+
 
         }
          
@@ -355,7 +376,11 @@ impl eframe::App for CaliffoApp {
                     }
                 });
                 ui.menu_button("Cedimenti", |ui| {
-                    if ui.button("Cedimento edometrico (terreni coesivi)").clicked() { self.status_msg = "Cedimento edometrico in preparazione".into(); ui.close_menu(); }
+                    if ui.button("Cedimento edometrico (terreni coesivi)").clicked() {
+                        self.cedimenti_dialog.numcomb = 0;
+                        self.show_cedimenti_window = true;
+                        ui.close_menu();
+                    }
                     if ui.button("Cedimento elastico (formule di Fox)").clicked() { self.status_msg = "Cedimento di Fox in preparazione".into(); ui.close_menu(); }
                     if ui.button("Cedimento elastico (formule di Bowles)").clicked() { self.status_msg = "Cedimento di Bowles in preparazione".into(); ui.close_menu(); }
                 });
@@ -366,11 +391,20 @@ impl eframe::App for CaliffoApp {
                         self.show_parametri_window = true;
                         ui.close_menu();
                     }
-                    if ui.button("Confronto tra teorie").clicked() { self.status_msg = "Confronto tra teorie in preparazione".into(); ui.close_menu(); }
+                    if ui.button("Confronto tra teorie").clicked() {
+                        self.confronto_dialog.numcomb = self.current_comb;
+                        self.confronto_dialog.ricalcola(&self.project);
+                        self.show_confronto_window = true;
+                        ui.close_menu();
+                    }
                     if ui.button("Ruota fondazione di 90°").clicked() { self.ruota_fondazione_90(); ui.close_menu(); }
                     let _ = ui.add_enabled(false, egui::Button::new("Fondazioni poligonali per torri"));
                     ui.separator();
-                    if ui.button("Preferenze Utente").clicked() { self.status_msg = "Preferenze Utente in preparazione".into(); ui.close_menu(); }
+                    if ui.button("Preferenze Utente").clicked() {
+                        self.utente_dialog = UtenteDialog::from_ctx(&self.calc_ctx, self.profmultb);
+                        self.show_preferenze_window = true;
+                        ui.close_menu();
+                    }
                     if ui.button("Funzione Ny di Terzaghi").clicked() { self.status_msg = "Funzione Ny in preparazione".into(); ui.close_menu(); }
                     if ui.button("Determinazione manuale modulo di taglio G").clicked() { self.status_msg = "Modulo di taglio G in preparazione".into(); ui.close_menu(); }
                     if ui.button("Parametri fisici terreno").clicked() { self.status_msg = "Parametri fisici terreno in preparazione".into(); ui.close_menu(); }
@@ -434,9 +468,9 @@ impl eframe::App for CaliffoApp {
                         ui.label(egui::RichText::new(txt).small());
                     });
                 };
-                box_st(ui, &format!("d>1.0: {}", if !self.prof { "SI" } else { "NO" }));
-                box_st(ui, &format!("s (Vesic) con {}", if !self.ffvesic { "B' ed L'" } else { "B ed L" }));
-                box_st(ui, &format!("Vx, My sisma (teorie globali): {}", if !self.solltrsisma { "SI" } else { "NO" }));
+                let lbl_d = if !self.calc_ctx.prof { "d>1.0: SI" } else { "d>1.0: NO" };
+                let lbl_s = if !self.calc_ctx.ffvesic { "s (Vesic) con B' ed L'" } else { "s (Vesic) con B ed L" };
+                let lbl_tr = if !self.calc_ctx.solltrsisma { "Vx, My sisma (teorie globali): SI" } else { "Vx, My sisma (teorie globali): NO" };
                 box_st(ui, if self.project.gf.manG.manual { "Mod. taglio G utente" } else { "Mod. taglio G automatico" });
                 if !self.current_file.is_empty() { ui.label(egui::RichText::new(format!("[{}]", self.current_file)).small()); }
                 else if !self.status_msg.is_empty() { ui.label(egui::RichText::new(&self.status_msg).small().color(califfo_colors::FORMULA_NAVY)); }
@@ -544,6 +578,36 @@ impl eframe::App for CaliffoApp {
                     }
                 });
         }
+
+        if self.show_confronto_window {
+            let mut open = self.show_confronto_window;
+            crate::ui::confronto::show_confronto_dialog(ctx, &mut open, &mut self.confronto_dialog, &self.project);
+            self.show_confronto_window = open;
+        }
+
+        if self.show_preferenze_window {
+            let mut open = self.show_preferenze_window;
+            match crate::ui::preferenze_utente::show_utente_dialog(ctx, &mut open, &mut self.utente_dialog) {
+                UtenteDialogResult::Ok => {
+                    self.utente_dialog.apply_to_ctx(&mut self.calc_ctx, &mut self.profmultb);
+                    self.show_preferenze_window = false;
+                    self.dirty = true;
+                }
+                UtenteDialogResult::Cancel => {
+                    self.show_preferenze_window = false;
+                }
+                UtenteDialogResult::None => {
+                    self.show_preferenze_window = open;
+                }
+            }
+        }
+
+        if self.show_cedimenti_window {
+            let mut open = self.show_cedimenti_window;
+            crate::ui::cedimenti::show_cedimenti_dialog(ctx, &mut open, &mut self.cedimenti_dialog, &self.project);
+            self.show_cedimenti_window = open;
+        }
+
   
     }
 }
