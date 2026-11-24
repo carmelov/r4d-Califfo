@@ -4,6 +4,7 @@ use crate::math_engine;
 use crate::constants;
 use crate::ui::sup_rottura::SuperficieRottura;
 use crate::ui::unita_misura::{UnitaDialogResult, UnitaMisuraState};
+use crate::ui::sollecitazioni::{SollecitazioniDialogResult, SollecitazioniDialogState};
 
 
 mod califfo_colors {
@@ -71,6 +72,7 @@ pub struct CaliffoApp {
     pub solltrsisma: bool,
     pub active_canvas_tab: usize,
     pub surface_of_failure: Option<SuperficieRottura>,
+    pub soll_dialog_state: SollecitazioniDialogState,
 }
 
 impl CaliffoApp {
@@ -107,7 +109,9 @@ impl CaliffoApp {
             prof: false, ffvesic: false, solltrsisma: false, active_canvas_tab: 0,
             surface_of_failure: None,
             unita_dialog_state: unita_state,
+            soll_dialog_state: SollecitazioniDialogState::default(),
         }
+         
     }
 
     fn get_u(&self, idx: usize) -> (f64, String, usize) {
@@ -308,11 +312,23 @@ impl eframe::App for CaliffoApp {
                     if ui.button("Esci").clicked() { ctx.send_viewport_cmd(egui::ViewportCommand::Close); }
                 });
 
-                         ui.menu_button("Carichi", |ui| {
-                    if ui.button("Combinazioni di carico statiche (SLU)").clicked() { self.carichi_mode = 0; self.show_carichi_window = true; ui.close_menu(); }
-                    if ui.button("Combinazioni di carico sismiche (SLV/SLD)").clicked() { self.carichi_mode = 1; self.show_carichi_window = true; ui.close_menu(); }
-                    if ui.button("Combinazione di carico statica per teorie \"globali\" (SLV/SLD)").clicked() { self.carichi_mode = 2; self.show_carichi_window = true; ui.close_menu(); }
-                    if ui.button("Combinazioni di carico (SLE per cedimenti)").clicked() { self.carichi_mode = 3; self.show_carichi_window = true; ui.close_menu(); }
+                ui.menu_button("Carichi", |ui| {
+                    if ui.button("Combinazioni di carico statiche (SLU)").clicked() {
+                        self.open_carichi_dialog(0);
+                        ui.close_menu();
+                    }
+                    if ui.button("Combinazioni di carico sismiche (SLV/SLD)").clicked() {
+                        self.open_carichi_dialog(1);
+                        ui.close_menu();
+                    }
+                    if ui.button("Combinazione di carico statica per teorie \"globali\" (SLV/SLD)").clicked() {
+                        self.open_carichi_dialog(2);
+                        ui.close_menu();
+                    }
+                    if ui.button("Combinazioni di carico (SLE per cedimenti)").clicked() {
+                        self.open_carichi_dialog(3);
+                        ui.close_menu();
+                    }
                 });
                 ui.menu_button("Cedimenti", |ui| {
                     if ui.button("Cedimento edometrico (terreni coesivi)").clicked() { self.status_msg = "Cedimento edometrico in preparazione".into(); ui.close_menu(); }
@@ -362,10 +378,18 @@ impl eframe::App for CaliffoApp {
                 if ui.add_sized(sz, egui::Button::new("📝")).on_hover_text("Salva con nome").clicked() { self.save_dialog(); }
                 if ui.add_sized(sz, egui::Button::new("🖨")).on_hover_text("Stampa").clicked() { self.status_msg = "Stampa in preparazione".into(); }
                 ui.separator();
-                if ui.add_sized(sz, egui::Button::new("⬇")).on_hover_text("Carichi esterni statici (SLU)").clicked() { self.carichi_mode = 0; self.show_carichi_window = true; }
-                if ui.add_sized(sz, egui::Button::new("⚡")).on_hover_text("Carichi esterni sismici").clicked() { self.carichi_mode = 1; self.show_carichi_window = true; }
-                if ui.add_sized(sz, egui::Button::new("🌐")).on_hover_text("Carichi statici per teorie globali").clicked() { self.carichi_mode = 2; self.show_carichi_window = true; }
-                if ui.add_sized(sz, egui::Button::new("📊")).on_hover_text("Carichi esterni di esercizio SLE").clicked() { self.carichi_mode = 3; self.show_carichi_window = true; }
+                if ui.add_sized(sz, egui::Button::new("⬇")).on_hover_text("Carichi esterni statici (SLU)").clicked() {
+                    self.open_carichi_dialog(0);
+                }
+                if ui.add_sized(sz, egui::Button::new("⚡")).on_hover_text("Carichi esterni sismici").clicked() {
+                    self.open_carichi_dialog(1);
+                }
+                if ui.add_sized(sz, egui::Button::new("🌐")).on_hover_text("Carichi statici per teorie globali").clicked() {
+                    self.open_carichi_dialog(2);
+                }
+                if ui.add_sized(sz, egui::Button::new("📊")).on_hover_text("Carichi esterni di esercizio SLE").clicked() {
+                    self.open_carichi_dialog(3);
+                }
                 ui.separator();
                 if ui.add_sized(sz, egui::Button::new("⬟")).on_hover_text("Fondazione di forma generica").clicked() { self.status_msg = "Forma generica in preparazione".into(); }
                 if ui.add_sized(sz, egui::Button::new("📉")).on_hover_text("Cedimenti edometrici").clicked() { self.status_msg = "Cedimenti edometrici in preparazione".into(); }
@@ -462,97 +486,50 @@ impl eframe::App for CaliffoApp {
     }
 }
 impl CaliffoApp {
+    fn open_carichi_dialog(&mut self, mode: usize) {
+        self.carichi_mode = mode;
+        let soll_src = match mode {
+            1 => &self.project.soll_si,
+            2 => &self.project.soll_sg,
+            3 => &self.project.soll_sle,
+            _ => &self.project.soll_st,
+        };
+        self.soll_dialog_state = SollecitazioniDialogState::new(
+            mode,
+            soll_src,
+            &self.project.soll_st,
+            self.project.gf.alfaprinc,
+            self.project.gf.sis.khi,
+        );
+        self.show_carichi_window = true;
+    }
+
     fn carichi_window(&mut self, ctx: &egui::Context) {
-        let (title, soll) = match self.carichi_mode {
-            1 => ("Sollecitazioni per combinazioni sismiche (SLV/SLD)", &mut self.project.soll_si),
-            2 => ("Combinazione di carico statica per teorie \"globali\" (SLV/SLD)", &mut self.project.soll_sg),
-            3 => ("Sollecitazioni per combinazioni (SLE per cedimenti)", &mut self.project.soll_sle),
-            _ => ("Sollecitazioni per combinazioni statiche (SLU)", &mut self.project.soll_st),
-        };
-        let (ff, fd, fdig) = {
-            let u = &self.project.unita[1];
-            if u.descr.is_empty() || u.fattU <= 0.0 { (0.01_f64, "kN".to_string(), 2usize) }
-            else { (u.fattU as f64, u.descr.clone(), u.digit.max(0) as usize) }
-        };
-        let (mf, md, mdig) = {
-            let u = &self.project.unita[2];
-            if u.descr.is_empty() || u.fattU <= 0.0 { (0.0001_f64, "kN·m".to_string(), 2usize) }
-            else { (u.fattU as f64, u.descr.clone(), u.digit.max(0) as usize) }
-        };
-
-        egui::Window::new(title)
-            .open(&mut self.show_carichi_window)
-            .resizable(true)
-            .default_size([620.0, 390.0])
-            .show(ctx, |ui| {
-                ui.horizontal(|ui| {
-                    ui.label("Approccio normativo:");
-                    if ui.radio_value(&mut soll.approccio, 0, "Approccio 1 - Comb. 1 (R1)").changed() { self.dirty = true; }
-                    if ui.radio_value(&mut soll.approccio, 1, "Approccio 1 - Comb. 2 (R2)").changed() { self.dirty = true; }
-                    if ui.radio_value(&mut soll.approccio, 2, "Approccio 2 (R3)").changed() { self.dirty = true; }
-                });
-                ui.add_space(6.0);
-
-                egui::Frame::none().fill(califfo_colors::HEADER_BEIGE).inner_margin(4.0).show(ui, |ui| {
-                    ui.columns(7, |cols| {
-                        cols[0].label(egui::RichText::new("Comb.").strong());
-                        cols[1].label(egui::RichText::new(format!("N ({})", fd)).strong());
-                        cols[2].label(egui::RichText::new(format!("Mx ({})", md)).strong());
-                        cols[3].label(egui::RichText::new(format!("My ({})", md)).strong());
-                        cols[4].label(egui::RichText::new(format!("Vx ({})", fd)).strong());
-                        cols[5].label(egui::RichText::new(format!("Vy ({})", fd)).strong());
-                        cols[6].label(egui::RichText::new("Attiva").strong());
-                    });
-                });
-
-                let max_rows = if self.carichi_mode == 2 { 1 } else { 10 };
-                for i in 0..max_rows {
-                    let is_active = self.current_comb == i;
-                    let bg = if is_active { califfo_colors::CELL_GREEN } else { califfo_colors::TABLE_CELL };
-                    egui::Frame::none().fill(bg).inner_margin(3.0).show(ui, |ui| {
-                        ui.columns(7, |cols| {
-                            cols[0].label(format!("{}", i + 1));
-
-                            let mut n_u = (soll.N[i] as f64) * ff;
-                            if cols[1].add(egui::DragValue::new(&mut n_u).speed(1.0).fixed_decimals(fdig)).changed() {
-                                soll.N[i] = (n_u / ff) as f32;
-                                self.dirty = true;
-                            }
-                            let mut mx_u = (soll.Mx[i] as f64) * mf;
-                            if cols[2].add(egui::DragValue::new(&mut mx_u).speed(0.5).fixed_decimals(mdig)).changed() {
-                                soll.Mx[i] = (mx_u / mf) as f32;
-                                self.dirty = true;
-                            }
-                            let mut my_u = (soll.My[i] as f64) * mf;
-                            if cols[3].add(egui::DragValue::new(&mut my_u).speed(0.5).fixed_decimals(mdig)).changed() {
-                                soll.My[i] = (my_u / mf) as f32;
-                                self.dirty = true;
-                            }
-                            let mut vx_u = (soll.Vx[i] as f64) * ff;
-                            if cols[4].add(egui::DragValue::new(&mut vx_u).speed(1.0).fixed_decimals(fdig)).changed() {
-                                soll.Vx[i] = (vx_u / ff) as f32;
-                                self.dirty = true;
-                            }
-                            let mut vy_u = (soll.Vy[i] as f64) * ff;
-                            if cols[5].add(egui::DragValue::new(&mut vy_u).speed(1.0).fixed_decimals(fdig)).changed() {
-                                soll.Vy[i] = (vy_u / ff) as f32;
-                                self.dirty = true;
-                            }
-                            if cols[6].radio(is_active, "").clicked() {
-                                self.current_comb = i;
-                                self.dirty = true;
-                            }
-                        });
-                    });
+        let mut open = self.show_carichi_window;
+        match crate::ui::sollecitazioni::show_sollecitazioni_dialog(
+            ctx,
+            &mut open,
+            &mut self.soll_dialog_state,
+            &self.project.unita,
+        ) {
+            SollecitazioniDialogResult::Ok => {
+                match self.soll_dialog_state.mode {
+                    1 => self.project.soll_si = self.soll_dialog_state.soll,
+                    2 => self.project.soll_sg = self.soll_dialog_state.soll,
+                    3 => self.project.soll_sle = self.soll_dialog_state.soll,
+                    _ => self.project.soll_st = self.soll_dialog_state.soll,
                 }
-                let mut count = 1;
-                for i in 0..max_rows {
-                    if soll.N[i].abs() + soll.Mx[i].abs() + soll.My[i].abs() + soll.Vx[i].abs() + soll.Vy[i].abs() > 0.0 {
-                        count = i + 1;
-                    }
-                }
-                soll.numsoll = count as i32;
-            });
+                self.current_comb = 0;
+                self.show_carichi_window = false;
+                self.dirty = true;
+            }
+            SollecitazioniDialogResult::Cancel => {
+                self.show_carichi_window = false;
+            }
+            SollecitazioniDialogResult::None => {
+                self.show_carichi_window = open;
+            }
+        }
     }
 
     fn superficie_rottura_window(&mut self, ctx: &egui::Context) {

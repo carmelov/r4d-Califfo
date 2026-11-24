@@ -16,6 +16,8 @@ path = "src/lib.rs"
 egui = "0.30"
 eframe = "0.30"
 rfd = "0.14"
+image = { version = "0.25", default-features = false, features = ["png"] }
+
 
 # Per il parsing dei file .clf (già usato)
 # (aggiungi altre dipendenze se servono)
