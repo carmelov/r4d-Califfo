@@ -1,10 +1,12 @@
 pub mod app;
 pub mod cedimenti;
+pub mod cedimenti_fox;
 pub mod confronto;
 pub mod parametri_normativi;
 pub mod preferenze_utente;
 pub mod sollecitazioni;
 pub mod sup_rottura;
 pub mod unita_misura;
+pub mod cedimenti_bowles;
 
 pub use app::CaliffoApp;

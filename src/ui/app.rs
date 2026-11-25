@@ -10,6 +10,8 @@ use crate::ui::confronto::ConfrontoDialog;
 use crate::ui::preferenze_utente::{UtenteDialog, UtenteDialogResult};
 use crate::math_engine::CalcContext;
 use crate::ui::cedimenti::CedimentiDialog;
+use crate::ui::cedimenti_fox::CedimentiFoxDialog;
+use crate::ui::cedimenti_bowles::CedimentiBowlesDialog;
 
 mod califfo_colors {
     use eframe::egui::Color32;
@@ -88,6 +90,12 @@ pub struct CaliffoApp {
     pub calc_ctx: CalcContext,
     pub show_cedimenti_window: bool,
     pub cedimenti_dialog: CedimentiDialog,
+    pub show_fox_window: bool,
+    pub fox_dialog: CedimentiFoxDialog,
+    pub show_bowles_window: bool,
+    pub bowles_dialog: CedimentiBowlesDialog,
+
+
 
 }
 
@@ -153,6 +161,10 @@ impl CaliffoApp {
             calc_ctx: CalcContext::default(),
             show_cedimenti_window: false,
             cedimenti_dialog: CedimentiDialog::default(),
+            show_fox_window: false,
+            fox_dialog: CedimentiFoxDialog::default(),
+            show_bowles_window: false,
+            bowles_dialog: CedimentiBowlesDialog::default(),
 
 
         }
@@ -381,8 +393,18 @@ impl eframe::App for CaliffoApp {
                         self.show_cedimenti_window = true;
                         ui.close_menu();
                     }
-                    if ui.button("Cedimento elastico (formule di Fox)").clicked() { self.status_msg = "Cedimento di Fox in preparazione".into(); ui.close_menu(); }
-                    if ui.button("Cedimento elastico (formule di Bowles)").clicked() { self.status_msg = "Cedimento di Bowles in preparazione".into(); ui.close_menu(); }
+                    if ui.button("Cedimento elastico (formula di Fox)").clicked() {
+                        self.fox_dialog.numcomb = 0;
+                        self.fox_dialog.carica_valori_default(&self.project);
+                        self.show_fox_window = true;
+                        ui.close_menu();
+                    }
+                    if ui.button("Cedimento elastico (formula di Bowles)").clicked() {
+                        self.bowles_dialog.numcomb = 0;
+                        self.bowles_dialog.carica_valori_default(&self.project);
+                        self.show_bowles_window = true;
+                        ui.close_menu();
+                    }
                 });
                 ui.menu_button("Strumenti", |ui| {
                     if ui.button("Forma generica fondazione").clicked() { self.status_msg = "Forma generica in preparazione".into(); ui.close_menu(); }
@@ -535,7 +557,7 @@ impl eframe::App for CaliffoApp {
                 }
             }
         }
-       if self.show_info_window {
+        if self.show_info_window {
             egui::Window::new("Informazioni su CALIFFO")
                 .open(&mut self.show_info_window)
                 .resizable(false)
@@ -545,7 +567,7 @@ impl eframe::App for CaliffoApp {
                     ui.label("Porting Rust/egui da CALIFFO C#.");
                 });
         }
-      if self.show_parametri_window {
+        if self.show_parametri_window {
             let mut open = self.show_parametri_window;
             match crate::ui::parametri_normativi::show_parametri_dialog(ctx, &mut open, &mut self.parametri_dialog) {
                 ParametriDialogResult::Ok => {
@@ -608,7 +630,18 @@ impl eframe::App for CaliffoApp {
             self.show_cedimenti_window = open;
         }
 
-  
+        if self.show_fox_window {
+            let mut open = self.show_fox_window;
+            crate::ui::cedimenti_fox::show_cedimenti_fox_dialog(ctx, &mut open, &mut self.fox_dialog, &self.project);
+            self.show_fox_window = open;
+        }
+
+        if self.show_bowles_window {
+            let mut open = self.show_bowles_window;
+            crate::ui::cedimenti_bowles::show_cedimenti_bowles_dialog(ctx, &mut open, &mut self.bowles_dialog, &self.project);
+            self.show_bowles_window = open;
+        }
+
     }
 }
 
