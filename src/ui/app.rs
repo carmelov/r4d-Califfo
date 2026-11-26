@@ -12,6 +12,8 @@ use crate::math_engine::CalcContext;
 use crate::ui::cedimenti::CedimentiDialog;
 use crate::ui::cedimenti_fox::CedimentiFoxDialog;
 use crate::ui::cedimenti_bowles::CedimentiBowlesDialog;
+use crate::ui::sisma_dm2008::{SismaDM2008Dialog, SismaDM2008Result};
+
 
 mod califfo_colors {
     use eframe::egui::Color32;
@@ -94,6 +96,8 @@ pub struct CaliffoApp {
     pub fox_dialog: CedimentiFoxDialog,
     pub show_bowles_window: bool,
     pub bowles_dialog: CedimentiBowlesDialog,
+    pub show_sisma_window: bool,
+    pub sisma_dialog: SismaDM2008Dialog,
 
 
 
@@ -165,6 +169,8 @@ impl CaliffoApp {
             fox_dialog: CedimentiFoxDialog::default(),
             show_bowles_window: false,
             bowles_dialog: CedimentiBowlesDialog::default(),
+            show_sisma_window: false,
+            sisma_dialog: SismaDM2008Dialog::default(),
 
 
         }
@@ -642,6 +648,23 @@ impl eframe::App for CaliffoApp {
             self.show_bowles_window = open;
         }
 
+        if self.show_sisma_window {
+            let mut open = self.show_sisma_window;
+            match crate::ui::sisma_dm2008::show_sisma_dm2008_dialog(ctx, &mut open, &mut self.sisma_dialog) {
+                SismaDM2008Result::Ok => {
+                    self.sisma_dialog.apply_to_sis(&mut self.project.gf.sis);
+                    self.show_sisma_window = false;
+                    self.dirty = true;
+                }
+                SismaDM2008Result::Cancel => {
+                    self.show_sisma_window = false;
+                }
+                SismaDM2008Result::None => {
+                    self.show_sisma_window = open;
+                }
+            }
+        }
+
     }
 }
 
@@ -792,7 +815,8 @@ impl CaliffoApp {
                             ui.label("Oltre alla teoria di base includi l'effetto cinematico con:");
                             ui.add_space(24.0);
                             if ui.add_sized([88.0, 20.0], egui::Button::new("Dati sismici")).clicked() {
-                                self.show_dati_sismici = !self.show_dati_sismici;
+                                self.sisma_dialog = SismaDM2008Dialog::from_sis(&self.project.gf.sis);
+                                self.show_sisma_window = true;
                             }
                         });
                         if self.show_dati_sismici {

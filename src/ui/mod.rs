@@ -8,5 +8,6 @@ pub mod sollecitazioni;
 pub mod sup_rottura;
 pub mod unita_misura;
 pub mod cedimenti_bowles;
+pub mod sisma_dm2008;
 
 pub use app::CaliffoApp;
