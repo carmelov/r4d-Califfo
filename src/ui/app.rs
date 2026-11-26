@@ -15,6 +15,7 @@ use crate::ui::cedimenti_bowles::CedimentiBowlesDialog;
 use crate::ui::sisma_dm2008::{SismaDM2008Dialog, SismaDM2008Result};
 use crate::ui::generica::{GenericaDialog, GenericaDialogResult};
 use crate::ui::funzione_ny::{FunzioneNyDialog, FunzioneNyResult};
+use crate::ui::manuale_g::ManualeGDialog;
 
 
 mod califfo_colors {
@@ -155,6 +156,8 @@ pub struct CaliffoApp {
     pub show_generica_window: bool, 
     pub generica_dialog: GenericaDialog,
     pub show_funzione_ny_window: bool,
+    pub show_manuale_g_window: bool,
+    pub manuale_g_dialog: ManualeGDialog,
     pub funzione_ny_dialog: FunzioneNyDialog,
     pub ny_points: Vec<(f32, f32)>,
 
@@ -232,6 +235,8 @@ impl CaliffoApp {
             show_generica_window: false, 
             generica_dialog: GenericaDialog::default(),
             show_funzione_ny_window: false,
+            show_manuale_g_window: false,
+            manuale_g_dialog: ManualeGDialog::default(),
             funzione_ny_dialog: FunzioneNyDialog::default(),
             ny_points: crate::ui::funzione_ny::default_terzaghi_ny(),
 
@@ -508,7 +513,11 @@ impl eframe::App for CaliffoApp {
                         self.show_funzione_ny_window = true;
                         ui.close_menu();
                     }
-                    if menu_item_icon(ui, "Determinazione manuale modulo di taglio G", "DeterminazionemanualemoduloditaglioG1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__DeterminazionemanualemoduloditaglioG1.Image.png"), true) { self.status_msg = "Modulo di taglio G in preparazione".into(); ui.close_menu(); }
+                    if menu_item_icon(ui, "Determinazione manuale modulo di taglio G", "ModG", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__DeterminazionemanualemoduloditaglioG1.Image.png"), true) {
+                        self.manuale_g_dialog = ManualeGDialog::from_project(&self.project, 0.0, 0.0);
+                        self.show_manuale_g_window = true;
+                        ui.close_menu();
+                    }
                     if menu_item_icon(ui, "Parametri fisici terreno", "Parametrifisiciterreno1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Parametrifisiciterreno1.Image.png"), true) { self.status_msg = "Parametri fisici terreno in preparazione".into(); ui.close_menu(); }
                     ui.separator();
                     ui.menu_button("Personalizza", |ui| {
@@ -759,6 +768,18 @@ impl eframe::App for CaliffoApp {
                 }
             }
         }             
+
+        
+        if self.show_manuale_g_window {
+            let mut open = self.show_manuale_g_window;
+            if crate::ui::manuale_g::show_manuale_g_dialog(ctx, &mut open, &mut self.manuale_g_dialog, &self.project.unita) {
+                self.manuale_g_dialog.apply_to_project(&mut self.project);
+                self.show_manuale_g_window = false;
+                self.dirty = true;
+            } else {
+                self.show_manuale_g_window = open;
+            }
+        }
 
         if self.show_funzione_ny_window {
             let mut open = self.show_funzione_ny_window;

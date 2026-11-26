@@ -14,3 +14,5 @@ pub mod funzione_ny;
 
 
 pub use app::CaliffoApp;
+
+pub mod manuale_g;
