@@ -1,43 +1,98 @@
+carmeloviavattene@Mac r4d-califfo % grep -rn "ny1dflt" /Users/carmeloviavattene/development/CS4D/Califfo/
 
-  1225                      for k in 0..nv {
-  1226                          let pv = to_scr(state.gf.x[k], state.gf.y[k]);
-  1227                          if state.selez[k] {
-  1228                              pc.rect_filled(Rect::from_center_size(pv, Vec2::new(6.0, 6.0)), 0.0, Color32::RED);
-  1229                          }
-  1230                          if state.numv_vis {
-  1231                              pc.text(Pos2::new(pv.x - 4.0, pv.y - 12.0), Align2::RIGHT_TOP, format!("{}", k + 1), FontId::proportional(9.5), Color32::BLUE);
-  1232                          }
-  1233                      }
-  1234
-  1235                      let p0 = to_scr(0.0, 0.0);
-  1236                      pc.line_segment([p0, Pos2::new(p0.x + 18.0, p0.y)], Stroke::new(1.2_f32, Color32::RED));
-  1237                      pc.text(Pos2::new(p0.x + 19.0, p0.y - 10.0), Align2::LEFT_TOP, "x", FontId::proportional(10.5), Color32::RED);
-  1238                      pc.line_segment([p0, Pos2::new(p0.x, p0.y - 22.0)], Stroke::new(1.2_f32, Color32::RED));
-  1239                      pc.text(Pos2::new(p0.x + 2.0, p0.y - 30.0), Align2::LEFT_TOP, "y", FontId::proportional(10.5), Color32::RED);
-  1240                      let mut coord_hover = format!("0.00, 0.00 [{}]", dl);
-  1241                      if let Some(pos) = resp.hover_pos() {
-  1242                          let mx = pos.x - ox;
-  1243                          let my = pos.y - oy;
-  1244                          let snap = state.cattura_entita(mx, my);
-  1245                          if state.psp {
-  1246                              let ps = to_scr(state.xsel, state.ysel);
-  1247                              pc.rect_stroke(Rect::from_center_size(ps, Vec2::new(8.0, 8.0)), 0.0, Stroke::new(1.5_f32, Color32::from_rgb(200, 0, 200)));
-  1248                          }
-  1249                          let wx = if state.psp { state.xsel } else { (mx - state.xg) * state.magn };
-  1250                          let wy = if state.psp { state.ysel } else { (state.yg - my) * state.magn };
-  1705                              p.rect_filled(Rect::from_center_size(Pos2::new(c.x - 7.0, c.y - 5.0), Vec2::new(5.0, 5.0)), 0.0, Color32::BLACK);
-  1706                              p.rect_filled(Rect::from_center_size(Pos2::new(c.x + 5.0, c.y + 7.0), Vec2::new(5.0, 5.0)), 0.0, Color32::BLACK);
-  1707                          }).clicked() {
-  1708                              state.selez = [false; 100];
-  1709                              state.selezpf = [false; NMAXFRZ];
-  1710                          }
-  1711                      });
-  1712                  });
-  1713              });
-  1714          });
-  1715
-  1716      // Sotto-dialoghi modali CAD
-  1717      match state.sub_dlg {
-  1718          SubDialogGenerica::SezRett => {
-  1719              egui::Window::new("Sezione rettangolare").collapsible(false).resizable(false).show(ctx, |ui| {
-  1720                  ui.horizontal(|ui| { ui.label(format!("Larghezza B ({}):", dl)); ui.add(egui::DragValue::new(&mut state.sub_b0).speed(1.0)); });
+Binary file /Users/carmeloviavattene/development/CS4D/Califfo/obj/Release/Califfo.exe matches
+Binary file /Users/carmeloviavattene/development/CS4D/Califfo/obj/Debug/Califfo.exe matches
+Binary file /Users/carmeloviavattene/development/CS4D/Califfo/bin/Release/app.publish/Califfo.exe matches
+Binary file /Users/carmeloviavattene/development/CS4D/Califfo/bin/Release/Califfo.exe matches
+Binary file /Users/carmeloviavattene/development/CS4D/Califfo/bin/Debug/app.publish/Califfo.exe matches
+Binary file /Users/carmeloviavattene/development/CS4D/Califfo/bin/Debug/Califfo.exe matches
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:148:            GlobalMembers.ny1dflt.numpunti = GlobalMembers.ny1grado.numpunti = 42;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:149:            GlobalMembers.ny1dflt.asc[0] = GlobalMembers.ny1grado.asc[0] = 0.0F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:150:            GlobalMembers.ny1dflt.ord[0] = GlobalMembers.ny1grado.ord[0] = 0.0000F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:151:            GlobalMembers.ny1dflt.asc[1] = GlobalMembers.ny1grado.asc[1] = 1.0F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:152:            GlobalMembers.ny1dflt.ord[1] = GlobalMembers.ny1grado.ord[1] = 0.0968F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:153:            GlobalMembers.ny1dflt.asc[2] = GlobalMembers.ny1grado.asc[2] = 2.0F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:154:            GlobalMembers.ny1dflt.ord[2] = GlobalMembers.ny1grado.ord[2] = 0.1841F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:155:            GlobalMembers.ny1dflt.asc[3] = GlobalMembers.ny1grado.asc[3] = 3.0F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:156:            GlobalMembers.ny1dflt.ord[3] = GlobalMembers.ny1grado.ord[3] = 0.2714F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:157:            GlobalMembers.ny1dflt.asc[4] = GlobalMembers.ny1grado.asc[4] = 4.0F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:158:            GlobalMembers.ny1dflt.ord[4] = GlobalMembers.ny1grado.ord[4] = 0.3587F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:159:            GlobalMembers.ny1dflt.asc[5] = GlobalMembers.ny1grado.asc[5] = 5.0F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:160:            GlobalMembers.ny1dflt.ord[5] = GlobalMembers.ny1grado.ord[5] = 0.4460F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:161:            GlobalMembers.ny1dflt.asc[6] = GlobalMembers.ny1grado.asc[6] = 6.0F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:162:            GlobalMembers.ny1dflt.ord[6] = GlobalMembers.ny1grado.ord[6] = 0.5333F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:163:            GlobalMembers.ny1dflt.asc[7] = GlobalMembers.ny1grado.asc[7] = 7.0F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:164:            GlobalMembers.ny1dflt.ord[7] = GlobalMembers.ny1grado.ord[7] = 0.6206F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:165:            GlobalMembers.ny1dflt.asc[8] = GlobalMembers.ny1grado.asc[8] = 8.0F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:166:            GlobalMembers.ny1dflt.ord[8] = GlobalMembers.ny1grado.ord[8] = 0.7079F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:167:            GlobalMembers.ny1dflt.asc[9] = GlobalMembers.ny1grado.asc[9] = 9.0F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:168:            GlobalMembers.ny1dflt.ord[9] = GlobalMembers.ny1grado.ord[9] = 0.7952F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:169:            GlobalMembers.ny1dflt.asc[10] = GlobalMembers.ny1grado.asc[10] = 10.0F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:170:            GlobalMembers.ny1dflt.ord[10] = GlobalMembers.ny1grado.ord[10] = 0.8825F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:171:            GlobalMembers.ny1dflt.asc[11] = GlobalMembers.ny1grado.asc[11] = 11.0F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:172:            GlobalMembers.ny1dflt.ord[11] = GlobalMembers.ny1grado.ord[11] = 1.0347F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:173:            GlobalMembers.ny1dflt.asc[12] = GlobalMembers.ny1grado.asc[12] = 12.0F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:174:            GlobalMembers.ny1dflt.ord[12] = GlobalMembers.ny1grado.ord[12] = 1.2021F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:175:            GlobalMembers.ny1dflt.asc[13] = GlobalMembers.ny1grado.asc[13] = 13.0F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:176:            GlobalMembers.ny1dflt.ord[13] = GlobalMembers.ny1grado.ord[13] = 1.3695F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:177:            GlobalMembers.ny1dflt.asc[14] = GlobalMembers.ny1grado.asc[14] = 14.0F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:178:            GlobalMembers.ny1dflt.ord[14] = GlobalMembers.ny1grado.ord[14] = 1.7244F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:179:            GlobalMembers.ny1dflt.asc[15] = GlobalMembers.ny1grado.asc[15] = 15.0F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:180:            GlobalMembers.ny1dflt.ord[15] = GlobalMembers.ny1grado.ord[15] = 2.1402F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:181:            GlobalMembers.ny1dflt.asc[16] = GlobalMembers.ny1grado.asc[16] = 16.0F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:182:            GlobalMembers.ny1dflt.ord[16] = GlobalMembers.ny1grado.ord[16] = 2.5236F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:183:            GlobalMembers.ny1dflt.asc[17] = GlobalMembers.ny1grado.asc[17] = 17.0F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:184:            GlobalMembers.ny1dflt.ord[17] = GlobalMembers.ny1grado.ord[17] = 2.8982F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:185:            GlobalMembers.ny1dflt.asc[18] = GlobalMembers.ny1grado.asc[18] = 18.0F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:186:            GlobalMembers.ny1dflt.ord[18] = GlobalMembers.ny1grado.ord[18] = 3.2727F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:187:            GlobalMembers.ny1dflt.asc[19] = GlobalMembers.ny1grado.asc[19] = 19.0F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:188:            GlobalMembers.ny1dflt.ord[19] = GlobalMembers.ny1grado.ord[19] = 3.9125F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:189:            GlobalMembers.ny1dflt.asc[20] = GlobalMembers.ny1grado.asc[20] = 20.0F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:190:            GlobalMembers.ny1dflt.ord[20] = GlobalMembers.ny1grado.ord[20] = 4.6257F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:191:            GlobalMembers.ny1dflt.asc[21] = GlobalMembers.ny1grado.asc[21] = 21.0F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:192:            GlobalMembers.ny1dflt.ord[21] = GlobalMembers.ny1grado.ord[21] = 5.4862F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:193:            GlobalMembers.ny1dflt.asc[22] = GlobalMembers.ny1grado.asc[22] = 22.0F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:194:            GlobalMembers.ny1dflt.ord[22] = GlobalMembers.ny1grado.ord[22] = 6.3974F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:195:            GlobalMembers.ny1dflt.asc[23] = GlobalMembers.ny1grado.asc[23] = 23.0F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:196:            GlobalMembers.ny1dflt.ord[23] = GlobalMembers.ny1grado.ord[23] = 7.5034F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:197:            GlobalMembers.ny1dflt.asc[24] = GlobalMembers.ny1grado.asc[24] = 24.0F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:198:            GlobalMembers.ny1dflt.ord[24] = GlobalMembers.ny1grado.ord[24] = 8.7921F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:199:            GlobalMembers.ny1dflt.asc[25] = GlobalMembers.ny1grado.asc[25] = 25.0F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:200:            GlobalMembers.ny1dflt.ord[25] = GlobalMembers.ny1grado.ord[25] = 10.2799F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:201:            GlobalMembers.ny1dflt.asc[26] = GlobalMembers.ny1grado.asc[26] = 26.0F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:202:            GlobalMembers.ny1dflt.ord[26] = GlobalMembers.ny1grado.ord[26] = 11.9202F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:203:            GlobalMembers.ny1dflt.asc[27] = GlobalMembers.ny1grado.asc[27] = 27.0F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:204:            GlobalMembers.ny1dflt.ord[27] = GlobalMembers.ny1grado.ord[27] = 13.7539F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:205:            GlobalMembers.ny1dflt.asc[28] = GlobalMembers.ny1grado.asc[28] = 28.0F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:206:            GlobalMembers.ny1dflt.ord[28] = GlobalMembers.ny1grado.ord[28] = 15.7289F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:207:            GlobalMembers.ny1dflt.asc[29] = GlobalMembers.ny1grado.asc[29] = 29.0F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:208:            GlobalMembers.ny1dflt.ord[29] = GlobalMembers.ny1grado.ord[29] = 17.9295F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:209:            GlobalMembers.ny1dflt.asc[30] = GlobalMembers.ny1grado.asc[30] = 30.0F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:210:            GlobalMembers.ny1dflt.ord[30] = GlobalMembers.ny1grado.ord[30] = 20.4256F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:211:            GlobalMembers.ny1dflt.asc[31] = GlobalMembers.ny1grado.asc[31] = 31.0F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:212:            GlobalMembers.ny1dflt.ord[31] = GlobalMembers.ny1grado.ord[31] = 23.3881F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:213:            GlobalMembers.ny1dflt.asc[32] = GlobalMembers.ny1grado.asc[32] = 32.0F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:214:            GlobalMembers.ny1dflt.ord[32] = GlobalMembers.ny1grado.ord[32] = 26.7196F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:215:            GlobalMembers.ny1dflt.asc[33] = GlobalMembers.ny1grado.asc[33] = 33.0F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:216:            GlobalMembers.ny1dflt.ord[33] = GlobalMembers.ny1grado.ord[33] = 31.1378F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:217:            GlobalMembers.ny1dflt.asc[34] = GlobalMembers.ny1grado.asc[34] = 34.0F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:218:            GlobalMembers.ny1dflt.ord[34] = GlobalMembers.ny1grado.ord[34] = 36.4203F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:219:            GlobalMembers.ny1dflt.asc[35] = GlobalMembers.ny1grado.asc[35] = 35.0F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:220:            GlobalMembers.ny1dflt.ord[35] = GlobalMembers.ny1grado.ord[35] = 42.5448F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:221:            GlobalMembers.ny1dflt.asc[36] = GlobalMembers.ny1grado.asc[36] = 36.0F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:222:            GlobalMembers.ny1dflt.ord[36] = GlobalMembers.ny1grado.ord[36] = 50.2830F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:223:            GlobalMembers.ny1dflt.asc[37] = GlobalMembers.ny1grado.asc[37] = 37.0F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:224:            GlobalMembers.ny1dflt.ord[37] = GlobalMembers.ny1grado.ord[37] = 60.5339F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:225:            GlobalMembers.ny1dflt.asc[38] = GlobalMembers.ny1grado.asc[38] = 38.0F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:226:            GlobalMembers.ny1dflt.ord[38] = GlobalMembers.ny1grado.ord[38] = 78.4251F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:227:            GlobalMembers.ny1dflt.asc[39] = GlobalMembers.ny1grado.asc[39] = 38.86F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:228:            GlobalMembers.ny1dflt.ord[39] = GlobalMembers.ny1grado.ord[39] = 100.000F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:229:            GlobalMembers.ny1dflt.asc[40] = GlobalMembers.ny1grado.asc[40] = 44.0F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:230:            GlobalMembers.ny1dflt.ord[40] = GlobalMembers.ny1grado.ord[40] = 240.000F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:231:            GlobalMembers.ny1dflt.asc[41] = GlobalMembers.ny1grado.asc[41] = 48.0F;
+/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs:232:            GlobalMembers.ny1dflt.ord[41] = GlobalMembers.ny1grado.ord[41] = 760.000F;
+/Users/carmeloviavattene/development/CS4D/Califfo/FunzioneNy.cs:208:                if (k <= GlobalMembers.ny1dflt.numpunti - 1)
+/Users/carmeloviavattene/development/CS4D/Califfo/FunzioneNy.cs:210:                    TabFunz[k + 1, 1].Text = string.Format("{0:f2}", GlobalMembers.ny1dflt.asc[k], CultureInfo.InvariantCulture.NumberFormat);
+/Users/carmeloviavattene/development/CS4D/Califfo/FunzioneNy.cs:211:                    TabFunz[k + 1, 2].Text = string.Format("{0:f4}", GlobalMembers.ny1dflt.ord[k], CultureInfo.InvariantCulture.NumberFormat);
+/Users/carmeloviavattene/development/CS4D/Califfo/GlobalMembers.cs:49:        public static Punti_diagramma ny1dflt = new Punti_diagramma();
+carmeloviavattene@Mac r4d-califfo % 

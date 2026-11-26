@@ -14,6 +14,8 @@ use crate::ui::cedimenti_fox::CedimentiFoxDialog;
 use crate::ui::cedimenti_bowles::CedimentiBowlesDialog;
 use crate::ui::sisma_dm2008::{SismaDM2008Dialog, SismaDM2008Result};
 use crate::ui::generica::{GenericaDialog, GenericaDialogResult};
+use crate::ui::funzione_ny::{FunzioneNyDialog, FunzioneNyResult};
+
 
 mod califfo_colors {
     use eframe::egui::Color32;
@@ -36,6 +38,58 @@ mod califfo_colors {
     pub const BOX_ARANCIONE: Color32 = Color32::from_rgb(250, 205, 160);
     pub const BOX_VERDE: Color32 = Color32::from_rgb(150, 220, 150);
     pub const BOX_ROSSO: Color32 = Color32::from_rgb(240, 150, 150);
+}
+
+use std::collections::HashMap;
+use std::sync::{Mutex, OnceLock};
+static APP_ICONS: OnceLock<Mutex<HashMap<&'static str, egui::TextureHandle>>> = OnceLock::new();
+fn app_icon_tex(ctx: &egui::Context, name: &'static str, bytes: &'static [u8]) -> Option<egui::TextureId> {
+    let lock = APP_ICONS.get_or_init(|| Mutex::new(HashMap::new()));
+    let mut map = lock.lock().ok()?;
+    if let Some(t) = map.get(name) { return Some(t.id()); }
+    let img = image::load_from_memory(bytes).ok()?.to_rgba8();
+    let cimg = egui::ColorImage::from_rgba_unmultiplied([img.width() as usize, img.height() as usize], img.as_raw());
+    let tex = ctx.load_texture(name, cimg, egui::TextureOptions::NEAREST);
+    let id = tex.id();
+    map.insert(name, tex);
+    Some(id)
+}
+fn menu_item_icon(ui: &mut egui::Ui, label: &str, name: &'static str, bytes: &'static [u8], enabled: bool) -> bool {
+    let mut clicked = false;
+    ui.add_enabled_ui(enabled, |ui| {
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 6.0;
+            let (r, p) = ui.allocate_painter(egui::vec2(16.0, 16.0), egui::Sense::hover());
+            if let Some(tid) = app_icon_tex(ui.ctx(), name, bytes) {
+                p.image(tid, r.rect, egui::Rect::from_min_max(egui::Pos2::ZERO, egui::Pos2::new(1.0, 1.0)), egui::Color32::WHITE);
+            }
+            if ui.button(label).clicked() { clicked = true; }
+        });
+    });
+    clicked
+}
+fn menu_item_noicon(ui: &mut egui::Ui, label: &str, enabled: bool) -> bool {
+    let mut clicked = false;
+    ui.add_enabled_ui(enabled, |ui| {
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 6.0;
+            let _ = ui.allocate_painter(egui::vec2(16.0, 16.0), egui::Sense::hover());
+            if ui.button(label).clicked() { clicked = true; }
+        });
+    });
+    clicked
+}
+
+fn toolbar_icon_btn(ui: &mut egui::Ui, tip: &str, name: &'static str, bytes: &'static [u8]) -> bool {
+    let (resp, p) = ui.allocate_painter(egui::vec2(26.0, 24.0), egui::Sense::click());
+    let bg = if resp.hovered() { egui::Color32::from_rgb(230, 240, 252) } else { egui::Color32::from_rgb(240, 240, 240) };
+    let strk = egui::Stroke::new(1.0, if resp.hovered() { egui::Color32::from_rgb(60, 110, 180) } else { egui::Color32::from_rgb(160, 160, 160) });
+    p.rect_filled(resp.rect, 2.0, bg);
+    p.rect_stroke(resp.rect, 2.0, strk);
+    if let Some(tid) = app_icon_tex(ui.ctx(), name, bytes) {
+        p.image(tid, egui::Rect::from_center_size(resp.rect.center(), egui::vec2(18.0, 18.0)), egui::Rect::from_min_max(egui::Pos2::ZERO, egui::Pos2::new(1.0, 1.0)), egui::Color32::WHITE);
+    }
+    resp.on_hover_text(tip).clicked()
 }
 
 fn it3(v: f64) -> String { format!("{:.3}", v).replace('.', ",") }
@@ -100,6 +154,9 @@ pub struct CaliffoApp {
     pub sisma_dialog: SismaDM2008Dialog,
     pub show_generica_window: bool, 
     pub generica_dialog: GenericaDialog,
+    pub show_funzione_ny_window: bool,
+    pub funzione_ny_dialog: FunzioneNyDialog,
+    pub ny_points: Vec<(f32, f32)>,
 
 
 }
@@ -174,6 +231,9 @@ impl CaliffoApp {
             sisma_dialog: SismaDM2008Dialog::default(),
             show_generica_window: false, 
             generica_dialog: GenericaDialog::default(),
+            show_funzione_ny_window: false,
+            funzione_ny_dialog: FunzioneNyDialog::default(),
+            ny_points: crate::ui::funzione_ny::default_terzaghi_ny(),
 
         }
          
@@ -356,58 +416,62 @@ impl eframe::App for CaliffoApp {
         egui::TopBottomPanel::top("menu_and_toolbar").show(ctx, |ui| {
             egui::menu::bar(ui, |ui| {
                 ui.menu_button("File", |ui| {
-                    if ui.button("Nuovo").clicked() { *self = Self::new(); ui.close_menu(); }
-                    if ui.button("Apri...").clicked() { ui.close_menu(); self.open_dialog(); }
-                    if ui.add_enabled(!self.current_file.is_empty(), egui::Button::new("Salva")).clicked() {
+                    if menu_item_icon(ui, "Nuovo", "Nuovo1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Nuovo1.Image.png"), true) { *self = Self::new(); ui.close_menu(); }
+                    if menu_item_icon(ui, "Apri...", "Apri1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Apri1.Image.png"), true) { ui.close_menu(); self.open_dialog(); }
+                    if menu_item_icon(ui, "Salva", "salva1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__salva1.Image.png"), !self.current_file.is_empty()) {
                         let p = self.current_file.clone(); ui.close_menu(); self.save_file(std::path::Path::new(&p));
                     }
-                    if ui.button("Salva con nome...").clicked() { ui.close_menu(); self.save_dialog(); }
+                    if menu_item_icon(ui, "Salva con nome...", "Salvaconnome1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Salvaconnome1.Image.png"), true) { ui.close_menu(); self.save_dialog(); }
                     ui.separator();
-                    if ui.button("Stampa").clicked() { self.status_msg = "Stampa in preparazione".into(); ui.close_menu(); }
+                    if menu_item_icon(ui, "Stampa", "Stampa1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Stampa1.Image.png"), true) { self.status_msg = "Stampa in preparazione".into(); ui.close_menu(); }
                     ui.separator();
-                    ui.menu_button("File recenti ...", |ui| {
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 6.0;
+                        let _ = ui.allocate_painter(egui::vec2(16.0, 16.0), egui::Sense::hover());
+                        ui.menu_button("File recenti ...", |ui| {
                         if self.recent_files.is_empty() { ui.label("(Nessun file recente)"); }
                         else {
                             for path in self.recent_files.clone() {
                                 if ui.button(&path).clicked() { ui.close_menu(); self.load_file(std::path::Path::new(&path)); }
                             }
                         }
-                    });
+                    })
+                    });;
                     ui.separator();
-                    if ui.button("Esci").clicked() { ctx.send_viewport_cmd(egui::ViewportCommand::Close); }
+                    if menu_item_icon(ui, "Esci", "Esci1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Esci1.Image.png"), true) { ctx.send_viewport_cmd(egui::ViewportCommand::Close); }
                 });
 
                 ui.menu_button("Carichi", |ui| {
-                    if ui.button("Combinazioni di carico statiche (SLU)").clicked() {
+                    if menu_item_icon(ui, "Combinazioni di carico statiche (SLU)", "Inseriscicarichi1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Inseriscicarichi1.Image.png"), true) {
                         self.open_carichi_dialog(0);
                         ui.close_menu();
                     }
-                    if ui.button("Combinazioni di carico sismiche (SLV/SLD)").clicked() {
+                    if menu_item_icon(ui, "Combinazioni di carico sismiche (SLV/SLD)", "Combinazionidicaricosismiche1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Combinazionidicaricosismiche1.Image.png"), true) {
                         self.open_carichi_dialog(1);
                         ui.close_menu();
                     }
-                    if ui.button("Combinazione di carico statica per teorie \"globali\" (SLV/SLD)").clicked() {
+                    if menu_item_icon(ui, "Combinazione di carico statica per teorie \"globali\" (SLV/SLD)", "CombinazionedicaricosismicaperteorieglobaliSLVSLD1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__CombinazionedicaricosismicaperteorieglobaliSLVSLD1.Image.png"), true) {
                         self.open_carichi_dialog(2);
                         ui.close_menu();
                     }
-                    if ui.button("Combinazioni di carico (SLE per cedimenti)").clicked() {
+                    if menu_item_icon(ui, "Combinazioni di carico (SLE per cedimenti)", "CombinazionidicaricoSLEpercedimenti1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__CombinazionidicaricoSLEpercedimenti1.Image.png"), true) {
                         self.open_carichi_dialog(3);
                         ui.close_menu();
                     }
                 });
                 ui.menu_button("Cedimenti", |ui| {
-                    if ui.button("Cedimento edometrico (terreni coesivi)").clicked() {
+                    if menu_item_icon(ui, "Cedimento edometrico (terreni coesivi)", "Cedimentoedometricoterrenicoerenti1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Cedimentoedometricoterrenicoerenti1.Image.png"), true) {
                         self.cedimenti_dialog.numcomb = 0;
                         self.show_cedimenti_window = true;
                         ui.close_menu();
                     }
-                    if ui.button("Cedimento elastico (formula di Fox)").clicked() {
+                    if menu_item_noicon(ui, "Cedimento elastico (formula di Fox)", true) {
                         self.fox_dialog.numcomb = 0;
                         self.fox_dialog.carica_valori_default(&self.project);
                         self.show_fox_window = true;
                         ui.close_menu();
                     }
-                    if ui.button("Cedimento elastico (formula di Bowles)").clicked() {
+                    if menu_item_noicon(ui, "Cedimento elastico (formula di Bowles)", true) {
                         self.bowles_dialog.numcomb = 0;
                         self.bowles_dialog.carica_valori_default(&self.project);
                         self.show_bowles_window = true;
@@ -415,37 +479,41 @@ impl eframe::App for CaliffoApp {
                     }
                 });
                 ui.menu_button("Strumenti", |ui| {
-                    if ui.button("Forma generica fondazione").clicked() {
+                    if menu_item_icon(ui, "Forma generica fondazione", "Formagenericafondazione1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Formagenericafondazione1.Image.png"), true) {
                         self.generica_dialog = GenericaDialog::from_project(&self.project);
                         self.show_generica_window = true;
                         ui.close_menu();
                     }
-                    if ui.button("Parametri Normativi").clicked() {
+                    if menu_item_icon(ui, "Parametri Normativi", "ParametriNormativi1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__ParametriNormativi1.Image.png"), true) {
                         self.parametri_dialog = ParametriDialog::from_project(&self.project.m, &self.project.r);
                         self.show_parametri_window = true;
                         ui.close_menu();
                     }
-                    if ui.button("Confronto tra teorie").clicked() {
+                    if menu_item_icon(ui, "Confronto tra teorie", "Confrontotrateorie1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Confrontotrateorie1.Image.png"), true) {
                         self.confronto_dialog.numcomb = self.current_comb;
                         self.confronto_dialog.ricalcola(&self.project);
                         self.show_confronto_window = true;
                         ui.close_menu();
                     }
-                    if ui.button("Ruota fondazione di 90°").clicked() { self.ruota_fondazione_90(); ui.close_menu(); }
-                    let _ = ui.add_enabled(false, egui::Button::new("Fondazioni poligonali per torri"));
+                    if menu_item_icon(ui, "Ruota fondazione di 90°", "Ruotafondazionedi901.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Ruotafondazionedi901.Image.png"), true) { self.ruota_fondazione_90(); ui.close_menu(); }
+                    let _ = menu_item_icon(ui, "Fondazioni poligonali per torri", "PoliTorri", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Fondazionipoligonalipertorri1.Image.png"), false);
                     ui.separator();
-                    if ui.button("Preferenze Utente").clicked() {
+                    if menu_item_icon(ui, "Preferenze Utente", "Preferenzeutente1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Preferenzeutente1.Image.png"), true) {
                         self.utente_dialog = UtenteDialog::from_ctx(&self.calc_ctx, self.profmultb);
                         self.show_preferenze_window = true;
                         ui.close_menu();
                     }
-                    if ui.button("Funzione Ny di Terzaghi").clicked() { self.status_msg = "Funzione Ny in preparazione".into(); ui.close_menu(); }
-                    if ui.button("Determinazione manuale modulo di taglio G").clicked() { self.status_msg = "Modulo di taglio G in preparazione".into(); ui.close_menu(); }
-                    if ui.button("Parametri fisici terreno").clicked() { self.status_msg = "Parametri fisici terreno in preparazione".into(); ui.close_menu(); }
+                    if menu_item_icon(ui, "Funzione Ny di Terzaghi", "FunzNy", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__FunzioneNydiTerzaghi1.Image.png"), true) {
+                        self.funzione_ny_dialog = FunzioneNyDialog::from_points(&self.ny_points);
+                        self.show_funzione_ny_window = true;
+                        ui.close_menu();
+                    }
+                    if menu_item_icon(ui, "Determinazione manuale modulo di taglio G", "DeterminazionemanualemoduloditaglioG1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__DeterminazionemanualemoduloditaglioG1.Image.png"), true) { self.status_msg = "Modulo di taglio G in preparazione".into(); ui.close_menu(); }
+                    if menu_item_icon(ui, "Parametri fisici terreno", "Parametrifisiciterreno1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Parametrifisiciterreno1.Image.png"), true) { self.status_msg = "Parametri fisici terreno in preparazione".into(); ui.close_menu(); }
                     ui.separator();
                     ui.menu_button("Personalizza", |ui| {
-                        if ui.button("Lingua utente").clicked() { self.status_msg = "Lingua utente in preparazione".into(); ui.close_menu(); }
-                        if ui.button("Unità di misura").clicked() {
+                        if menu_item_icon(ui, "Lingua utente", "LinguaUtente.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__LinguaUtente.Image.png"), true) { self.status_msg = "Lingua utente in preparazione".into(); ui.close_menu(); }
+                        if menu_item_icon(ui, "Unità di misura", "Unitdimisura1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Unitdimisura1.Image.png"), true) {
                             self.unita_dialog_state = UnitaMisuraState::from_unita(&self.project.unita);
                             self.show_unita_window = true;
                             ui.close_menu();
@@ -453,12 +521,12 @@ impl eframe::App for CaliffoApp {
                     });
                 });
                 ui.menu_button("Aiuto", |ui| {
-                    let _ = ui.button("Contenuto");
-                    let _ = ui.button("Indice");
+                    let _ = menu_item_icon(ui, "Contenuto", "Contenuto", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Contenuto1.Image.png"), true);
+                    let _ = menu_item_noicon(ui, "Indice", true);
                     ui.separator();
-                    let _ = ui.button("Controlla versione");
+                    let _ = menu_item_noicon(ui, "Controlla versione", true);
                     ui.separator();
-                    if ui.button("Informazioni su...").clicked() { self.show_info_window = true; ui.close_menu(); }
+                    if menu_item_icon(ui, "Informazioni su...", "Informazionisu1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Informazionisu1.Image.png"), true) { self.show_info_window = true; ui.close_menu(); }
                 });
             });
 
@@ -466,35 +534,35 @@ impl eframe::App for CaliffoApp {
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 2.0;
                 let sz = egui::vec2(26.0, 24.0);
-                if ui.add_sized(sz, egui::Button::new("📄")).on_hover_text("Nuovo file").clicked() { *self = Self::new(); }
-                if ui.add_sized(sz, egui::Button::new("📂")).on_hover_text("Apri file").clicked() { self.open_dialog(); }
-                if ui.add_sized(sz, egui::Button::new("💾")).on_hover_text("Salva file").clicked() {
+                if toolbar_icon_btn(ui, "Nuovo file", "radioButton1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__radioButton1.Image.png")) { *self = Self::new(); }
+                if toolbar_icon_btn(ui, "Apri file", "radioButton2.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__radioButton2.Image.png")) { self.open_dialog(); }
+                if toolbar_icon_btn(ui, "Salva file", "SpSalva.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__SpSalva.Image.png")) {
                     if self.current_file.is_empty() { self.save_dialog(); } else { let p = self.current_file.clone(); self.save_file(std::path::Path::new(&p)); }
                 }
-                if ui.add_sized(sz, egui::Button::new("📝")).on_hover_text("Salva con nome").clicked() { self.save_dialog(); }
-                if ui.add_sized(sz, egui::Button::new("🖨")).on_hover_text("Stampa").clicked() { self.status_msg = "Stampa in preparazione".into(); }
+                if toolbar_icon_btn(ui, "Salva con nome", "SalvaCome.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__SalvaCome.Image.png")) { self.save_dialog(); }
+                if toolbar_icon_btn(ui, "Stampa", "radioButton5.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__radioButton5.Image.png")) { self.status_msg = "Stampa in preparazione".into(); }
                 ui.separator();
-                if ui.add_sized(sz, egui::Button::new("⬇")).on_hover_text("Carichi esterni statici (SLU)").clicked() {
+                if toolbar_icon_btn(ui, "Carichi esterni statici (SLU)", "radioButton6.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__radioButton6.Image.png")) {
                     self.open_carichi_dialog(0);
                 }
-                if ui.add_sized(sz, egui::Button::new("⚡")).on_hover_text("Carichi esterni sismici").clicked() {
+                if toolbar_icon_btn(ui, "Carichi esterni sismici", "radioButton7.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__radioButton7.Image.png")) {
                     self.open_carichi_dialog(1);
                 }
-                if ui.add_sized(sz, egui::Button::new("🌐")).on_hover_text("Carichi statici per teorie globali").clicked() {
+                if toolbar_icon_btn(ui, "Carichi statici per teorie globali", "radioButton8.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__radioButton8.Image.png")) {
                     self.open_carichi_dialog(2);
                 }
-                if ui.add_sized(sz, egui::Button::new("📊")).on_hover_text("Carichi esterni di esercizio SLE").clicked() {
+                if toolbar_icon_btn(ui, "Carichi esterni di esercizio SLE", "radioButton9.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__radioButton9.Image.png")) {
                     self.open_carichi_dialog(3);
                 }
                 ui.separator();
-                if ui.add_sized(sz, egui::Button::new("⬟")).on_hover_text("Fondazione di forma generica").clicked() {
+                if toolbar_icon_btn(ui, "Fondazione di forma generica", "radioButton10.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__radioButton10.Image.png")) {
                     self.generica_dialog = GenericaDialog::from_project(&self.project);
                     self.show_generica_window = true;
                 }
-                if ui.add_sized(sz, egui::Button::new("📉")).on_hover_text("Cedimenti edometrici").clicked() { self.status_msg = "Cedimenti edometrici in preparazione".into(); }
-                if ui.add_sized(sz, egui::Button::new("🧪")).on_hover_text("Parametri fisici terreno").clicked() { self.status_msg = "Parametri fisici in preparazione".into(); }
+                if toolbar_icon_btn(ui, "Cedimenti edometrici", "radioButton11.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__radioButton11.Image.png")) { self.status_msg = "Cedimenti edometrici in preparazione".into(); }
+                if toolbar_icon_btn(ui, "Parametri fisici terreno", "radioButton12.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__radioButton12.Image.png")) { self.status_msg = "Parametri fisici in preparazione".into(); }
                 ui.separator();
-                if ui.add_sized(sz, egui::Button::new("🚪")).on_hover_text("Esci").clicked() { ctx.send_viewport_cmd(egui::ViewportCommand::Close); }
+                if toolbar_icon_btn(ui, "Esci", "radioButton13.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__radioButton13.Image.png")) { ctx.send_viewport_cmd(egui::ViewportCommand::Close); }
             });
         });
 
@@ -508,6 +576,7 @@ impl eframe::App for CaliffoApp {
                 let lbl_d = if !self.calc_ctx.prof { "d>1.0: SI" } else { "d>1.0: NO" };
                 let lbl_s = if !self.calc_ctx.ffvesic { "s (Vesic) con B' ed L'" } else { "s (Vesic) con B ed L" };
                 let lbl_tr = if !self.calc_ctx.solltrsisma { "Vx, My sisma (teorie globali): SI" } else { "Vx, My sisma (teorie globali): NO" };
+                box_st(ui, lbl_d); box_st(ui, lbl_s); box_st(ui, lbl_tr);
                 box_st(ui, if self.project.gf.manG.manual { "Mod. taglio G utente" } else { "Mod. taglio G automatico" });
                 if !self.current_file.is_empty() { ui.label(egui::RichText::new(format!("[{}]", self.current_file)).small()); }
                 else if !self.status_msg.is_empty() { ui.label(egui::RichText::new(&self.status_msg).small().color(califfo_colors::FORMULA_NAVY)); }
@@ -691,6 +760,25 @@ impl eframe::App for CaliffoApp {
             }
         }             
 
+        if self.show_funzione_ny_window {
+            let mut open = self.show_funzione_ny_window;
+            let def_pts = crate::ui::funzione_ny::default_terzaghi_ny();
+            match crate::ui::funzione_ny::show_funzione_ny_dialog(ctx, &mut open, &mut self.funzione_ny_dialog, &def_pts) {
+                FunzioneNyResult::Ok => {
+                    self.ny_points = self.funzione_ny_dialog.to_points();
+                    self.show_funzione_ny_window = false;
+                    self.dirty = true;
+                }
+                FunzioneNyResult::Cancel => {
+                    self.show_funzione_ny_window = false;
+                }
+                FunzioneNyResult::None => {
+                    self.show_funzione_ny_window = open;
+                }
+            }
+        }
+
+        // fine di update
     }
 }
 

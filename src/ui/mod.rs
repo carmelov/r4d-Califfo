@@ -10,5 +10,7 @@ pub mod unita_misura;
 pub mod cedimenti_bowles;
 pub mod sisma_dm2008;
 pub mod generica;
+pub mod funzione_ny;
+
 
 pub use app::CaliffoApp;
