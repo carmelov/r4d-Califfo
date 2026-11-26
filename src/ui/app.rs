@@ -13,7 +13,7 @@ use crate::ui::cedimenti::CedimentiDialog;
 use crate::ui::cedimenti_fox::CedimentiFoxDialog;
 use crate::ui::cedimenti_bowles::CedimentiBowlesDialog;
 use crate::ui::sisma_dm2008::{SismaDM2008Dialog, SismaDM2008Result};
-
+use crate::ui::generica::{GenericaDialog, GenericaDialogResult};
 
 mod califfo_colors {
     use eframe::egui::Color32;
@@ -98,7 +98,8 @@ pub struct CaliffoApp {
     pub bowles_dialog: CedimentiBowlesDialog,
     pub show_sisma_window: bool,
     pub sisma_dialog: SismaDM2008Dialog,
-
+    pub show_generica_window: bool, 
+    pub generica_dialog: GenericaDialog,
 
 
 }
@@ -171,7 +172,8 @@ impl CaliffoApp {
             bowles_dialog: CedimentiBowlesDialog::default(),
             show_sisma_window: false,
             sisma_dialog: SismaDM2008Dialog::default(),
-
+            show_generica_window: false, 
+            generica_dialog: GenericaDialog::default(),
 
         }
          
@@ -413,7 +415,11 @@ impl eframe::App for CaliffoApp {
                     }
                 });
                 ui.menu_button("Strumenti", |ui| {
-                    if ui.button("Forma generica fondazione").clicked() { self.status_msg = "Forma generica in preparazione".into(); ui.close_menu(); }
+                    if ui.button("Forma generica fondazione").clicked() {
+                        self.generica_dialog = GenericaDialog::from_project(&self.project);
+                        self.show_generica_window = true;
+                        ui.close_menu();
+                    }
                     if ui.button("Parametri Normativi").clicked() {
                         self.parametri_dialog = ParametriDialog::from_project(&self.project.m, &self.project.r);
                         self.show_parametri_window = true;
@@ -481,7 +487,10 @@ impl eframe::App for CaliffoApp {
                     self.open_carichi_dialog(3);
                 }
                 ui.separator();
-                if ui.add_sized(sz, egui::Button::new("⬟")).on_hover_text("Fondazione di forma generica").clicked() { self.status_msg = "Forma generica in preparazione".into(); }
+                if ui.add_sized(sz, egui::Button::new("⬟")).on_hover_text("Fondazione di forma generica").clicked() {
+                    self.generica_dialog = GenericaDialog::from_project(&self.project);
+                    self.show_generica_window = true;
+                }
                 if ui.add_sized(sz, egui::Button::new("📉")).on_hover_text("Cedimenti edometrici").clicked() { self.status_msg = "Cedimenti edometrici in preparazione".into(); }
                 if ui.add_sized(sz, egui::Button::new("🧪")).on_hover_text("Parametri fisici terreno").clicked() { self.status_msg = "Parametri fisici in preparazione".into(); }
                 ui.separator();
@@ -664,6 +673,23 @@ impl eframe::App for CaliffoApp {
                 }
             }
         }
+
+        if self.show_generica_window {
+            let mut open = self.show_generica_window;
+            match crate::ui::generica::show_generica_dialog(ctx, &mut open, &mut self.generica_dialog, &self.project) {
+                GenericaDialogResult::Ok => {
+                    self.generica_dialog.apply_to_project(&mut self.project);
+                    self.show_generica_window = false;
+                    self.dirty = true;
+                }
+                GenericaDialogResult::Cancel => {
+                    self.show_generica_window = false;
+                }
+                GenericaDialogResult::None => {
+                    self.show_generica_window = open;
+                }
+            }
+        }             
 
     }
 }

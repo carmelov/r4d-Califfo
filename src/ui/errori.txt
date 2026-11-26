@@ -1,0 +1,43 @@
+
+  1225                      for k in 0..nv {
+  1226                          let pv = to_scr(state.gf.x[k], state.gf.y[k]);
+  1227                          if state.selez[k] {
+  1228                              pc.rect_filled(Rect::from_center_size(pv, Vec2::new(6.0, 6.0)), 0.0, Color32::RED);
+  1229                          }
+  1230                          if state.numv_vis {
+  1231                              pc.text(Pos2::new(pv.x - 4.0, pv.y - 12.0), Align2::RIGHT_TOP, format!("{}", k + 1), FontId::proportional(9.5), Color32::BLUE);
+  1232                          }
+  1233                      }
+  1234
+  1235                      let p0 = to_scr(0.0, 0.0);
+  1236                      pc.line_segment([p0, Pos2::new(p0.x + 18.0, p0.y)], Stroke::new(1.2_f32, Color32::RED));
+  1237                      pc.text(Pos2::new(p0.x + 19.0, p0.y - 10.0), Align2::LEFT_TOP, "x", FontId::proportional(10.5), Color32::RED);
+  1238                      pc.line_segment([p0, Pos2::new(p0.x, p0.y - 22.0)], Stroke::new(1.2_f32, Color32::RED));
+  1239                      pc.text(Pos2::new(p0.x + 2.0, p0.y - 30.0), Align2::LEFT_TOP, "y", FontId::proportional(10.5), Color32::RED);
+  1240                      let mut coord_hover = format!("0.00, 0.00 [{}]", dl);
+  1241                      if let Some(pos) = resp.hover_pos() {
+  1242                          let mx = pos.x - ox;
+  1243                          let my = pos.y - oy;
+  1244                          let snap = state.cattura_entita(mx, my);
+  1245                          if state.psp {
+  1246                              let ps = to_scr(state.xsel, state.ysel);
+  1247                              pc.rect_stroke(Rect::from_center_size(ps, Vec2::new(8.0, 8.0)), 0.0, Stroke::new(1.5_f32, Color32::from_rgb(200, 0, 200)));
+  1248                          }
+  1249                          let wx = if state.psp { state.xsel } else { (mx - state.xg) * state.magn };
+  1250                          let wy = if state.psp { state.ysel } else { (state.yg - my) * state.magn };
+  1705                              p.rect_filled(Rect::from_center_size(Pos2::new(c.x - 7.0, c.y - 5.0), Vec2::new(5.0, 5.0)), 0.0, Color32::BLACK);
+  1706                              p.rect_filled(Rect::from_center_size(Pos2::new(c.x + 5.0, c.y + 7.0), Vec2::new(5.0, 5.0)), 0.0, Color32::BLACK);
+  1707                          }).clicked() {
+  1708                              state.selez = [false; 100];
+  1709                              state.selezpf = [false; NMAXFRZ];
+  1710                          }
+  1711                      });
+  1712                  });
+  1713              });
+  1714          });
+  1715
+  1716      // Sotto-dialoghi modali CAD
+  1717      match state.sub_dlg {
+  1718          SubDialogGenerica::SezRett => {
+  1719              egui::Window::new("Sezione rettangolare").collapsible(false).resizable(false).show(ctx, |ui| {
+  1720                  ui.horizontal(|ui| { ui.label(format!("Larghezza B ({}):", dl)); ui.add(egui::DragValue::new(&mut state.sub_b0).speed(1.0)); });
