@@ -16,6 +16,7 @@ use crate::ui::sisma_dm2008::{SismaDM2008Dialog, SismaDM2008Result};
 use crate::ui::generica::{GenericaDialog, GenericaDialogResult};
 use crate::ui::funzione_ny::{FunzioneNyDialog, FunzioneNyResult};
 use crate::ui::manuale_g::ManualeGDialog;
+use crate::ui::param_terreno::{ParamTerrenoDialog, ParamTerrenoResult};
 
 
 mod califfo_colors {
@@ -157,6 +158,8 @@ pub struct CaliffoApp {
     pub generica_dialog: GenericaDialog,
     pub show_funzione_ny_window: bool,
     pub show_manuale_g_window: bool,
+    pub show_param_terreno_window: bool,
+    pub param_terreno_dialog: ParamTerrenoDialog,
     pub manuale_g_dialog: ManualeGDialog,
     pub funzione_ny_dialog: FunzioneNyDialog,
     pub ny_points: Vec<(f32, f32)>,
@@ -236,6 +239,8 @@ impl CaliffoApp {
             generica_dialog: GenericaDialog::default(),
             show_funzione_ny_window: false,
             show_manuale_g_window: false,
+            show_param_terreno_window: false,
+            param_terreno_dialog: ParamTerrenoDialog::default(),
             manuale_g_dialog: ManualeGDialog::default(),
             funzione_ny_dialog: FunzioneNyDialog::default(),
             ny_points: crate::ui::funzione_ny::default_terzaghi_ny(),
@@ -518,7 +523,11 @@ impl eframe::App for CaliffoApp {
                         self.show_manuale_g_window = true;
                         ui.close_menu();
                     }
-                    if menu_item_icon(ui, "Parametri fisici terreno", "Parametrifisiciterreno1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Parametrifisiciterreno1.Image.png"), true) { self.status_msg = "Parametri fisici terreno in preparazione".into(); ui.close_menu(); }
+                    if menu_item_icon(ui, "Parametri fisici terreno", "ParamFis", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Parametrifisiciterreno1.Image.png"), true) {
+                        self.param_terreno_dialog = ParamTerrenoDialog::from_project(&self.project);
+                        self.show_param_terreno_window = true;
+                        ui.close_menu();
+                    }
                     ui.separator();
                     ui.menu_button("Personalizza", |ui| {
                         if menu_item_icon(ui, "Lingua utente", "LinguaUtente.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__LinguaUtente.Image.png"), true) { self.status_msg = "Lingua utente in preparazione".into(); ui.close_menu(); }
@@ -569,7 +578,10 @@ impl eframe::App for CaliffoApp {
                     self.show_generica_window = true;
                 }
                 if toolbar_icon_btn(ui, "Cedimenti edometrici", "radioButton11.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__radioButton11.Image.png")) { self.status_msg = "Cedimenti edometrici in preparazione".into(); }
-                if toolbar_icon_btn(ui, "Parametri fisici terreno", "radioButton12.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__radioButton12.Image.png")) { self.status_msg = "Parametri fisici in preparazione".into(); }
+                if toolbar_icon_btn(ui, "Parametri fisici terreno", "radioButton12.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__radioButton12.Image.png")) {
+                    self.param_terreno_dialog = ParamTerrenoDialog::from_project(&self.project);
+                    self.show_param_terreno_window = true;
+                }
                 ui.separator();
                 if toolbar_icon_btn(ui, "Esci", "radioButton13.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__radioButton13.Image.png")) { ctx.send_viewport_cmd(egui::ViewportCommand::Close); }
             });
@@ -770,6 +782,24 @@ impl eframe::App for CaliffoApp {
         }             
 
         
+        
+        if self.show_param_terreno_window {
+            let mut open = self.show_param_terreno_window;
+            match crate::ui::param_terreno::show_param_terreno_dialog(ctx, &mut open, &mut self.param_terreno_dialog, &self.project.unita) {
+                ParamTerrenoResult::Ok => {
+                    self.param_terreno_dialog.apply_to_project(&mut self.project);
+                    self.show_param_terreno_window = false;
+                    self.dirty = true;
+                }
+                ParamTerrenoResult::Cancel => {
+                    self.show_param_terreno_window = false;
+                }
+                ParamTerrenoResult::None => {
+                    self.show_param_terreno_window = open;
+                }
+            }
+        }
+
         if self.show_manuale_g_window {
             let mut open = self.show_manuale_g_window;
             if crate::ui::manuale_g::show_manuale_g_dialog(ctx, &mut open, &mut self.manuale_g_dialog, &self.project.unita) {
