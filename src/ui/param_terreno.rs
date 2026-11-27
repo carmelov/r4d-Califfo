@@ -32,13 +32,15 @@ pub const GRAND_CONOSC_ITEMS: [&str; 14] = [
 
 #[derive(Debug, Clone)]
 pub struct ParamTerrenoDialog {
+    pub show_stampa_fisici: bool,
+    pub stampa_fisici: crate::ui::stampa_fisici::StampaFisiciDialog,
     pub grand_conosc: usize,
     pub modif_input3: usize,
     pub trasf_strato: usize, // 0=Nessuno strato, 1..=5=Strato 1..5
     pub input1_txt: String,
     pub input2_txt: String,
     pub input3_txt: String,
-    pub lab_inp1: String,
+            lab_inp1: String,
     pub lab_inp2: String,
     pub lab_inp31: String,
     pub lab_inp32: String,
@@ -57,6 +59,8 @@ impl Default for ParamTerrenoDialog {
             input1_txt: "21.0".to_string(),
             input2_txt: "19.0".to_string(),
             input3_txt: "0.000".to_string(),
+            show_stampa_fisici: false,
+            stampa_fisici: crate::ui::stampa_fisici::StampaFisiciDialog::default(),
             lab_inp1: "ys: peso grani (daN/m³):".to_string(),
             lab_inp2: "yd: peso secco (daN/m³):".to_string(),
             lab_inp31: "Grado di saturazione".to_string(),
@@ -83,6 +87,8 @@ impl ParamTerrenoDialog {
             input1_txt: format!("{:.*}", dig, ys_u),
             input2_txt: format!("{:.*}", dig, yd_u),
             input3_txt: "0.000".to_string(),
+            show_stampa_fisici: false,
+            stampa_fisici: crate::ui::stampa_fisici::StampaFisiciDialog::default(),
             lab_inp1: format!("ys: peso grani ({}):", descr),
             lab_inp2: format!("yd: peso secco ({}):", descr),
             lab_inp31: "Grado di saturazione".to_string(),

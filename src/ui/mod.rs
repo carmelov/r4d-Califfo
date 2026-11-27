@@ -27,3 +27,8 @@ pub mod avvisi;
 
 pub mod simbologia;
 pub mod language;
+
+pub mod stampa_fisici;
+pub mod descr_fox;
+pub mod descr_bowles;
+pub mod dati_fond;

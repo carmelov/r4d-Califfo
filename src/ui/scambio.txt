@@ -1,12 +1,37 @@
-carmeloviavattene@Mac r4d-califfo % cargo run
-   Compiling r4d-califfo v0.1.0 (/Users/carmeloviavattene/development/r4d-Califfo)
+carmeloviavattene@Mac r4d-califfo % python3 - << 'EOF'
+lines = open("src/ui/param_terreno.rs", encoding="utf-8").readlines()
+lines[42] = "    pub show_stampa_fisici: bool,\n"
+lines[43] = "    pub stampa_fisici: crate::ui::stampa_fisici::StampaFisiciDialog,\n"
+open("src/ui/param_terreno.rs", "w", encoding="utf-8").writelines(lines)
+EOF
+cargo check && git add src/ && git commit -m "Completata traduzione C# -> Rust: DatiFondDialog, StampaFisiciDialog, DescrFoxDialog, DescrBowlesDialog"
+
+    Checking r4d-califfo v0.1.0 (/Users/carmeloviavattene/development/r4d-Califfo)
 warning: unnecessary trailing semicolon
-   --> src/ui/app.rs:481:24
+   --> src/ui/app.rs:485:24
     |
-481 |                     });;
+485 |                     });;
     |                        ^ help: remove this semicolon
     |
     = note: `#[warn(redundant_semicolons)]` (part of `#[warn(unused)]`) on by default
+
+error[E0124]: field `show_stampa_fisici` is already declared
+  --> src/ui/param_terreno.rs:43:5
+   |
+35 |     pub show_stampa_fisici: bool,
+   |     ---------------------------- `show_stampa_fisici` first declared here
+...
+43 |     pub show_stampa_fisici: bool,
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field already declared
+
+error[E0124]: field `stampa_fisici` is already declared
+  --> src/ui/param_terreno.rs:44:5
+   |
+36 |     pub stampa_fisici: crate::ui::stampa_fisici::StampaFisiciDialog,
+   |     --------------------------------------------------------------- `stampa_fisici` first declared here
+...
+44 |     pub stampa_fisici: crate::ui::stampa_fisici::StampaFisiciDialog,
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field already declared
 
 warning: falling back to `f32` as the trait bound `f32: From<f64>` is not satisfied
   --> src/ui/app.rs:91:34
@@ -19,9 +44,9 @@ warning: falling back to `f32` as the trait bound `f32: From<f64>` is not satisf
    = note: `#[warn(float_literal_f32_fallback)]` (part of `#[warn(future_incompatible)]`) on by default
 
 warning: falling back to `f32` as the trait bound `f32: From<f64>` is not satisfied
-    --> src/ui/app.rs:1829:58
+    --> src/ui/app.rs:1852:58
      |
-1829 | ...                   let strk = egui::Stroke::new(1.0, if has_w { egui::Color32::from_rgb(60, 110, 180) } else { egui::Color32::from_rgb(160, 160, 160) });
+1852 | ...                   let strk = egui::Stroke::new(1.0, if has_w { egui::Color32::from_rgb(60, 110, 180) } else { egui::Color32::from_rgb(160, 160, 160) });
      |                                                    ^^^ help: explicitly specify the type as `f32`: `1.0_f32`
      |
      = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
@@ -72,34 +97,28 @@ warning: falling back to `f32` as the trait bound `f32: From<f64>` is not satisf
     = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
     = note: for more information, see issue #154024 <https://github.com/rust-lang/rust/issues/154024>
 
-error[E0599]: the method `to_string` exists for reference `&[&str]`, but its trait bounds were not satisfied
-  --> src/ui/language.rs:77:33
+error[E0062]: field `show_stampa_fisici` specified more than once
+  --> src/ui/param_terreno.rs:43:5
    |
-77 |                 map.insert(pair.to_string(), pair.to_string());
-   |                                 ^^^^^^^^^ method cannot be called on `&[&str]` due to unsatisfied trait bounds
-   |
-   = note: the following trait bounds were not satisfied:
-           `[&str]: std::fmt::Display`
-           which is required by `[&str]: ToString`
-           `&[&str]: std::fmt::Display`
-           which is required by `&[&str]: ToString`
+35 |     pub show_stampa_fisici: bool,
+   |     ---------------------------- first use of `show_stampa_fisici`
+...
+43 |     pub show_stampa_fisici: bool,
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ used more than once
 
-error[E0599]: the method `to_string` exists for reference `&[&str]`, but its trait bounds were not satisfied
-  --> src/ui/language.rs:77:51
+error[E0062]: field `stampa_fisici` specified more than once
+  --> src/ui/param_terreno.rs:44:5
    |
-77 |                 map.insert(pair.to_string(), pair.to_string());
-   |                                                   ^^^^^^^^^ method cannot be called on `&[&str]` due to unsatisfied trait bounds
-   |
-   = note: the following trait bounds were not satisfied:
-           `[&str]: std::fmt::Display`
-           which is required by `[&str]: ToString`
-           `&[&str]: std::fmt::Display`
-           which is required by `&[&str]: ToString`
+36 |     pub stampa_fisici: crate::ui::stampa_fisici::StampaFisiciDialog,
+   |     --------------------------------------------------------------- first use of `stampa_fisici`
+...
+44 |     pub stampa_fisici: crate::ui::stampa_fisici::StampaFisiciDialog,
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ used more than once
 
 warning: unused variable: `sz`
-   --> src/ui/app.rs:589:21
+   --> src/ui/app.rs:593:21
     |
-589 |                 let sz = egui::vec2(26.0, 24.0);
+593 |                 let sz = egui::vec2(26.0, 24.0);
     |                     ^^ help: if this is intentional, prefix it with an underscore: `_sz`
     |
     = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
@@ -147,8 +166,8 @@ warning: value assigned to `prof` is never read
      = help: maybe it is overwritten before being read?
      = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
 
-For more information about this error, try `rustc --explain E0599`.
+Some errors have detailed explanations: E0062, E0124.
+For more information about an error, try `rustc --explain E0062`.
 warning: `r4d-califfo` (lib) generated 15 warnings
-error: could not compile `r4d-califfo` (lib) due to 2 previous errors; 15 warnings emitted
-carmeloviavattene@Mac r4d-califfo %          
+error: could not compile `r4d-califfo` (lib) due to 4 previous errors; 15 warnings emitted
 carmeloviavattene@Mac r4d-califfo % 

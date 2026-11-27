@@ -676,7 +676,8 @@ pub fn show_cedimenti_fox_dialog(
             });
         });
 
-    if state.mostra_descr_fox {
+    crate::ui::descr_fox::show_descr_fox_dialog(ctx, &mut state.mostra_descr_fox);
+    if false {
         egui::Window::new("Formula di Fox (1948)")
             .collapsible(false)
             .resizable(false)

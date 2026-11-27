@@ -765,7 +765,8 @@ pub fn show_cedimenti_bowles_dialog(
             });
         });
 
-    if state.mostra_descr_bowles {
+    crate::ui::descr_bowles::show_descr_bowles_dialog(ctx, &mut state.mostra_descr_bowles);
+    if false {
         egui::Window::new("Formula di Bowles")
             .collapsible(false)
             .resizable(false)

@@ -172,6 +172,8 @@ pub struct CaliffoApp {
     pub funzione_ny_dialog: FunzioneNyDialog,
     pub ny_points: Vec<(f32, f32)>,
     pub show_language_window: bool,
+    pub show_dati_fond_window: bool,
+    pub dati_fond_dialog: crate::ui::dati_fond::DatiFondDialog,
     pub language_dialog: LanguageDialog,
     pub translator: Translator,
 
@@ -261,6 +263,8 @@ impl CaliffoApp {
             funzione_ny_dialog: FunzioneNyDialog::default(),
             ny_points: crate::ui::funzione_ny::default_terzaghi_ny(),
             show_language_window: false,
+            show_dati_fond_window: false,
+            dati_fond_dialog: crate::ui::dati_fond::DatiFondDialog::default(),
             language_dialog: LanguageDialog::default(),
             translator: Translator::default(),
 
@@ -797,6 +801,8 @@ impl eframe::App for CaliffoApp {
                 GenericaDialogResult::Ok => {
                     self.generica_dialog.apply_to_project(&mut self.project);
                     self.show_generica_window = false;
+                    self.dati_fond_dialog = crate::ui::dati_fond::DatiFondDialog::from_project(&self.project);
+                    self.show_dati_fond_window = true;
                     self.dirty = true;
                 }
                 GenericaDialogResult::Cancel => {
@@ -906,6 +912,23 @@ impl eframe::App for CaliffoApp {
                 }
                 StampaDialogResult::Cancel => { self.show_stampa_window = false; }
                 StampaDialogResult::None => { self.show_stampa_window = open; }
+            }
+        }
+
+        if self.show_dati_fond_window {
+            let mut open = self.show_dati_fond_window;
+            match crate::ui::dati_fond::show_dati_fond_dialog(ctx, &mut open, &mut self.dati_fond_dialog, &self.project, &self.generica_dialog.geo) {
+                crate::ui::dati_fond::DatiFondResult::Ok => {
+                    self.dati_fond_dialog.apply_to_project(&mut self.project, &self.generica_dialog.geo);
+                    self.show_dati_fond_window = false;
+                    self.dirty = true;
+                }
+                crate::ui::dati_fond::DatiFondResult::Cancel => {
+                    self.show_dati_fond_window = false;
+                }
+                crate::ui::dati_fond::DatiFondResult::None => {
+                    self.show_dati_fond_window = open;
+                }
             }
         }
 
