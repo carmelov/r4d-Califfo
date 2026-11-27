@@ -174,6 +174,8 @@ pub struct CaliffoApp {
     pub funzione_ny_dialog: FunzioneNyDialog,
     pub ny_points: Vec<(f32, f32)>,
     pub show_language_window: bool,
+    pub show_help_window: bool,
+    pub help_dialog: crate::ui::help::HelpDialog,
     pub show_dati_fond_window: bool,
     pub dati_fond_dialog: crate::ui::dati_fond::DatiFondDialog,
     pub language_dialog: LanguageDialog,
@@ -184,7 +186,7 @@ pub struct CaliffoApp {
 
 impl CaliffoApp {
     fn is_any_modal_open(&self) -> bool {
-        self.show_avvisi_window || self.show_bowles_window || self.show_carichi_window || self.show_cedimenti_window || self.show_confronto_window || self.show_dati_fond_window || self.show_dati_sismici || self.show_fox_window || self.show_funzione_ny_window || self.show_generica_window || self.show_info_window || self.show_language_window || self.show_magagna_parametri || self.show_manuale_g_window || self.show_param_terreno_window || self.show_parametri_window || self.show_preferenze_window || self.show_simbologia_window || self.show_sisma_window || self.show_stampa_window || self.show_superficie_rottura_window || self.show_unita_window
+        self.show_avvisi_window || self.show_bowles_window || self.show_carichi_window || self.show_cedimenti_window || self.show_confronto_window || self.show_dati_fond_window || self.show_dati_sismici || self.show_fox_window || self.show_funzione_ny_window || self.show_generica_window || self.show_help_window || self.show_info_window || self.show_language_window || self.show_magagna_parametri || self.show_manuale_g_window || self.show_param_terreno_window || self.show_parametri_window || self.show_preferenze_window || self.show_simbologia_window || self.show_sisma_window || self.show_stampa_window || self.show_superficie_rottura_window || self.show_unita_window
     }
 
     pub fn new() -> Self {
@@ -269,6 +271,8 @@ impl CaliffoApp {
             funzione_ny_dialog: FunzioneNyDialog::default(),
             ny_points: crate::ui::funzione_ny::default_terzaghi_ny(),
             show_language_window: false,
+            show_help_window: false,
+            help_dialog: crate::ui::help::HelpDialog::default(),
             show_dati_fond_window: false,
             dati_fond_dialog: crate::ui::dati_fond::DatiFondDialog::default(),
             language_dialog: LanguageDialog::default(),
@@ -593,10 +597,24 @@ impl eframe::App for CaliffoApp {
                     });
                 });
                 ui.menu_button(&self.translator.tr("Aiuto"), |ui| {
-                    let _ = menu_item_icon(ui, &self.translator.tr("Contenuto"), "Contenuto", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Contenuto1.Image.png"), true);
-                    let _ = menu_item_noicon(ui, &self.translator.tr("Indice"), true);
+                    if menu_item_icon(ui, &self.translator.tr("Contenuto"), "Contenuto", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Contenuto1.Image.png"), true) {
+                        self.help_dialog.active_tab = crate::ui::help::HelpTab::Contenuto;
+                        self.show_help_window = true;
+                        ui.close_menu();
+                    }
+                    if menu_item_noicon(ui, &self.translator.tr("Indice"), true) {
+                        self.help_dialog.active_tab = crate::ui::help::HelpTab::Indice;
+                        self.show_help_window = true;
+                        ui.close_menu();
+                    }
                     ui.separator();
-                    let _ = menu_item_noicon(ui, &self.translator.tr("Controlla versione"), true);
+                    if menu_item_noicon(ui, &self.translator.tr("Controlla versione"), true) {
+                        self.status_msg = "CALIFFO 1.8.0.0 (Novembre 2026) - Apertura pagina aggiornamenti...".into();
+                        let _ = std::process::Command::new("open")
+                            .arg("https://altervista.org")
+                            .spawn();
+                        ui.close_menu();
+                    }
                     ui.separator();
                     if menu_item_icon(ui, &self.translator.tr("Informazioni su..."), "InfoSu", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Informazionisu1.Image.png"), true) {
                         self.show_info_window = true;
@@ -957,6 +975,12 @@ impl eframe::App for CaliffoApp {
                     self.show_dati_fond_window = open;
                 }
             }
+        }
+
+        if self.show_help_window {
+            let mut open = self.show_help_window;
+            crate::ui::help::show_help_dialog(ctx, &mut open, &mut self.help_dialog);
+            self.show_help_window = open;
         }
 
         if self.show_language_window {
