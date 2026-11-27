@@ -32,3 +32,5 @@ pub mod stampa_fisici;
 pub mod descr_fox;
 pub mod descr_bowles;
 pub mod dati_fond;
+pub mod help;
+pub mod help_data;
