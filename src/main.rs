@@ -1,3 +1,5 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 // src/main.rs
 // Entry point dell'applicazione r4d-Califfo
 // Replica fedele dell'interfaccia di CALIFFO 1.8.0.0
