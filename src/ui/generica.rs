@@ -875,9 +875,9 @@ pub fn show_generica_dialog(
     let mut result = GenericaDialogResult::None;
     let border = Stroke::new(1.0_f32, Color32::from_rgb(128, 128, 128));
     let maroon = Color32::from_rgb(128, 0, 0);
-    let orange_fill = Color32::from_rgb(242, 138, 72);
-    let orange_strk = Stroke::new(1.0_f32, Color32::from_rgb(180, 80, 20));
-    let teal = Color32::from_rgb(0, 128, 128);
+    let _orange_fill = Color32::from_rgb(242, 138, 72);
+    let _orange_strk = Stroke::new(1.0_f32, Color32::from_rgb(180, 80, 20));
+    let _teal = Color32::from_rgb(0, 128, 128);
     let font_sm = FontId::proportional(11.0);
     let (fl, dl, digl) = get_unit(&project.unita, 0);
 

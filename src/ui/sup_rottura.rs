@@ -336,7 +336,7 @@ pub fn disegna_superficie_rottura(painter: &Painter, rect: Rect, data: &Superfic
     };
 
     let leg_w = 215.0_f32;
-    let leg_h = 156.0_f32;
+    let _leg_h = 156.0_f32;
 
     let avail_w = (rect.width() - 20.0).max(200.0);
     let avail_h = (rect.height() - 20.0).max(180.0);

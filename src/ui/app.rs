@@ -88,7 +88,7 @@ fn menu_item_noicon(ui: &mut egui::Ui, label: &str, enabled: bool) -> bool {
 fn toolbar_icon_btn(ui: &mut egui::Ui, tip: &str, name: &'static str, bytes: &'static [u8]) -> bool {
     let (resp, p) = ui.allocate_painter(egui::vec2(26.0, 24.0), egui::Sense::click());
     let bg = if resp.hovered() { egui::Color32::from_rgb(230, 240, 252) } else { egui::Color32::from_rgb(240, 240, 240) };
-    let strk = egui::Stroke::new(1.0, if resp.hovered() { egui::Color32::from_rgb(60, 110, 180) } else { egui::Color32::from_rgb(160, 160, 160) });
+    let strk = egui::Stroke::new(1.0_f32, if resp.hovered() { egui::Color32::from_rgb(60, 110, 180) } else { egui::Color32::from_rgb(160, 160, 160) });
     p.rect_filled(resp.rect, 2.0, bg);
     p.rect_stroke(resp.rect, 2.0, strk);
     if let Some(tid) = app_icon_tex(ui.ctx(), name, bytes) {
@@ -606,7 +606,7 @@ impl eframe::App for CaliffoApp {
             ui.separator();
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 2.0;
-                let sz = egui::vec2(26.0, 24.0);
+                let _sz = egui::vec2(26.0, 24.0);
                 if toolbar_icon_btn(ui, "Nuovo file", "radioButton1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__radioButton1.Image.png")) { *self = Self::new(); }
                 if toolbar_icon_btn(ui, "Apri file", "radioButton2.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__radioButton2.Image.png")) { self.open_dialog(); }
                 if toolbar_icon_btn(ui, "Salva file", "SpSalva.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__SpSalva.Image.png")) {
@@ -1875,7 +1875,7 @@ impl CaliffoApp {
                             let bg = if !has_w { egui::Color32::from_rgb(232, 232, 232) }
                                 else if resp.hovered() { egui::Color32::from_rgb(235, 242, 252) }
                                 else { egui::Color32::from_rgb(245, 245, 245) };
-                            let strk = egui::Stroke::new(1.0, if has_w { egui::Color32::from_rgb(60, 110, 180) } else { egui::Color32::from_rgb(160, 160, 160) });
+                            let strk = egui::Stroke::new(1.0_f32, if has_w { egui::Color32::from_rgb(60, 110, 180) } else { egui::Color32::from_rgb(160, 160, 160) });
                             p.rect_filled(resp.rect, 3.0, bg);
                             p.rect_stroke(resp.rect, 3.0, strk);
                             if let Some(tid) = app_icon_tex(ui.ctx(), "BtnAvvisi", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__BtnAvvisi.Image.png")) {

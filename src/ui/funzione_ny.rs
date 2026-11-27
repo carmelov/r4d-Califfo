@@ -324,8 +324,8 @@ pub fn show_funzione_ny_dialog(
                     let x_right = ox + 490.0;
                     let y_top = oy + 12.0;
 
-                    pc.line_segment([Pos2::new(x_right, y0), Pos2::new(x0, y0)], Stroke::new(1.0, Color32::BLACK));
-                    pc.line_segment([Pos2::new(x0, y0), Pos2::new(x0, y_top)], Stroke::new(1.0, Color32::BLACK));
+                    pc.line_segment([Pos2::new(x_right, y0), Pos2::new(x0, y0)], Stroke::new(1.0_f32, Color32::BLACK));
+                    pc.line_segment([Pos2::new(x0, y0), Pos2::new(x0, y_top)], Stroke::new(1.0_f32, Color32::BLACK));
                     pc.text(Pos2::new(ox + 456.0, oy + 262.0), Align2::LEFT_TOP, "fi (deg)", FontId::proportional(10.5), Color32::BLACK);
                     pc.text(Pos2::new(x0 + 6.0, y_top), Align2::LEFT_TOP, "Ny", FontId::proportional(10.5), Color32::BLACK);
 
@@ -344,7 +344,7 @@ pub fn show_funzione_ny_dialog(
                     let scy = if !pts.is_empty() && (ymax - ymin).abs() > 1e-6 { 248.0 / (ymax - ymin) } else { 1.0 };
 
                     let stepy = if !pts.is_empty() { ((ymax - ymin) / 8.0).floor().max(1.0) } else { 10.0 };
-                    let grid_pen = Stroke::new(1.0, Color32::from_rgb(192, 192, 192));
+                    let grid_pen = Stroke::new(1.0_f32, Color32::from_rgb(192, 192, 192));
                     for k in 1..=8 {
                         let gy = y0 - scy * (k as f32) * stepy;
                         if gy >= y_top {
@@ -366,10 +366,10 @@ pub fn show_funzione_ny_dialog(
                     let cur_x = state.righe[state.riga_corrente.min(99)].0.trim().replace(',', ".").parse::<f32>().unwrap_or(0.0);
                     let gx_sel = x0 + scx * cur_x;
                     if gx_sel >= x0 && gx_sel <= x_right {
-                        pc.line_segment([Pos2::new(gx_sel, y0), Pos2::new(gx_sel, y_top)], Stroke::new(2.0, Color32::GRAY));
+                        pc.line_segment([Pos2::new(gx_sel, y0), Pos2::new(gx_sel, y_top)], Stroke::new(2.0_f32, Color32::GRAY));
                     }
 
-                    let red_pen = Stroke::new(1.3, Color32::RED);
+                    let red_pen = Stroke::new(1.3_f32, Color32::RED);
                     for (k, &(px, py)) in pts.iter().enumerate() {
                         let p_cur = Pos2::new(x0 + scx * px, y0 - scy * py);
                         let p_prev = if k == 0 { Pos2::new(x0, y0) } else { Pos2::new(x0 + scx * pts[k - 1].0, y0 - scy * pts[k - 1].1) };

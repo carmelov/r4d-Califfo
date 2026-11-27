@@ -234,7 +234,7 @@ pub fn show_manuale_g_dialog(
                                 4 => &mut state.txt_k0, 5 => &mut state.txt_v, 6 => &mut state.txt_es, _ => &mut state.txt_g,
                             };
                             let fnt = if *bold { font_bold.clone() } else { font_sm.clone() };
-                            let mut te = egui::TextEdit::singleline(txt_ref).horizontal_align(egui::Align::RIGHT).font(fnt);
+                            let te = egui::TextEdit::singleline(txt_ref).horizontal_align(egui::Align::RIGHT).font(fnt);
                             if ui.add_sized([98.0, 19.0], te).changed() {
                                 match idx {
                                     0 | 1 | 2 | 3 => state.on_fi_ocr_a_eed_changed(dig),
