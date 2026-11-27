@@ -439,6 +439,16 @@ impl CaliffoApp {
 
 impl eframe::App for CaliffoApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        let nome_finestra = if self.current_file.is_empty() {
+            "Nuovo.clf"
+        } else {
+            std::path::Path::new(&self.current_file)
+                .file_name()
+                .and_then(|s| s.to_str())
+                .unwrap_or(self.current_file.as_str())
+        };
+        ctx.send_viewport_cmd(egui::ViewportCommand::Title(format!("CALIFFO 1.8.0.0 - [{}]", nome_finestra)));
+
         let modal_open = self.is_any_modal_open();
         let mut visuals = egui::Visuals::light();
         visuals.panel_fill = califfo_colors::BG_MAIN;
@@ -886,7 +896,14 @@ impl eframe::App for CaliffoApp {
             let mut open = self.show_stampa_window;
             match crate::ui::stampa::show_stampa_dialog(ctx, &mut open, &mut self.stampa_dialog) {
                 StampaDialogResult::Ok => {
-                    let nome_clf = if self.current_file.is_empty() { "Nuovo.clf" } else { self.current_file.as_str() };
+                    let nome_clf = if self.current_file.is_empty() {
+                        "Nuovo.clf"
+                    } else {
+                        std::path::Path::new(&self.current_file)
+                            .file_name()
+                            .and_then(|s| s.to_str())
+                            .unwrap_or(self.current_file.as_str())
+                    };
                     let rtf = crate::ui::stampa::genera_tabulato_rtf(&self.project, &self.stampa_dialog, &self.calc_ctx, nome_clf);
                     match self.stampa_dialog.formato {
                         FormatoStampa::Docx => {
@@ -951,7 +968,7 @@ impl eframe::App for CaliffoApp {
 
         if self.show_info_window {
             let mut open = self.show_info_window;
-            crate::ui::info::show_info_dialog(ctx, &mut open, "1.7.0.0", "Giugno 2024");
+            crate::ui::info::show_info_dialog(ctx, &mut open, "1.8.0.0", "Novembre 2026");
             self.show_info_window = open;
         }
 
