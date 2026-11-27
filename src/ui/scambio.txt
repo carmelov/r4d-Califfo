@@ -1,13 +1,17 @@
-carmeloviavattene@Mac r4d-califfo % cargo fix --lib --bins -p r4d-califfo
+carmeloviavattene@Mac r4d-califfo % grep -q "\.DS_Store" .gitignore 2>/dev/null || echo ".DS_Store" >> .gitignore
+git rm --cached .DS_Store 2>/dev/null || true
+cargo fix --lib --bins -p r4d-califfo --allow-dirty
 cargo check
+git add .gitignore Cargo.lock src/
+git commit -m "Pulizia warning del compilatore con cargo fix"
 
-error: the working directory of this package has uncommitted changes, and `cargo fix` can potentially perform destructive changes; if you'd like to suppress this error pass `--allow-dirty`, or commit the changes to these files:
-
-  * .DS_Store (dirty)
-  * Cargo.lock (dirty)
-
-
+rm '.DS_Store'
     Checking r4d-califfo v1.8.0 (/Users/carmeloviavattene/development/r4d-Califfo)
+       Fixed src/ui/app.rs (3 fixes)
+       Fixed src/ui/funzione_ny.rs (5 fixes)
+       Fixed src/ui/generica.rs (3 fixes)
+       Fixed src/ui/sup_rottura.rs (1 fix)
+       Fixed src/ui/manuale_g.rs (1 fix)
 warning: unnecessary trailing semicolon
    --> src/ui/app.rs:501:24
     |
@@ -15,112 +19,6 @@ warning: unnecessary trailing semicolon
     |                        ^ help: remove this semicolon
     |
     = note: `#[warn(redundant_semicolons)]` (part of `#[warn(unused)]`) on by default
-
-warning: falling back to `f32` as the trait bound `f32: From<f64>` is not satisfied
-  --> src/ui/app.rs:91:34
-   |
-91 | ...::new(1.0, if resp.hovered() { egui::Color32::from_rgb(60, 110, 180) ...
-   |          ^^^ help: explicitly specify the type as `f32`: `1.0_f32`
-   |
-   = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
-   = note: for more information, see issue #154024 <https://github.com/rust-lang/rust/issues/154024>
-   = note: `#[warn(float_literal_f32_fallback)]` (part of `#[warn(future_incompatible)]`) on by default
-
-warning: falling back to `f32` as the trait bound `f32: From<f64>` is not satisfied
-    --> src/ui/app.rs:1878:58
-     |
-1878 | ...:new(1.0, if has_w { egui::Color32::from_rgb(60, 110, 180) } else {...
-     |         ^^^ help: explicitly specify the type as `f32`: `1.0_f32`
-     |
-     = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
-     = note: for more information, see issue #154024 <https://github.com/rust-lang/rust/issues/154024>
-
-warning: falling back to `f32` as the trait bound `f32: From<f64>` is not satisfied
-   --> src/ui/funzione_ny.rs:327:94
-    |
-327 | ...:new(1.0, Color32::BLACK));
-    |         ^^^ help: explicitly specify the type as `f32`: `1.0_f32`
-    |
-    = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
-    = note: for more information, see issue #154024 <https://github.com/rust-lang/rust/issues/154024>
-
-warning: falling back to `f32` as the trait bound `f32: From<f64>` is not satisfied
-   --> src/ui/funzione_ny.rs:328:92
-    |
-328 | ...:new(1.0, Color32::BLACK));
-    |         ^^^ help: explicitly specify the type as `f32`: `1.0_f32`
-    |
-    = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
-    = note: for more information, see issue #154024 <https://github.com/rust-lang/rust/issues/154024>
-
-warning: falling back to `f32` as the trait bound `f32: From<f64>` is not satisfied
-   --> src/ui/funzione_ny.rs:347:48
-    |
-347 | ...:new(1.0, Color32::from_rgb(192, 192, 192));
-    |         ^^^ help: explicitly specify the type as `f32`: `1.0_f32`
-    |
-    = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
-    = note: for more information, see issue #154024 <https://github.com/rust-lang/rust/issues/154024>
-
-warning: falling back to `f32` as the trait bound `f32: From<f64>` is not satisfied
-   --> src/ui/funzione_ny.rs:369:104
-    |
-369 | ...:new(2.0, Color32::GRAY));
-    |         ^^^ help: explicitly specify the type as `f32`: `2.0_f32`
-    |
-    = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
-    = note: for more information, see issue #154024 <https://github.com/rust-lang/rust/issues/154024>
-
-warning: falling back to `f32` as the trait bound `f32: From<f64>` is not satisfied
-   --> src/ui/funzione_ny.rs:372:47
-    |
-372 |                     let red_pen = Stroke::new(1.3, Color32::RED);
-    |                                               ^^^ help: explicitly specify the type as `f32`: `1.3_f32`
-    |
-    = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
-    = note: for more information, see issue #154024 <https://github.com/rust-lang/rust/issues/154024>
-
-warning: unused variable: `sz`
-   --> src/ui/app.rs:609:21
-    |
-609 |                 let sz = egui::vec2(26.0, 24.0);
-    |                     ^^ help: if this is intentional, prefix it with an underscore: `_sz`
-    |
-    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
-
-warning: unused variable: `leg_h`
-   --> src/ui/sup_rottura.rs:339:9
-    |
-339 |     let leg_h = 156.0_f32;
-    |         ^^^^^ help: if this is intentional, prefix it with an underscore: `_leg_h`
-
-warning: unused variable: `orange_fill`
-   --> src/ui/generica.rs:878:9
-    |
-878 |     let orange_fill = Color32::from_rgb(242, 138, 72);
-    |         ^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_orange_fill`
-
-warning: unused variable: `orange_strk`
-   --> src/ui/generica.rs:879:9
-    |
-879 |     let orange_strk = Stroke::new(1.0_f32, Color32::from_rgb(180, 80, 2...
-    |         ^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_orange_strk`
-
-warning: unused variable: `teal`
-   --> src/ui/generica.rs:880:9
-    |
-880 |     let teal = Color32::from_rgb(0, 128, 128);
-    |         ^^^^ help: if this is intentional, prefix it with an underscore: `_teal`
-
-warning: variable does not need to be mutable
-   --> src/ui/manuale_g.rs:237:33
-    |
-237 | ...   let mut te = egui::TextEdit::singleline(txt_ref).horizontal_align...
-    |           ----^^
-    |           |
-    |           help: remove this `mut`
-    |
-    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
 
 warning: value assigned to `prof` is never read
     --> src/math_engine.rs:2390:13
@@ -160,13 +58,72 @@ warning: methods `sym_sub` and `sym_sup` are never used
 164 | impl RtfDoc {
     | ----------- methods in this implementation
 ...
-205 |     fn sym_sub(&mut self, t: &str) { self.buf.push_str(&format!("{{\\f2...
+205 |     fn sym_sub(&mut self, t: &str) { self.buf.push_str(&format!("{{\\f2\\sub {}}}", Self::esc(t))); }
     |        ^^^^^^^
-206 |     fn sym_sup(&mut self, t: &str) { self.buf.push_str(&format!("{{\\f2...
+206 |     fn sym_sup(&mut self, t: &str) { self.buf.push_str(&format!("{{\\f2\\super {}}}", Self::esc(t))); }
     |        ^^^^^^^
 
-warning: `r4d-califfo` (lib) generated 19 warnings (run `cargo fix --lib -p r4d-califfo` to apply 13 suggestions)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.54s
+warning: `r4d-califfo` (lib) generated 6 warnings
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.70s
 warning: the following packages contain code that will be rejected by a future version of Rust: block v0.1.6
 note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`
+    Checking r4d-califfo v1.8.0 (/Users/carmeloviavattene/development/r4d-Califfo)
+warning: unnecessary trailing semicolon
+   --> src/ui/app.rs:501:24
+    |
+501 |                     });;
+    |                        ^ help: remove this semicolon
+    |
+    = note: `#[warn(redundant_semicolons)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `prof` is never read
+    --> src/math_engine.rs:2390:13
+     |
+2390 |             prof += str.h[ns as usize] as f64;
+     |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+     = help: maybe it is overwritten before being read?
+     = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: method `warnings_panel` is never used
+    --> src/ui/app.rs:1965:8
+     |
+ 979 | impl CaliffoApp {
+     | --------------- method in this implementation
+...
+1965 |     fn warnings_panel(&self, ui: &mut egui::Ui) {
+     |        ^^^^^^^^^^^^^^
+     |
+     = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: constant `TABLE_HEADER` is never used
+  --> src/ui/app.rs:36:15
+   |
+36 |     pub const TABLE_HEADER: Color32 = Color32::from_rgb(220, 220, 220);
+   |               ^^^^^^^^^^^^
+
+warning: constant `TABLE_CELL` is never used
+  --> src/ui/app.rs:37:15
+   |
+37 |     pub const TABLE_CELL: Color32 = Color32::from_rgb(255, 255, 255);
+   |               ^^^^^^^^^^
+
+warning: methods `sym_sub` and `sym_sup` are never used
+   --> src/ui/stampa.rs:205:8
+    |
+164 | impl RtfDoc {
+    | ----------- methods in this implementation
+...
+205 |     fn sym_sub(&mut self, t: &str) { self.buf.push_str(&format!("{{\\f2\\sub {}}}", Self::esc(t))); }
+    |        ^^^^^^^
+206 |     fn sym_sup(&mut self, t: &str) { self.buf.push_str(&format!("{{\\f2\\super {}}}", Self::esc(t))); }
+    |        ^^^^^^^
+
+warning: `r4d-califfo` (lib) generated 6 warnings
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.19s
+warning: the following packages contain code that will be rejected by a future version of Rust: block v0.1.6
+note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`
+[master 60dd326] Pulizia warning del compilatore con cargo fix
+ 9 files changed, 185 insertions(+), 30 deletions(-)
+ delete mode 100644 .DS_Store
 carmeloviavattene@Mac r4d-califfo % 

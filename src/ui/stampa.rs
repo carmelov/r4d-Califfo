@@ -202,7 +202,9 @@ impl RtfDoc {
     fn sub(&mut self, t: &str) { self.buf.push_str(&format!("{{\\sub {}}}", Self::esc(t))); }
     fn sup(&mut self, t: &str) { self.buf.push_str(&format!("{{\\super {}}}", Self::esc(t))); }
     fn sym(&mut self, t: &str) { self.buf.push_str(&format!("{{\\f2 {}}}", Self::esc(t))); }
+    #[allow(dead_code)]
     fn sym_sub(&mut self, t: &str) { self.buf.push_str(&format!("{{\\f2\\sub {}}}", Self::esc(t))); }
+    #[allow(dead_code)]
     fn sym_sup(&mut self, t: &str) { self.buf.push_str(&format!("{{\\f2\\super {}}}", Self::esc(t))); }
 
     fn line1(&mut self) {

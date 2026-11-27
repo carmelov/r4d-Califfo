@@ -33,7 +33,9 @@ mod califfo_colors {
     pub const RESULT_OK: Color32 = Color32::from_rgb(0, 128, 0);
     pub const RESULT_WARN: Color32 = Color32::from_rgb(200, 0, 0);
     pub const INPUT_BG: Color32 = Color32::from_rgb(255, 255, 255);
+    #[allow(dead_code)]
     pub const TABLE_HEADER: Color32 = Color32::from_rgb(220, 220, 220);
+    #[allow(dead_code)]
     pub const TABLE_CELL: Color32 = Color32::from_rgb(255, 255, 255);
     pub const FORMULA_NAVY: Color32 = Color32::from_rgb(0, 0, 128);
     pub const HEADER_BEIGE: Color32 = Color32::from_rgb(220, 210, 180);
@@ -498,7 +500,7 @@ impl eframe::App for CaliffoApp {
                             }
                         }
                     })
-                    });;
+                    });
                     ui.separator();
                     if menu_item_icon(ui, &self.translator.tr("Esci"), "Esci1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Esci1.Image.png"), true) { ctx.send_viewport_cmd(egui::ViewportCommand::Close); }
                 });
@@ -1962,6 +1964,7 @@ impl CaliffoApp {
             });
     }
 
+    #[allow(dead_code)]
     fn warnings_panel(&self, ui: &mut egui::Ui) {
         ui.heading(&self.translator.tr("Avvisi"));
         for w in &self.warnings { ui.colored_label(califfo_colors::RESULT_WARN, format!("! {}", w)); }

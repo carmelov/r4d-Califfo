@@ -2387,7 +2387,8 @@ pub fn definisci_prof(
         varmultB += spstrato;
         ns += 1;
         if ns < str.nstrati {
-            prof += str.h[ns as usize] as f64;
+            #[allow(unused_assignments)]
+            { prof += str.h[ns as usize] as f64; }
             spstrato = str.h[ns as usize] as f64;
             h = B / 2.0 * (std::f64::consts::PI / 4.0 + std::f64::consts::PI * str.fi[ns as usize] as f64 / 360.0).tan();
         } else {
