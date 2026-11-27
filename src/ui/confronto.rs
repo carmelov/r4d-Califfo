@@ -556,7 +556,7 @@ pub fn show_confronto_dialog(
 
             ui.add_space(6.0);
 
-            // Riga inferiore: label13, label14 + button1 ("Chiudi")
+            // Riga inferiore: label13, label14 + button1 (&crate::ui::language::tr("Chiudi"))
             ui.horizontal(|ui| {
                 ui.vertical(|ui| {
                     ui.set_width(245.0);
@@ -568,7 +568,7 @@ pub fn show_confronto_dialog(
                         ui.label("");
                     }
                 });
-                if ui.add_sized([75.0, 23.0], egui::Button::new("Chiudi")).clicked() {
+                if ui.add_sized([75.0, 23.0], egui::Button::new(&crate::ui::language::tr("Chiudi"))).clicked() {
                     chiudi = true;
                 }
             });

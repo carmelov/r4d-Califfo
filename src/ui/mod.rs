@@ -26,3 +26,4 @@ pub mod stampa;
 pub mod avvisi;
 
 pub mod simbologia;
+pub mod language;

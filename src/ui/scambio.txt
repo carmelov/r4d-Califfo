@@ -1,83 +1,154 @@
+carmeloviavattene@Mac r4d-califfo % cargo run
+   Compiling r4d-califfo v0.1.0 (/Users/carmeloviavattene/development/r4d-Califfo)
+warning: unnecessary trailing semicolon
+   --> src/ui/app.rs:481:24
+    |
+481 |                     });;
+    |                        ^ help: remove this semicolon
+    |
+    = note: `#[warn(redundant_semicolons)]` (part of `#[warn(unused)]`) on by default
 
-/Users/carmeloviavattene/development/CS4D/Califfo/Arrays.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/Avvisi.Designer.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/Avvisi.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.Designer.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/CaliffoPrinc_h.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/Cancella.Designer.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/Cancella.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/CarSismGlob.Designer.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/CarSismGlob.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/Carichi.Designer.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/Carichi.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/Cedimenti.Designer.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/Cedimenti.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/CedimentiBowles.Designer.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/CedimentiBowles.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/CedimentiFox.Designer.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/CedimentiFox.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/Confronto.Designer.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/Confronto.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/DatiFond.Designer.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/DatiFond.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/DefineConstants.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/DescrBowles.Designer.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/DescrBowles.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/DescrFox.Designer.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/DescrFox.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/FunzioneNy.Designer.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/FunzioneNy.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/Generica.Designer.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/Generica.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/GlobalMembers.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/Info.Designer.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/Info.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/InsDelta.Designer.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/InsDelta.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/InsRotaz.Designer.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/InsRotaz.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/Language.Designer.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/Language.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/ManualeG.Designer.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/ManualeG.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/ModificaCoord.Designer.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/ModificaCoord.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/ParamTerreno.Designer.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/ParamTerreno.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/Parametri.Designer.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/Parametri.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/PassoForze.Designer.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/PassoForze.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/PoliTorri.Designer.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/PoliTorri.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/Program.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/Raccorda.Designer.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/Raccorda.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/ScalaSezione.Designer.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/ScalaSezione.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/SezCR.Designer.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/SezCR.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/SezCirc.Designer.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/SezCirc.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/SezRett.Designer.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/SezRett.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/SezT.Designer.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/SezT.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/SezTL.Designer.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/SezTL.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/Simbologia.Designer.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/Simbologia.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/SismaDM2008.Designer.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/SismaDM2008.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/Stampa.Designer.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/Stampa.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/Stampafisici.Designer.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/Stampafisici.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/StringFunctions.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/SupRottura.Designer.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/SupRottura.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/UnitaMisura.Designer.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/UnitaMisura.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/Utente.Designer.cs
-/Users/carmeloviavattene/development/CS4D/Califfo/Utente.cs
+warning: falling back to `f32` as the trait bound `f32: From<f64>` is not satisfied
+  --> src/ui/app.rs:91:34
+   |
+91 |     let strk = egui::Stroke::new(1.0, if resp.hovered() { egui::Color32::from_rgb(60, 110, 180) } else { egui::Color32::from_rgb(160, 160, 160) });
+   |                                  ^^^ help: explicitly specify the type as `f32`: `1.0_f32`
+   |
+   = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
+   = note: for more information, see issue #154024 <https://github.com/rust-lang/rust/issues/154024>
+   = note: `#[warn(float_literal_f32_fallback)]` (part of `#[warn(future_incompatible)]`) on by default
+
+warning: falling back to `f32` as the trait bound `f32: From<f64>` is not satisfied
+    --> src/ui/app.rs:1829:58
+     |
+1829 | ...                   let strk = egui::Stroke::new(1.0, if has_w { egui::Color32::from_rgb(60, 110, 180) } else { egui::Color32::from_rgb(160, 160, 160) });
+     |                                                    ^^^ help: explicitly specify the type as `f32`: `1.0_f32`
+     |
+     = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
+     = note: for more information, see issue #154024 <https://github.com/rust-lang/rust/issues/154024>
+
+warning: falling back to `f32` as the trait bound `f32: From<f64>` is not satisfied
+   --> src/ui/funzione_ny.rs:327:94
+    |
+327 |                     pc.line_segment([Pos2::new(x_right, y0), Pos2::new(x0, y0)], Stroke::new(1.0, Color32::BLACK));
+    |                                                                                              ^^^ help: explicitly specify the type as `f32`: `1.0_f32`
+    |
+    = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
+    = note: for more information, see issue #154024 <https://github.com/rust-lang/rust/issues/154024>
+
+warning: falling back to `f32` as the trait bound `f32: From<f64>` is not satisfied
+   --> src/ui/funzione_ny.rs:328:92
+    |
+328 |                     pc.line_segment([Pos2::new(x0, y0), Pos2::new(x0, y_top)], Stroke::new(1.0, Color32::BLACK));
+    |                                                                                            ^^^ help: explicitly specify the type as `f32`: `1.0_f32`
+    |
+    = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
+    = note: for more information, see issue #154024 <https://github.com/rust-lang/rust/issues/154024>
+
+warning: falling back to `f32` as the trait bound `f32: From<f64>` is not satisfied
+   --> src/ui/funzione_ny.rs:347:48
+    |
+347 |                     let grid_pen = Stroke::new(1.0, Color32::from_rgb(192, 192, 192));
+    |                                                ^^^ help: explicitly specify the type as `f32`: `1.0_f32`
+    |
+    = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
+    = note: for more information, see issue #154024 <https://github.com/rust-lang/rust/issues/154024>
+
+warning: falling back to `f32` as the trait bound `f32: From<f64>` is not satisfied
+   --> src/ui/funzione_ny.rs:369:104
+    |
+369 |                         pc.line_segment([Pos2::new(gx_sel, y0), Pos2::new(gx_sel, y_top)], Stroke::new(2.0, Color32::GRAY));
+    |                                                                                                        ^^^ help: explicitly specify the type as `f32`: `2.0_f32`
+    |
+    = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
+    = note: for more information, see issue #154024 <https://github.com/rust-lang/rust/issues/154024>
+
+warning: falling back to `f32` as the trait bound `f32: From<f64>` is not satisfied
+   --> src/ui/funzione_ny.rs:372:47
+    |
+372 |                     let red_pen = Stroke::new(1.3, Color32::RED);
+    |                                               ^^^ help: explicitly specify the type as `f32`: `1.3_f32`
+    |
+    = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
+    = note: for more information, see issue #154024 <https://github.com/rust-lang/rust/issues/154024>
+
+error[E0599]: the method `to_string` exists for reference `&[&str]`, but its trait bounds were not satisfied
+  --> src/ui/language.rs:77:33
+   |
+77 |                 map.insert(pair.to_string(), pair.to_string());
+   |                                 ^^^^^^^^^ method cannot be called on `&[&str]` due to unsatisfied trait bounds
+   |
+   = note: the following trait bounds were not satisfied:
+           `[&str]: std::fmt::Display`
+           which is required by `[&str]: ToString`
+           `&[&str]: std::fmt::Display`
+           which is required by `&[&str]: ToString`
+
+error[E0599]: the method `to_string` exists for reference `&[&str]`, but its trait bounds were not satisfied
+  --> src/ui/language.rs:77:51
+   |
+77 |                 map.insert(pair.to_string(), pair.to_string());
+   |                                                   ^^^^^^^^^ method cannot be called on `&[&str]` due to unsatisfied trait bounds
+   |
+   = note: the following trait bounds were not satisfied:
+           `[&str]: std::fmt::Display`
+           which is required by `[&str]: ToString`
+           `&[&str]: std::fmt::Display`
+           which is required by `&[&str]: ToString`
+
+warning: unused variable: `sz`
+   --> src/ui/app.rs:589:21
+    |
+589 |                 let sz = egui::vec2(26.0, 24.0);
+    |                     ^^ help: if this is intentional, prefix it with an underscore: `_sz`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `leg_h`
+   --> src/ui/sup_rottura.rs:339:9
+    |
+339 |     let leg_h = 156.0_f32;
+    |         ^^^^^ help: if this is intentional, prefix it with an underscore: `_leg_h`
+
+warning: unused variable: `orange_fill`
+   --> src/ui/generica.rs:878:9
+    |
+878 |     let orange_fill = Color32::from_rgb(242, 138, 72);
+    |         ^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_orange_fill`
+
+warning: unused variable: `orange_strk`
+   --> src/ui/generica.rs:879:9
+    |
+879 |     let orange_strk = Stroke::new(1.0_f32, Color32::from_rgb(180, 80, 20));
+    |         ^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_orange_strk`
+
+warning: unused variable: `teal`
+   --> src/ui/generica.rs:880:9
+    |
+880 |     let teal = Color32::from_rgb(0, 128, 128);
+    |         ^^^^ help: if this is intentional, prefix it with an underscore: `_teal`
+
+warning: variable does not need to be mutable
+   --> src/ui/manuale_g.rs:237:33
+    |
+237 | ...                   let mut te = egui::TextEdit::singleline(txt_ref).horizontal_align(egui::Align::RIGHT).font(fnt);
+    |                           ----^^
+    |                           |
+    |                           help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `prof` is never read
+    --> src/math_engine.rs:2390:13
+     |
+2390 |             prof += str.h[ns as usize] as f64;
+     |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+     = help: maybe it is overwritten before being read?
+     = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+For more information about this error, try `rustc --explain E0599`.
+warning: `r4d-califfo` (lib) generated 15 warnings
+error: could not compile `r4d-califfo` (lib) due to 2 previous errors; 15 warnings emitted
+carmeloviavattene@Mac r4d-califfo %          
+carmeloviavattene@Mac r4d-califfo % 

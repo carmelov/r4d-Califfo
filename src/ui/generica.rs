@@ -1031,7 +1031,7 @@ pub fn show_generica_dialog(
                             ui.label(egui::RichText::new(format!("Baricentro ({}): {:.*} / {:.*}", dl, digl, state.geo.xg * fl, digl, state.geo.yg * fl)).small());
                             ui.label(egui::RichText::new(format!("Ja-Jb (cm4): {:.0} / {:.0}", state.geo.ia, state.geo.ib)).small());
                             ui.label(egui::RichText::new(format!("Inclinazione assi locali (rad): {:.4}", incl_rad)).small());
-                            ui.label(egui::RichText::new("Dimensioni efficaci").small());
+                            ui.label(egui::RichText::new(&crate::ui::language::tr("Dimensioni efficaci")).small());
                             ui.label(
                                 egui::RichText::new(format!("Beff={:.*} ({}) - Leff={:.*} ({})", digl, state.geo.beff * fl, dl, digl, state.geo.leff * fl, dl))
                                     .color(maroon)
@@ -1366,7 +1366,7 @@ pub fn show_generica_dialog(
                         if ui.add_sized([195.0, 23.0], egui::Button::new("Modifica dati fondazione e carichi")).clicked() {
                             result = GenericaDialogResult::Ok;
                         }
-                        if ui.add_sized([72.0, 23.0], egui::Button::new("Annulla")).clicked() {
+                        if ui.add_sized([72.0, 23.0], egui::Button::new(&crate::ui::language::tr("Annulla"))).clicked() {
                             result = GenericaDialogResult::Cancel;
                         }
                     });
@@ -1446,7 +1446,7 @@ pub fn show_generica_dialog(
                         state.ricalcola_geometria();
                         state.ctrlform = 0; state.ins_punto_vis = false; state.sub_dlg = SubDialogGenerica::None;
                     }
-                    if ui.button("Annulla").clicked() { state.ctrlform = 0; state.ins_punto_vis = false; state.sub_dlg = SubDialogGenerica::None; }
+                    if ui.button(&crate::ui::language::tr("Annulla")).clicked() { state.ctrlform = 0; state.ins_punto_vis = false; state.sub_dlg = SubDialogGenerica::None; }
                 });
             });
         }
@@ -1467,7 +1467,7 @@ pub fn show_generica_dialog(
                         state.ricalcola_geometria();
                         state.ctrlform = 0; state.ins_punto_vis = false; state.sub_dlg = SubDialogGenerica::None;
                     }
-                    if ui.button("Annulla").clicked() { state.ctrlform = 0; state.ins_punto_vis = false; state.sub_dlg = SubDialogGenerica::None; }
+                    if ui.button(&crate::ui::language::tr("Annulla")).clicked() { state.ctrlform = 0; state.ins_punto_vis = false; state.sub_dlg = SubDialogGenerica::None; }
                 });
             });
         }
@@ -1475,7 +1475,7 @@ pub fn show_generica_dialog(
             egui::Window::new("Cancella").collapsible(false).resizable(false).show(ctx, |ui| {
                 ui.radio_value(&mut state.sub_modo_entita, 0, "Vertici");
                 ui.radio_value(&mut state.sub_modo_entita, 1, "Forze");
-                ui.radio_value(&mut state.sub_modo_entita, 2, "Tutto");
+                ui.radio_value(&mut state.sub_modo_entita, 2, &crate::ui::language::tr("Tutto"));
                 ui.horizontal(|ui| {
                     if ui.button("OK").clicked() {
                         if state.sub_modo_entita == 0 || state.sub_modo_entita == 2 {
@@ -1487,7 +1487,7 @@ pub fn show_generica_dialog(
                         state.ricalcola_geometria();
                         state.sub_dlg = SubDialogGenerica::None;
                     }
-                    if ui.button("Annulla").clicked() { state.sub_dlg = SubDialogGenerica::None; }
+                    if ui.button(&crate::ui::language::tr("Annulla")).clicked() { state.sub_dlg = SubDialogGenerica::None; }
                 });
             });
         }
@@ -1502,7 +1502,7 @@ pub fn show_generica_dialog(
                         state.ricalcola_geometria();
                         state.sub_dlg = SubDialogGenerica::None;
                     }
-                    if ui.button("Annulla").clicked() { state.sub_dlg = SubDialogGenerica::None; }
+                    if ui.button(&crate::ui::language::tr("Annulla")).clicked() { state.sub_dlg = SubDialogGenerica::None; }
                 });
             });
         }
@@ -1526,7 +1526,7 @@ pub fn show_generica_dialog(
                         state.ricalcola_geometria();
                         state.sub_dlg = SubDialogGenerica::None;
                     }
-                    if ui.button("Annulla").clicked() { state.sub_dlg = SubDialogGenerica::None; }
+                    if ui.button(&crate::ui::language::tr("Annulla")).clicked() { state.sub_dlg = SubDialogGenerica::None; }
                 });
             });
         }

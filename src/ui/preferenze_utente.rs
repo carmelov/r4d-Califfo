@@ -265,7 +265,7 @@ pub fn show_utente_dialog(
                     result = UtenteDialogResult::Ok;
                 }
                 ui.add_space(6.0);
-                if ui.add_sized([75.0, 23.0], egui::Button::new("Annulla")).clicked() {
+                if ui.add_sized([75.0, 23.0], egui::Button::new(&crate::ui::language::tr("Annulla"))).clicked() {
                     result = UtenteDialogResult::Cancel;
                 }
             });

@@ -14,11 +14,11 @@ impl RigaAvviso {
     pub fn from_warning_str(w: &str) -> Self {
         let wl = w.to_lowercase();
         if wl.contains("b'") && wl.contains("negativ") {
-            Self { scope: "Dimensioni efficaci".into(), incon: "Eccessiva eccentricità rende B' negativo".into(), azion: "B'=0".into() }
+            Self { scope: crate::ui::language::tr("Dimensioni efficaci"), incon: "Eccessiva eccentricità rende B' negativo".into(), azion: "B'=0".into() }
         } else if wl.contains("l'") && wl.contains("negativ") {
-            Self { scope: "Dimensioni efficaci".into(), incon: "Eccessiva eccentricità rende L' negativo".into(), azion: "L'=0".into() }
+            Self { scope: crate::ui::language::tr("Dimensioni efficaci"), incon: "Eccessiva eccentricità rende L' negativo".into(), azion: "L'=0".into() }
         } else if wl.contains("n=0") || wl.contains("n = 0") {
-            Self { scope: "Dimensioni efficaci".into(), incon: "Eccentricità infinita poichè N=0".into(), azion: "B'=B - L'=L".into() }
+            Self { scope: crate::ui::language::tr("Dimensioni efficaci"), incon: "Eccentricità infinita poichè N=0".into(), azion: "B'=B - L'=L".into() }
         } else if wl.contains("krizek") {
             Self { scope: "Ny con Krizek".into(), incon: "Krizek fornisce Ny a condizione che fi<=35°".into(), azion: "Ny=42.0".into() }
         } else if wl.contains("l < b") || wl.contains("minore di b") {
@@ -36,7 +36,7 @@ impl RigaAvviso {
         } else if wl.contains("kh") {
             Self { scope: "qult sismico".into(), incon: "kh maggiore di tan(fi)".into(), azion: "kh=tan(fi)".into() }
         } else if wl.contains("nulle") || wl.contains("interruzione") {
-            Self { scope: "Dimensioni efficaci".into(), incon: "B' o L' sono risultate nulle".into(), azion: "Interruzione del calcolo".into() }
+            Self { scope: crate::ui::language::tr("Dimensioni efficaci"), incon: "B' o L' sono risultate nulle".into(), azion: "Interruzione del calcolo".into() }
         } else if wl.contains("angoli") {
             Self { scope: "(*) Angoli [a], [b]".into(), incon: "(*) La teoria scelta non gestisce angoli [a] e [b]".into(), azion: "(*) [a]=0 - [b]=0".into() }
         } else if wl.contains("momenti e tagli") || wl.contains("terzaghi") {
@@ -135,7 +135,7 @@ pub fn show_avvisi_dialog(ctx: &egui::Context, open: &mut bool, state: &AvvisiDi
             ui.add_space(4.0);
             ui.horizontal(|ui| {
                 ui.add_space(245.0);
-                if ui.add_sized([75.0, 24.0], egui::Button::new("Chiudi")).clicked() {
+                if ui.add_sized([75.0, 24.0], egui::Button::new(&crate::ui::language::tr("Chiudi"))).clicked() {
                     chiudi = true;
                 }
             });

@@ -1,0 +1,190 @@
+File
+File
+Nuovo
+New
+Apri
+Open
+Salva
+Save
+Salva con nome...
+Save as...
+Stampa
+Print
+Esci
+Exit
+Carichi
+Loads
+Combinazioni di carico statiche (SLU)
+Static Load cases (ULS)
+Combinazioni di carico sismiche (SLV/SLD)
+Seismic Load cases (ULS/SLD)
+Combinazione di carico statica per teorie globali (SLV/SLD)
+Static load case for Global theories (ULS/SLD)
+Combinazioni di carico (SLE per cedimenti)
+Serviceability Load cases (SLS for settlements)
+Cedimenti
+Settlements
+Cedimento edometrico (terreni coesivi)
+OEdometric settlement (cohesive soil)
+Cedimento elastico (formule di Fox)
+Elastic settlement (after Fox)
+Cedimento elastico (formule di Bowles)
+Elastic settlement (after Bowles)
+Strumenti
+Tools
+Forma generica fondazione
+Generic foundation shape
+Parametri Normativi
+Normative parameters
+Confronto tra teorie
+Theories comparison
+Ruota fondazione di 90°
+Rotate foundation (90 deg)
+Fondazioni poligonali per torri
+Polygonal foundations
+Preferenze Utente
+Preferences
+Funzione Ny di Terzaghi
+Terzaghi Ny values
+Determinazione manuale modulo di taglio G
+Manual assessment of shear modulus G
+Parametri fisici terreno
+Physicals soil parameters
+Personalizza
+Options
+Lingua utente
+User language
+Unità di misura
+Measurement units
+Aiuto
+Help
+Contenuto
+Contents
+Indice
+Index
+Controlla versione
+Check version
+Informazioni su...
+About...
+Carichi statici
+Static loads
+Carichi sismici
+Seismic loads
+Carichi statici per teorie sismiche globali
+Seismic global theories static loads
+Carichi di esercizio SLE
+External serviceability loads
+Sezione/Stratigrafia
+Section/Stratigraphy
+Vista dall'alto
+Top view
+Teoria statica di base
+Static basic theory
+Roccia
+Rock
+Sub-teoria per Ny
+Ny sub-theory
+Limitazioni
+Limitations
+Considera combinazioni sismiche per qlim, con:
+Consider seismic load cases for qlim, with:
+Soltanto Teoria di base
+Basic Theory only
+Oltre alla teoria di base includi l'effetto cinematico con:
+In addition to basic theory include the kinematic effect with:
+Dati sismici
+Seismic data
+In alternativa applica Teorie globali (effetti inerziali e cinematici)
+Alternatively apply global theories (inertial and kinematic effects)
+Cascone & altri
+Cascone et al.
+Richards & altri
+Richards et al.
+Geometria fondazione-terreno
+Foundation-soil geometry
+Base
+Base
+Lunghezza
+Lenght
+Profondità
+Depth
+Incl. base
+Base incl.
+Incl. pendio
+Slope incl.
+Perm.
+Dead loads
+Parametri caratteristici terreno (premi INVIO per confermare i dati)
+Geotechnical data of soil (press ENTER to confirm single data)
+Azzera intera tabella
+Reset table to zero
+Inserisce strato prima del cursore
+Insert layer before cursor
+Copia strato sopra il cursore
+Copy layer above the cursor
+Cancella strato del cursore
+Delete layer of the cursor
+Profondità falda
+Water table depth
+(dal piano di campagna)
+(from soil surface)
+Calcola carico ultimo in Condizioni non drenate
+Bearing capacity calculation in undrained conditions
+Considera punzonamento con il criterio di:
+Apply punching failure criterion proposed by:
+Sabbie
+Sand
+se
+if
+Dettaglio superficie rottura
+Detail of failure surface
+Copia grafico
+Copy graph
+Risultati
+Results
+(Proiezione alla base)
+(Projection to the base)
+Dimensioni efficaci
+Effective dimensions
+Avvisi
+Alerts
+Resistenza a scorrimento
+Safety against sliding
+Minimo fattore di sicurezza qult (tra tutte le combinazioni)
+Minimum facotir of safety qult (overall load cases)
+Minimo fattore di sicurezza a scorrimento (tra tutte le combinazioni)
+Minimum factor of safety against sliding failure (overall load cases)
+Cosa stampare
+What print?
+Tutto
+All
+Tutte le verifiche
+All the verifies
+Input
+Input
+Dettaglio dati sismici
+Seismic data details
+Imposta stampante...
+Set printer...
+Opzioni
+Options
+Stampa su
+Print on
+Stampante
+Printer
+Non stampare verifiche a scorrimento
+Not print sliding failure checks
+Stampa insieme verifiche STATICHE e SISMICHE
+Print STATIC and SEISMIC checks
+Lingua tabulato
+Output language
+Italiano
+Italian
+Inglese
+English
+Descrizione stampa
+Output description
+Annulla
+Cancel
+Chiudi
+Close

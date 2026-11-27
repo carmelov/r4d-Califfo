@@ -90,15 +90,15 @@ pub fn show_stampa_dialog(ctx: &egui::Context, open: &mut bool, state: &mut Stam
             egui::Frame::none().stroke(border).inner_margin(6.0).show(ui, |ui| {
                 ui.vertical(|ui| {
                     ui.set_width(382.0);
-                    ui.label(egui::RichText::new("Stampa su").small());
+                    ui.label(egui::RichText::new(&crate::ui::language::tr("Stampa su")).small());
                     ui.horizontal(|ui| {
                         ui.radio_value(&mut state.formato, FormatoStampa::Docx, "Docx (Word)");
                         ui.add_space(10.0);
                         ui.radio_value(&mut state.formato, FormatoStampa::Pdf, "Pdf");
                         ui.add_space(16.0);
-                        ui.radio_value(&mut state.formato, FormatoStampa::Stampante, "Stampante");
+                        ui.radio_value(&mut state.formato, FormatoStampa::Stampante, &crate::ui::language::tr("Stampante"));
                         ui.add_space(8.0);
-                        if ui.add_enabled(state.formato == FormatoStampa::Stampante, egui::Button::new("Imposta stampante...").min_size(Vec2::new(121.0, 23.0))).clicked() {
+                        if ui.add_enabled(state.formato == FormatoStampa::Stampante, egui::Button::new(&crate::ui::language::tr("Imposta stampante...")).min_size(Vec2::new(121.0, 23.0))).clicked() {
                             state.printer_info = "Stampante predefinita".to_string();
                         }
                     });
@@ -109,16 +109,16 @@ pub fn show_stampa_dialog(ctx: &egui::Context, open: &mut bool, state: &mut Stam
             egui::Frame::none().stroke(border).inner_margin(6.0).show(ui, |ui| {
                 ui.vertical(|ui| {
                     ui.set_width(256.0);
-                    ui.label(egui::RichText::new("Cosa stampare").small());
+                    ui.label(egui::RichText::new(&crate::ui::language::tr("Cosa stampare")).small());
                     ui.horizontal(|ui| {
                         ui.vertical(|ui| {
                             ui.set_width(88.0);
-                            if ui.checkbox(&mut state.tutto, "Tutto").changed() { state.on_tutto_changed(); }
+                            if ui.checkbox(&mut state.tutto, &crate::ui::language::tr("Tutto")).changed() { state.on_tutto_changed(); }
                             ui.add_enabled(!state.tutto, egui::Checkbox::new(&mut state.input, "Input"));
                         });
                         ui.vertical(|ui| {
-                            ui.add_enabled(!state.tutto && state.has_soll, egui::Checkbox::new(&mut state.ver_tutto, "Tutte le verifiche"));
-                            ui.checkbox(&mut state.dettaglio, "Dettaglio dati sismici");
+                            ui.add_enabled(!state.tutto && state.has_soll, egui::Checkbox::new(&mut state.ver_tutto, &crate::ui::language::tr("Tutte le verifiche")));
+                            ui.checkbox(&mut state.dettaglio, &crate::ui::language::tr("Dettaglio dati sismici"));
                         });
                     });
                 });
@@ -128,15 +128,15 @@ pub fn show_stampa_dialog(ctx: &egui::Context, open: &mut bool, state: &mut Stam
             egui::Frame::none().stroke(border).inner_margin(6.0).show(ui, |ui| {
                 ui.vertical(|ui| {
                     ui.set_width(382.0);
-                    ui.label(egui::RichText::new("Opzioni").small());
+                    ui.label(egui::RichText::new(&crate::ui::language::tr("Opzioni")).small());
                     ui.checkbox(&mut state.no_stp_scorr, "Non stampare verifiche scorrimento");
-                    ui.add_enabled(state.has_sisma, egui::Checkbox::new(&mut state.stp_stat_sism, "Stampa insieme verifiche STATICHE e SISMICHE"));
+                    ui.add_enabled(state.has_sisma, egui::Checkbox::new(&mut state.stp_stat_sism, &crate::ui::language::tr("Stampa insieme verifiche STATICHE e SISMICHE")));
                     ui.horizontal(|ui| {
                         ui.label("Lingua tabulato:");
                         ui.add_space(10.0);
-                        ui.radio_value(&mut state.lingua, LinguaTabulato::Italiano, "Italiano");
+                        ui.radio_value(&mut state.lingua, LinguaTabulato::Italiano, &crate::ui::language::tr("Italiano"));
                         ui.add_space(16.0);
-                        ui.radio_value(&mut state.lingua, LinguaTabulato::Inglese, "Inglese");
+                        ui.radio_value(&mut state.lingua, LinguaTabulato::Inglese, &crate::ui::language::tr("Inglese"));
                     });
                 });
             });
@@ -150,7 +150,7 @@ pub fn show_stampa_dialog(ctx: &egui::Context, open: &mut bool, state: &mut Stam
                 ui.add_space(236.0);
                 if ui.add_enabled(state.ok_enabled(), egui::Button::new("OK").min_size(Vec2::new(75.0, 24.0))).clicked() { result = StampaDialogResult::Ok; }
                 ui.add_space(6.0);
-                if ui.add_sized([75.0, 24.0], egui::Button::new("Annulla")).clicked() { result = StampaDialogResult::Cancel; }
+                if ui.add_sized([75.0, 24.0], egui::Button::new(&crate::ui::language::tr("Annulla"))).clicked() { result = StampaDialogResult::Cancel; }
             });
         });
 

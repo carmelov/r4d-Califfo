@@ -498,7 +498,7 @@ pub fn show_cedimenti_dialog(
             ui.add_space(4.0);
 
             ui.horizontal_top(|ui| {
-                // COLONNA SINISTRA: groupBox1 ("Opzioni di calcolo", SkyBlue) + button1 ("Chiudi")
+                // COLONNA SINISTRA: groupBox1 ("Opzioni di calcolo", SkyBlue) + button1 (&crate::ui::language::tr("Chiudi"))
                 ui.vertical(|ui| {
                     ui.set_width(154.0);
                     egui::Frame::none()
@@ -549,7 +549,7 @@ pub fn show_cedimenti_dialog(
                         });
 
                     ui.add_space(6.0);
-                    if ui.add_sized([140.0, 34.0], egui::Button::new("Chiudi")).clicked() {
+                    if ui.add_sized([140.0, 34.0], egui::Button::new(&crate::ui::language::tr("Chiudi"))).clicked() {
                         chiudi = true;
                     }
                 });

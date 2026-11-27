@@ -260,7 +260,7 @@ pub fn show_unita_misura_dialog(
                 if ui.add_sized([75.0, 24.0], egui::Button::new("OK")).clicked() {
                     result = UnitaDialogResult::Ok;
                 }
-                if ui.add_sized([75.0, 24.0], egui::Button::new("Annulla")).clicked() {
+                if ui.add_sized([75.0, 24.0], egui::Button::new(&crate::ui::language::tr("Annulla"))).clicked() {
                     result = UnitaDialogResult::Cancel;
                 }
             });

@@ -185,7 +185,7 @@ pub fn show_simbologia_dialog(ctx: &egui::Context, open: &mut bool, teoria: i32)
             ui.add_space(4.0);
             ui.horizontal(|ui| {
                 ui.add_space(158.0);
-                if ui.add_sized([75.0, 24.0], egui::Button::new("Chiudi")).clicked() { chiudi = true; }
+                if ui.add_sized([75.0, 24.0], egui::Button::new(&crate::ui::language::tr("Chiudi"))).clicked() { chiudi = true; }
             });
         });
 

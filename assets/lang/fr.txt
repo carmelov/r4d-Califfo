@@ -1,0 +1,189 @@
+File
+Fichier
+Nuovo
+Nouveau
+Apri
+Ouvrir
+Salva
+Enregistrer
+Salva con nome...
+Enregistrer sous...
+Stampa
+Imprimer
+Esci
+Fermer
+Carichi
+Charges
+Combinazioni di carico statiche (SLU)
+Combinaisons de charge statique (ULS)
+Combinazioni di carico sismiche (SLV/SLD)
+Combinaisons de charges sismiques (ULS/SLD)
+Combinazione di carico statica per teorie globali (SLV/SLD)
+Combinaison de charge statique pour les théories globales (ULS/SLD)
+Combinazioni di carico (SLE per cedimenti)
+Combinaisons de charges (SLS pour affaissements)
+Cedimenti
+Affaissement
+Cedimento edometrico (terreni coesivi)
+Affaissement Edometric (sols cohésifs)
+Cedimento elastico (formule di Fox)
+Affaissement élastiques (formules Fox)
+Cedimento elastico (formule di Bowles)
+Affaissement élastiques (formules Bowles)
+Strumenti
+Outils
+Forma generica fondazione
+Forme générique fondation
+Parametri Normativi
+Paramètres réglementaires
+Confronto tra teorie
+En comparant les théories
+Ruota fondazione di 90°
+Tournez la fondation de 90°
+Fondazioni poligonali per torri
+Fondations polygonales
+Preferenze Utente
+Préférences de l'utilisateur
+Funzione Ny di Terzaghi
+Ny fonction Terzaghi
+Determinazione manuale modulo di taglio G
+Manuel détermination module de cisaillement G
+Parametri fisici terreno
+Les paramètres physiques sol
+Personalizza
+Personnaliser
+Lingua utente
+Langue de l'utilisateur
+Unità di misura
+Unité de mesure
+Aiuto
+Aidez
+Contenuto
+Content
+Indice
+Index
+Controlla versione
+Vérifiez la version
+Informazioni su...
+Informations sur...
+Carichi statici
+Charges statiques
+Carichi sismici
+Charges sismiques
+Carichi statici per teorie sismiche globali
+Charges statiques pour les théories sismiques mondiaux
+Carichi di esercizio SLE
+Charges de service SLE
+Sezione/Stratigrafia
+Section/Stratigraphie
+Vista dall'alto
+Vue de dessus
+Teoria statica di base
+Théorie de base statique
+Roccia
+Rock
+Sub-teoria per Ny
+Sous-théorie pour Ny
+Limitazioni
+Limites
+Considera combinazioni sismiche per qlim, con:
+Considérez combinaisons de Qlim sismique, avec:
+Soltanto Teoria di base
+Seulement Théorie de base
+Oltre alla teoria di base includi l'effetto cinematico con:
+En plus de la théorie de base comprennent l'effet cinématique avec:
+Dati sismici
+Données sismiques
+In alternativa applica Teorie globali (effetti inerziali e cinematici)
+Appliquer aussi théories globales (effets d'inertie et cinématiques)
+Cascone & altri
+Cascone et autres
+Richards & altri
+Richards et autres
+Geometria fondazione-terreno
+Géométrie fondation-sol
+Base
+Base
+Lunghezza
+Longueur
+Profondità
+Profondeur
+Incl. base
+Incl. base
+Incl. pendio
+Pente incl.
+Perm.
+Charge permanente
+Parametri caratteristici terreno (premi INVIO per confermare i dati)
+Sol paramètres caractéristiques (appuyez sur ENTREE pour confirmer les données)
+Azzera intera tabella
+Réinitialiser table entière
+Inserisce strato prima del cursore
+Insert de couche avant le curseur
+Copia strato sopra il cursore
+Couche de copie au-dessus du curseur
+Cancella strato del cursore
+Effacer couche curseur
+Profondità falda
+Profondeur aquifère
+(dal piano di campagna)
+(à partir du niveau du sol)
+Calcola carico ultimo in Condizioni non drenate
+Conditions de charge ultimes estimées en non drainée
+Considera punzonamento con il criterio di:
+Considérez poinçonnage avec les critères:
+Sabbie
+Sables
+se\si
+Dettaglio superficie rottura
+Détail surface de rupture
+Copia grafico
+Graphique copier
+Risultati
+Résultats
+(Proiezione alla base)
+(Projection à la base)
+Dimensioni efficaci
+Dimensions efficaces
+Avvisi
+Notifications
+Resistenza a scorrimento
+Résistance à l'écoulement
+Minimo fattore di sicurezza qult (tra tutte le combinazioni)
+Facteur de sécurité minimum qult (entre toutes les combinaisons)
+Minimo fattore di sicurezza a scorrimento (tra tutte le combinazioni)
+Sécurité minimale de glissement (entre toutes les combinaisons)
+Cosa stampare
+Qu'est-ce que impression?
+Tutto
+Tout
+Tutte le verifiche
+Toutes les vérifications
+Input
+Entrée
+Dettaglio dati sismici
+Détail des données sismiques
+Imposta stampante...
+Configurer l'impression ...
+Opzioni
+Options
+Stampa su
+Imprimer sur
+Stampante
+Imprimeur
+Non stampare verifiche a scorrimento
+Ne pas imprimer des chèques de glissement
+Stampa insieme verifiche STATICHE e SISMICHE
+Imprimez vérifications ensemble STATIQUES et SISMIQUES
+Lingua tabulato
+Langage d'impression
+Italiano
+Italian
+Inglese
+français
+Descrizione stampa
+Description de presse
+Annulla
+Annuler
+Chiudi
+Fermez

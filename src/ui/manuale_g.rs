@@ -262,7 +262,7 @@ pub fn show_manuale_g_dialog(
                     state.ripristina_da_principale(fatt, dig);
                 }
                 ui.add_space(92.0);
-                if ui.add_sized([75.0, 23.0], egui::Button::new("Chiudi")).clicked() {
+                if ui.add_sized([75.0, 23.0], egui::Button::new(&crate::ui::language::tr("Chiudi"))).clicked() {
                     closed_ok = true;
                 }
             });

@@ -468,7 +468,7 @@ pub fn show_param_terreno_dialog(
                 ui.add_space(176.0);
                 if ui.add_sized([75.0, 23.0], egui::Button::new("OK")).clicked() { result = ParamTerrenoResult::Ok; }
                 ui.add_space(6.0);
-                if ui.add_sized([75.0, 23.0], egui::Button::new("Annulla")).clicked() { result = ParamTerrenoResult::Cancel; }
+                if ui.add_sized([75.0, 23.0], egui::Button::new(&crate::ui::language::tr("Annulla"))).clicked() { result = ParamTerrenoResult::Cancel; }
             });
         });
 

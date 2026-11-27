@@ -369,7 +369,7 @@ fn show_carichi_globali_dialog(
                             state.soll.numsoll = 1;
                             result = SollecitazioniDialogResult::Ok;
                         }
-                        if ui.add_sized([96.0, 24.0], egui::Button::new("Annulla")).clicked() {
+                        if ui.add_sized([96.0, 24.0], egui::Button::new(&crate::ui::language::tr("Annulla"))).clicked() {
                             result = SollecitazioniDialogResult::Cancel;
                         }
                     });
@@ -466,7 +466,7 @@ pub fn show_sollecitazioni_dialog(
                                     }).inner;
                                     if r_lbl.clicked() { state.selected_row = i; }
                                     r_lbl.context_menu(|ui| {
-                                        if ui.button("Azzera intera tabella").clicked() { menu_action = Some((0, i)); ui.close_menu(); }
+                                        if ui.button(&crate::ui::language::tr("Azzera intera tabella")).clicked() { menu_action = Some((0, i)); ui.close_menu(); }
                                         ui.separator();
                                         if ui.button("Inserisce riga prima del cursore").clicked() { menu_action = Some((1, i)); ui.close_menu(); }
                                         if ui.button("Copia riga sopra il cursore").clicked() { menu_action = Some((2, i)); ui.close_menu(); }
@@ -492,7 +492,7 @@ pub fn show_sollecitazioni_dialog(
                                                 }
                                             }
                                             resp.context_menu(|ui| {
-                                                if ui.button("Azzera intera tabella").clicked() { menu_action = Some((0, i)); ui.close_menu(); }
+                                                if ui.button(&crate::ui::language::tr("Azzera intera tabella")).clicked() { menu_action = Some((0, i)); ui.close_menu(); }
                                                 ui.separator();
                                                 if ui.button("Inserisce riga prima del cursore").clicked() { menu_action = Some((1, i)); ui.close_menu(); }
                                                 if ui.button("Copia riga sopra il cursore").clicked() { menu_action = Some((2, i)); ui.close_menu(); }
@@ -575,7 +575,7 @@ pub fn show_sollecitazioni_dialog(
                                     state.compatta_e_conta();
                                     result = SollecitazioniDialogResult::Ok;
                                 }
-                                if ui.add_sized([95.0, 24.0], egui::Button::new("Annulla")).clicked() {
+                                if ui.add_sized([95.0, 24.0], egui::Button::new(&crate::ui::language::tr("Annulla"))).clicked() {
                                     result = SollecitazioniDialogResult::Cancel;
                                 }
                             });

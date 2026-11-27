@@ -272,7 +272,7 @@ pub fn show_funzione_ny_dialog(
                                         state.riga_corrente = k;
                                         if ctx_menu_icon_btn(
                                             ui,
-                                            "Azzera intera tabella",
+                                            &crate::ui::language::tr("Azzera intera tabella"),
                                             "ny_azzera",
                                             include_bytes!("../../assets/csharp_icons/FunzioneNy__Azzeratabella1.Image.png"),
                                         ) {
@@ -393,7 +393,7 @@ pub fn show_funzione_ny_dialog(
                         });
                         if ui.add_sized([90.0, 23.0], egui::Button::new("OK")).clicked() { result = FunzioneNyResult::Ok; }
                         ui.add_space(6.0);
-                        if ui.add_sized([90.0, 23.0], egui::Button::new("Annulla")).clicked() { result = FunzioneNyResult::Cancel; }
+                        if ui.add_sized([90.0, 23.0], egui::Button::new(&crate::ui::language::tr("Annulla"))).clicked() { result = FunzioneNyResult::Cancel; }
                     });
                 });
             });

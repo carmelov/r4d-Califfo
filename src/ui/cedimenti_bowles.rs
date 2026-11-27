@@ -756,7 +756,7 @@ pub fn show_cedimenti_bowles_dialog(
                             ui.add(egui::Label::new("al punto di applicazione del carico:").wrap());
                             ro_box(ui, 102.0, box_peach, format!("{:.2}", deformc * 10.0));
                             ui.add_space(6.0);
-                            if ui.add_sized([102.0, 24.0], egui::Button::new("Chiudi")).clicked() {
+                            if ui.add_sized([102.0, 24.0], egui::Button::new(&crate::ui::language::tr("Chiudi"))).clicked() {
                                 chiudi = true;
                             }
                         });

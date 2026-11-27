@@ -667,7 +667,7 @@ pub fn show_cedimenti_fox_dialog(
                             bold_label(ui, "Cedimento (mm):");
                             ro_box(ui, 102.0, box_peach, format!("{:.2}", deform * 10.0), true);
                             ui.add_space(10.0);
-                            if ui.add_sized([102.0, 24.0], egui::Button::new("Chiudi")).clicked() {
+                            if ui.add_sized([102.0, 24.0], egui::Button::new(&crate::ui::language::tr("Chiudi"))).clicked() {
                                 chiudi = true;
                             }
                         });

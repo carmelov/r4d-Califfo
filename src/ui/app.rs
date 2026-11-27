@@ -19,6 +19,7 @@ use crate::ui::manuale_g::ManualeGDialog;
 use crate::ui::stampa::{StampaDialog, StampaDialogResult, FormatoStampa};
 use crate::ui::avvisi::AvvisiDialog;
 use crate::ui::param_terreno::{ParamTerrenoDialog, ParamTerrenoResult};
+use crate::ui::language::{AppLanguage, LanguageDialog, LanguageDialogResult, Translator};
 
 
 mod califfo_colors {
@@ -170,6 +171,9 @@ pub struct CaliffoApp {
     pub manuale_g_dialog: ManualeGDialog,
     pub funzione_ny_dialog: FunzioneNyDialog,
     pub ny_points: Vec<(f32, f32)>,
+    pub show_language_window: bool,
+    pub language_dialog: LanguageDialog,
+    pub translator: Translator,
 
 
 }
@@ -256,6 +260,9 @@ impl CaliffoApp {
             manuale_g_dialog: ManualeGDialog::default(),
             funzione_ny_dialog: FunzioneNyDialog::default(),
             ny_points: crate::ui::funzione_ny::default_terzaghi_ny(),
+            show_language_window: false,
+            language_dialog: LanguageDialog::default(),
+            translator: Translator::default(),
 
         }
          
@@ -446,15 +453,15 @@ impl eframe::App for CaliffoApp {
 
         egui::TopBottomPanel::top("menu_and_toolbar").show(ctx, |ui| {
             egui::menu::bar(ui, |ui| {
-                ui.menu_button("File", |ui| {
-                    if menu_item_icon(ui, "Nuovo", "Nuovo1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Nuovo1.Image.png"), true) { *self = Self::new(); ui.close_menu(); }
-                    if menu_item_icon(ui, "Apri...", "Apri1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Apri1.Image.png"), true) { ui.close_menu(); self.open_dialog(); }
-                    if menu_item_icon(ui, "Salva", "salva1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__salva1.Image.png"), !self.current_file.is_empty()) {
+                ui.menu_button(&self.translator.tr("File"), |ui| {
+                    if menu_item_icon(ui, &self.translator.tr("Nuovo"), "Nuovo1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Nuovo1.Image.png"), true) { *self = Self::new(); ui.close_menu(); }
+                    if menu_item_icon(ui, &self.translator.tr("Apri..."), "Apri1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Apri1.Image.png"), true) { ui.close_menu(); self.open_dialog(); }
+                    if menu_item_icon(ui, &self.translator.tr("Salva"), "salva1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__salva1.Image.png"), !self.current_file.is_empty()) {
                         let p = self.current_file.clone(); ui.close_menu(); self.save_file(std::path::Path::new(&p));
                     }
-                    if menu_item_icon(ui, "Salva con nome...", "Salvaconnome1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Salvaconnome1.Image.png"), true) { ui.close_menu(); self.save_dialog(); }
+                    if menu_item_icon(ui, &self.translator.tr("Salva con nome..."), "Salvaconnome1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Salvaconnome1.Image.png"), true) { ui.close_menu(); self.save_dialog(); }
                     ui.separator();
-                    if menu_item_icon(ui, "Stampa", "Stampa1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Stampa1.Image.png"), true) {
+                    if menu_item_icon(ui, &self.translator.tr("Stampa"), "Stampa1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Stampa1.Image.png"), true) {
                         self.stampa_dialog = StampaDialog::from_project(&self.project);
                         self.show_stampa_window = true;
                         ui.close_menu();
@@ -473,15 +480,15 @@ impl eframe::App for CaliffoApp {
                     })
                     });;
                     ui.separator();
-                    if menu_item_icon(ui, "Esci", "Esci1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Esci1.Image.png"), true) { ctx.send_viewport_cmd(egui::ViewportCommand::Close); }
+                    if menu_item_icon(ui, &self.translator.tr("Esci"), "Esci1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Esci1.Image.png"), true) { ctx.send_viewport_cmd(egui::ViewportCommand::Close); }
                 });
 
-                ui.menu_button("Carichi", |ui| {
-                    if menu_item_icon(ui, "Combinazioni di carico statiche (SLU)", "Inseriscicarichi1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Inseriscicarichi1.Image.png"), true) {
+                ui.menu_button(&self.translator.tr("Carichi"), |ui| {
+                    if menu_item_icon(ui, &self.translator.tr("Combinazioni di carico statiche (SLU)"), "Inseriscicarichi1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Inseriscicarichi1.Image.png"), true) {
                         self.open_carichi_dialog(0);
                         ui.close_menu();
                     }
-                    if menu_item_icon(ui, "Combinazioni di carico sismiche (SLV/SLD)", "Combinazionidicaricosismiche1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Combinazionidicaricosismiche1.Image.png"), true) {
+                    if menu_item_icon(ui, &self.translator.tr("Combinazioni di carico sismiche (SLV/SLD)"), "Combinazionidicaricosismiche1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Combinazionidicaricosismiche1.Image.png"), true) {
                         self.open_carichi_dialog(1);
                         ui.close_menu();
                     }
@@ -489,87 +496,87 @@ impl eframe::App for CaliffoApp {
                         self.open_carichi_dialog(2);
                         ui.close_menu();
                     }
-                    if menu_item_icon(ui, "Combinazioni di carico (SLE per cedimenti)", "CombinazionidicaricoSLEpercedimenti1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__CombinazionidicaricoSLEpercedimenti1.Image.png"), true) {
+                    if menu_item_icon(ui, &self.translator.tr("Combinazioni di carico (SLE per cedimenti)"), "CombinazionidicaricoSLEpercedimenti1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__CombinazionidicaricoSLEpercedimenti1.Image.png"), true) {
                         self.open_carichi_dialog(3);
                         ui.close_menu();
                     }
                 });
-                ui.menu_button("Cedimenti", |ui| {
-                    if menu_item_icon(ui, "Cedimento edometrico (terreni coesivi)", "Cedimentoedometricoterrenicoerenti1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Cedimentoedometricoterrenicoerenti1.Image.png"), true) {
+                ui.menu_button(&self.translator.tr("Cedimenti"), |ui| {
+                    if menu_item_icon(ui, &self.translator.tr("Cedimento edometrico (terreni coesivi)"), "Cedimentoedometricoterrenicoerenti1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Cedimentoedometricoterrenicoerenti1.Image.png"), true) {
                         self.cedimenti_dialog.numcomb = 0;
                         self.show_cedimenti_window = true;
                         ui.close_menu();
                     }
-                    if menu_item_noicon(ui, "Cedimento elastico (formula di Fox)", true) {
+                    if menu_item_noicon(ui, &self.translator.tr("Cedimento elastico (formula di Fox)"), true) {
                         self.fox_dialog.numcomb = 0;
                         self.fox_dialog.carica_valori_default(&self.project);
                         self.show_fox_window = true;
                         ui.close_menu();
                     }
-                    if menu_item_noicon(ui, "Cedimento elastico (formula di Bowles)", true) {
+                    if menu_item_noicon(ui, &self.translator.tr("Cedimento elastico (formula di Bowles)"), true) {
                         self.bowles_dialog.numcomb = 0;
                         self.bowles_dialog.carica_valori_default(&self.project);
                         self.show_bowles_window = true;
                         ui.close_menu();
                     }
                 });
-                ui.menu_button("Strumenti", |ui| {
-                    if menu_item_icon(ui, "Forma generica fondazione", "Formagenericafondazione1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Formagenericafondazione1.Image.png"), true) {
+                ui.menu_button(&self.translator.tr("Strumenti"), |ui| {
+                    if menu_item_icon(ui, &self.translator.tr("Forma generica fondazione"), "Formagenericafondazione1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Formagenericafondazione1.Image.png"), true) {
                         self.generica_dialog = GenericaDialog::from_project(&self.project);
                         self.show_generica_window = true;
                         ui.close_menu();
                     }
-                    if menu_item_icon(ui, "Parametri Normativi", "ParametriNormativi1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__ParametriNormativi1.Image.png"), true) {
+                    if menu_item_icon(ui, &self.translator.tr("Parametri Normativi"), "ParametriNormativi1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__ParametriNormativi1.Image.png"), true) {
                         self.parametri_dialog = ParametriDialog::from_project(&self.project.m, &self.project.r);
                         self.show_parametri_window = true;
                         ui.close_menu();
                     }
-                    if menu_item_icon(ui, "Confronto tra teorie", "Confrontotrateorie1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Confrontotrateorie1.Image.png"), true) {
+                    if menu_item_icon(ui, &self.translator.tr("Confronto tra teorie"), "Confrontotrateorie1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Confrontotrateorie1.Image.png"), true) {
                         self.confronto_dialog.numcomb = self.current_comb;
                         self.confronto_dialog.ricalcola(&self.project);
                         self.show_confronto_window = true;
                         ui.close_menu();
                     }
-                    if menu_item_icon(ui, "Ruota fondazione di 90°", "Ruotafondazionedi901.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Ruotafondazionedi901.Image.png"), true) { self.ruota_fondazione_90(); ui.close_menu(); }
-                    let _ = menu_item_icon(ui, "Fondazioni poligonali per torri", "PoliTorri", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Fondazionipoligonalipertorri1.Image.png"), false);
+                    if menu_item_icon(ui, &self.translator.tr("Ruota fondazione di 90°"), "Ruotafondazionedi901.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Ruotafondazionedi901.Image.png"), true) { self.ruota_fondazione_90(); ui.close_menu(); }
+                    let _ = menu_item_icon(ui, &self.translator.tr("Fondazioni poligonali per torri"), "PoliTorri", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Fondazionipoligonalipertorri1.Image.png"), false);
                     ui.separator();
-                    if menu_item_icon(ui, "Preferenze Utente", "Preferenzeutente1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Preferenzeutente1.Image.png"), true) {
+                    if menu_item_icon(ui, &self.translator.tr("Preferenze Utente"), "Preferenzeutente1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Preferenzeutente1.Image.png"), true) {
                         self.utente_dialog = UtenteDialog::from_ctx(&self.calc_ctx, self.profmultb);
                         self.show_preferenze_window = true;
                         ui.close_menu();
                     }
-                    if menu_item_icon(ui, "Funzione Ny di Terzaghi", "FunzNy", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__FunzioneNydiTerzaghi1.Image.png"), true) {
+                    if menu_item_icon(ui, &self.translator.tr("Funzione Ny di Terzaghi"), "FunzNy", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__FunzioneNydiTerzaghi1.Image.png"), true) {
                         self.funzione_ny_dialog = FunzioneNyDialog::from_points(&self.ny_points);
                         self.show_funzione_ny_window = true;
                         ui.close_menu();
                     }
-                    if menu_item_icon(ui, "Determinazione manuale modulo di taglio G", "ModG", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__DeterminazionemanualemoduloditaglioG1.Image.png"), true) {
+                    if menu_item_icon(ui, &self.translator.tr("Determinazione manuale modulo di taglio G"), "ModG", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__DeterminazionemanualemoduloditaglioG1.Image.png"), true) {
                         self.manuale_g_dialog = ManualeGDialog::from_project(&self.project, 0.0, 0.0);
                         self.show_manuale_g_window = true;
                         ui.close_menu();
                     }
-                    if menu_item_icon(ui, "Parametri fisici terreno", "ParamFis", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Parametrifisiciterreno1.Image.png"), true) {
+                    if menu_item_icon(ui, &self.translator.tr("Parametri fisici terreno"), "ParamFis", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Parametrifisiciterreno1.Image.png"), true) {
                         self.param_terreno_dialog = ParamTerrenoDialog::from_project(&self.project);
                         self.show_param_terreno_window = true;
                         ui.close_menu();
                     }
                     ui.separator();
-                    ui.menu_button("Personalizza", |ui| {
-                        if menu_item_icon(ui, "Lingua utente", "LinguaUtente.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__LinguaUtente.Image.png"), true) { self.status_msg = "Lingua utente in preparazione".into(); ui.close_menu(); }
-                        if menu_item_icon(ui, "Unità di misura", "Unitdimisura1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Unitdimisura1.Image.png"), true) {
+                    ui.menu_button(&self.translator.tr("Personalizza"), |ui| {
+                        if menu_item_icon(ui, &self.translator.tr("Lingua utente"), "LinguaUtente.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__LinguaUtente.Image.png"), true) { self.language_dialog = LanguageDialog::new(self.translator.lang); self.show_language_window = true; ui.close_menu(); }
+                        if menu_item_icon(ui, &self.translator.tr("Unità di misura"), "Unitdimisura1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Unitdimisura1.Image.png"), true) {
                             self.unita_dialog_state = UnitaMisuraState::from_unita(&self.project.unita);
                             self.show_unita_window = true;
                             ui.close_menu();
                         }
                     });
                 });
-                ui.menu_button("Aiuto", |ui| {
-                    let _ = menu_item_icon(ui, "Contenuto", "Contenuto", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Contenuto1.Image.png"), true);
-                    let _ = menu_item_noicon(ui, "Indice", true);
+                ui.menu_button(&self.translator.tr("Aiuto"), |ui| {
+                    let _ = menu_item_icon(ui, &self.translator.tr("Contenuto"), "Contenuto", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Contenuto1.Image.png"), true);
+                    let _ = menu_item_noicon(ui, &self.translator.tr("Indice"), true);
                     ui.separator();
-                    let _ = menu_item_noicon(ui, "Controlla versione", true);
+                    let _ = menu_item_noicon(ui, &self.translator.tr("Controlla versione"), true);
                     ui.separator();
-                    if menu_item_icon(ui, "Informazioni su...", "InfoSu", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Informazionisu1.Image.png"), true) {
+                    if menu_item_icon(ui, &self.translator.tr("Informazioni su..."), "InfoSu", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Informazionisu1.Image.png"), true) {
                         self.show_info_window = true;
                         ui.close_menu();
                     }
@@ -586,7 +593,7 @@ impl eframe::App for CaliffoApp {
                     if self.current_file.is_empty() { self.save_dialog(); } else { let p = self.current_file.clone(); self.save_file(std::path::Path::new(&p)); }
                 }
                 if toolbar_icon_btn(ui, "Salva con nome", "SalvaCome.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__SalvaCome.Image.png")) { self.save_dialog(); }
-                if toolbar_icon_btn(ui, "Stampa", "radioButton5.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__radioButton5.Image.png")) {
+                if toolbar_icon_btn(ui, &self.translator.tr("Stampa"), "radioButton5.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__radioButton5.Image.png")) {
                     self.stampa_dialog = StampaDialog::from_project(&self.project);
                     self.show_stampa_window = true;
                 }
@@ -609,12 +616,12 @@ impl eframe::App for CaliffoApp {
                     self.show_generica_window = true;
                 }
                 if toolbar_icon_btn(ui, "Cedimenti edometrici", "radioButton11.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__radioButton11.Image.png")) { self.status_msg = "Cedimenti edometrici in preparazione".into(); }
-                if toolbar_icon_btn(ui, "Parametri fisici terreno", "radioButton12.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__radioButton12.Image.png")) {
+                if toolbar_icon_btn(ui, &self.translator.tr("Parametri fisici terreno"), "radioButton12.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__radioButton12.Image.png")) {
                     self.param_terreno_dialog = ParamTerrenoDialog::from_project(&self.project);
                     self.show_param_terreno_window = true;
                 }
                 ui.separator();
-                if toolbar_icon_btn(ui, "Esci", "radioButton13.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__radioButton13.Image.png")) { ctx.send_viewport_cmd(egui::ViewportCommand::Close); }
+                if toolbar_icon_btn(ui, &self.translator.tr("Esci"), "radioButton13.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__radioButton13.Image.png")) { ctx.send_viewport_cmd(egui::ViewportCommand::Close); }
             });
         });
 
@@ -902,6 +909,15 @@ impl eframe::App for CaliffoApp {
             }
         }
 
+        if self.show_language_window {
+            let mut open = self.show_language_window;
+            match crate::ui::language::show_language_dialog(ctx, &mut open, &mut self.language_dialog) {
+                LanguageDialogResult::Ok => { let new_lang = AppLanguage::from_indice(self.language_dialog.indice); self.translator.lang = new_lang; crate::ui::language::set_global_language(new_lang); self.show_language_window = false; }
+                LanguageDialogResult::Cancel => { self.show_language_window = false; }
+                LanguageDialogResult::None => { self.show_language_window = open; }
+            }
+        }
+
         if self.show_info_window {
             let mut open = self.show_info_window;
             crate::ui::info::show_info_dialog(ctx, &mut open, "1.7.0.0", "Giugno 2024");
@@ -976,14 +992,14 @@ impl CaliffoApp {
             .inner_margin(6.0)
             .show(ui, |ui| {
                 ui.set_width(652.0);
-                ui.label(egui::RichText::new("Teoria statica di base").strong());
+                ui.label(egui::RichText::new(&self.translator.tr("Teoria statica di base")).strong());
 
                 egui::Grid::new("teorie_grid")
                     .num_columns(5)
                     .min_col_width(112.0)
                     .spacing([4.0, 2.0])
                     .show(ui, |ui| {
-                        for &(idx, lbl) in &[(0usize, "Terzaghi '43"), (3, "Brinch Hansen '70"), (5, "EC7-2004"), (7, "Roccia")] {
+                        for &(idx, lbl) in &[(0usize, "Terzaghi '43"), (3, "Brinch Hansen '70"), (5, "EC7-2004"), (7, &self.translator.tr("Roccia"))] {
                             if ui.radio(self.project.gf.teoria == idx as i32, lbl).clicked() {
                                 self.project.gf.teoria = idx as i32;
                                 self.selected_theory = idx;
@@ -1022,7 +1038,7 @@ impl CaliffoApp {
                 ];
                 let cur_ny = (self.project.gf.ennegamma as usize).min(ny_names.len() - 1);
                 ui.horizontal(|ui| {
-                    ui.add_sized([112.0, 20.0], egui::Label::new("Sub-teoria per Ny:"));
+                    ui.add_sized([112.0, 20.0], egui::Label::new(&self.translator.tr("Sub-teoria per Ny:")));
                     egui::ComboBox::from_id_salt("subteoria_ny")
                         .selected_text(ny_names[cur_ny])
                         .width(195.0)
@@ -1035,11 +1051,11 @@ impl CaliffoApp {
                             }
                         });
                     ui.add_space(28.0);
-                    if ui.add_sized([92.0, 22.0], egui::Button::new("Limitazioni")).clicked() {
+                    if ui.add_sized([92.0, 22.0], egui::Button::new(&self.translator.tr("Limitazioni"))).clicked() {
                         self.show_simbologia_window = true;
                     }
                 });
-                if ui.checkbox(&mut self.sismiche_attive, "Considera combinazioni sismiche per qlim, con:").changed() {
+                if ui.checkbox(&mut self.sismiche_attive, &self.translator.tr("Considera combinazioni sismiche per qlim, con:")).changed() {
                     if !self.sismiche_attive { self.project.gf.sisma = 0; }
                     else if self.project.gf.sisma == 0 { self.project.gf.sisma = 1; }
                     self.dirty = true;
@@ -1050,15 +1066,15 @@ impl CaliffoApp {
                         ui.set_width(636.0);
                         ui.horizontal(|ui| {
                             let is_pseudo = self.sismiche_attive && self.project.gf.sisma == 1 && self.project.gf.trsisma == 0;
-                            if ui.radio(is_pseudo, "Soltanto Teoria di base").clicked() {
+                            if ui.radio(is_pseudo, &self.translator.tr("Soltanto Teoria di base")).clicked() {
                                 self.project.gf.sisma = 1; self.project.gf.trsisma = 0; self.dirty = true;
                             }
                             ui.label(format!("khi={:.3}-khk={:.3}-kv=±{:.3}", self.project.gf.sis.khi, self.project.gf.sis.khk, self.project.gf.sis.kv.abs()));
                         });
                         ui.horizontal(|ui| {
-                            ui.label("Oltre alla teoria di base includi l'effetto cinematico con:");
+                            ui.label(&self.translator.tr("Oltre alla teoria di base includi l'effetto cinematico con:"));
                             ui.add_space(24.0);
-                            if ui.add_sized([88.0, 20.0], egui::Button::new("Dati sismici")).clicked() {
+                            if ui.add_sized([88.0, 20.0], egui::Button::new(&self.translator.tr("Dati sismici"))).clicked() {
                                 self.sisma_dialog = SismaDM2008Dialog::from_sis(&self.project.gf.sis);
                                 self.show_sisma_window = true;
                             }
@@ -1084,7 +1100,7 @@ impl CaliffoApp {
                             ui.end_row();
                         });
                         let mut glob = self.project.gf.sisma == 2;
-                        if ui.checkbox(&mut glob, "In alternativa applica Teorie globali (effetti inerziali e cinematici)").changed() {
+                        if ui.checkbox(&mut glob, &self.translator.tr("In alternativa applica Teorie globali (effetti inerziali e cinematici)")).changed() {
                             self.project.gf.sisma = if glob { 2 } else { 1 };
                             self.project.gf.trsisma = 0;
                             self.dirty = true;
@@ -1093,14 +1109,14 @@ impl CaliffoApp {
                             egui::Frame::none().stroke(egui::Stroke::new(1.0_f32, califfo_colors::BORDER)).inner_margin(4.0).show(ui, |ui| {
                                 ui.set_width(620.0);
                                 egui::Grid::new("glob_grid").num_columns(3).min_col_width(142.0).show(ui, |ui| {
-                                    for &(code, lbl) in &[(0, "Maugeri & Novità"), (1, "Paolucci & Pecker"), (3, "Cascone & altri")] {
+                                    for &(code, lbl) in &[(0, "Maugeri & Novità"), (1, "Paolucci & Pecker"), (3, &self.translator.tr("Cascone & altri"))] {
                                         let sel = self.sismiche_attive && self.project.gf.sisma == 2 && self.project.gf.trsisma == code;
                                         if ui.radio(sel, lbl).clicked() {
                                             self.project.gf.trsisma = code; self.dirty = true;
                                         }
                                     }
                                     ui.end_row();
-                                    for &(code, lbl) in &[(2, "Budhu & Al-Karni"), (4, "Richards & altri")] {
+                                    for &(code, lbl) in &[(2, "Budhu & Al-Karni"), (4, &self.translator.tr("Richards & altri"))] {
                                         let sel = self.sismiche_attive && self.project.gf.sisma == 2 && self.project.gf.trsisma == code;
                                         if ui.radio(sel, lbl).clicked() {
                                             self.project.gf.trsisma = code; self.dirty = true;
@@ -1150,7 +1166,7 @@ impl CaliffoApp {
             .inner_margin(6.0)
             .show(ui, |ui| {
                 ui.set_min_size(egui::vec2(314.0, 86.0));
-                ui.label(egui::RichText::new("Geometria fondazione-terreno").strong());
+                ui.label(egui::RichText::new(&self.translator.tr("Geometria fondazione-terreno")).strong());
                 egui::Grid::new("geom_grid")
                     .num_columns(4)
                     .min_col_width(10.0)
@@ -1248,10 +1264,10 @@ impl CaliffoApp {
                 ui.label(egui::RichText::new("Operazioni sui risultati").strong());
                 ui.add_space(18.0);
                 ui.horizontal(|ui| {
-                    if ui.button("Dettaglio superficie rottura").clicked() {
+                    if ui.button(&self.translator.tr("Dettaglio superficie rottura")).clicked() {
                         self.show_superficie_rottura_window = true;
                     }
-                    if ui.button("Copia grafico").clicked() {
+                    if ui.button(&self.translator.tr("Copia grafico")).clicked() {
                         self.status_msg = "Grafico copiato negli appunti".into();
                     }
                 });
@@ -1263,7 +1279,7 @@ impl CaliffoApp {
         let (fs, ds, digs) = self.get_u(3);
         let (fv, dv, digv) = self.get_u(4);
 
-        ui.label(egui::RichText::new("Parametri caratteristici terreno (premi INVIO per confermare i dati)").small());
+        ui.label(egui::RichText::new(&self.translator.tr("Parametri caratteristici terreno (premi INVIO per confermare i dati)")).small());
         let col_w_str = 56.0_f32;
         let col_w = 72.0_f32;
         let font_small = egui::FontId::proportional(11.0);
@@ -1358,12 +1374,12 @@ impl CaliffoApp {
             if ui.add_sized([60.0, 18.0], egui::DragValue::new(&mut pf).speed(0.1).fixed_decimals(digl)).changed() {
                 self.project.gf.pfalda = (pf / fl) as f32; self.dirty = true;
             }
-            ui.label("(dal piano di campagna)");
+            ui.label(&self.translator.tr("(dal piano di campagna)"));
         });
-        if ui.checkbox(&mut self.project.gf.drenata, "Calcola carico ultimo in Condizioni non drenate").changed() { self.dirty = true; }
+        if ui.checkbox(&mut self.project.gf.drenata, &self.translator.tr("Calcola carico ultimo in Condizioni non drenate")).changed() { self.dirty = true; }
         let punz_en = !self.project.gf.drenata && self.project.gf.teoria != constants::ROCCIA;
         ui.add_enabled_ui(punz_en, |ui| {
-            if ui.checkbox(&mut self.project.gf.punz, "Considera punzonamento con il criterio di:").changed() { self.dirty = true; }
+            if ui.checkbox(&mut self.project.gf.punz, &self.translator.tr("Considera punzonamento con il criterio di:")).changed() { self.dirty = true; }
             ui.add_enabled_ui(self.project.gf.punz, |ui| {
                 ui.horizontal(|ui| {
                     if ui.radio_value(&mut self.project.gf.critpunz, 0, "Terzaghi").changed() { self.dirty = true; }
@@ -1376,10 +1392,10 @@ impl CaliffoApp {
 
     fn section_canvas(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
-            if ui.selectable_label(self.active_canvas_tab == 0, "Sezione/Stratigrafia").clicked() {
+            if ui.selectable_label(self.active_canvas_tab == 0, &self.translator.tr("Sezione/Stratigrafia")).clicked() {
                 self.active_canvas_tab = 0;
             }
-            if ui.selectable_label(self.active_canvas_tab == 1, "Vista dall'alto").clicked() {
+            if ui.selectable_label(self.active_canvas_tab == 1, &self.translator.tr("Vista dall'alto")).clicked() {
                 self.active_canvas_tab = 1;
             }
         });
@@ -1705,7 +1721,7 @@ impl CaliffoApp {
             .stroke(egui::Stroke::new(1.0_f32, califfo_colors::BORDER))
             .inner_margin(6.0)
             .show(ui, |ui| {
-                ui.label(egui::RichText::new("Risultati").strong());
+                ui.label(egui::RichText::new(&self.translator.tr("Risultati")).strong());
                 let comb_type = match self.project.gf.sisma {
                     1 => "Sismica",
                     2 => "Sism.glob",
@@ -1784,7 +1800,7 @@ impl CaliffoApp {
                     ui.allocate_ui_with_layout(egui::vec2(w_right, 230.0), egui::Layout::top_down(egui::Align::Center), |ui| {
                         egui::Frame::none().fill(califfo_colors::BG_PANEL).stroke(egui::Stroke::new(1.0_f32, califfo_colors::BORDER)).inner_margin(4.0).show(ui, |ui| {
                             ui.vertical_centered(|ui| {
-                                ui.label(egui::RichText::new("Dimensioni efficaci").strong().small());
+                                ui.label(egui::RichText::new(&self.translator.tr("Dimensioni efficaci")).strong().small());
                                 ui.label(egui::RichText::new(format!("B' ({}):", dl)).small());
                                 egui::Frame::none().fill(califfo_colors::CELL_GREEN).inner_margin(2.0).show(ui, |ui| {
                                     ui.add_sized([68.0, 14.0], egui::Label::new(egui::RichText::new(self.fmt_u(self.be_val, 0)).small()));
@@ -1803,7 +1819,7 @@ impl CaliffoApp {
                         });
                         ui.add_space(6.0);
                         let has_w = !self.warnings.is_empty();
-                        let txt_w = if has_w { format!("Avvisi ({})", self.warnings.len()) } else { "Avvisi".to_string() };
+                        let txt_w = if has_w { format!("Avvisi ({})", self.warnings.len()) } else { self.translator.tr("Avvisi") };
                         let mut clicked_w = false;
                         ui.add_enabled_ui(has_w, |ui| {
                             let (resp, p) = ui.allocate_painter(egui::vec2(96.0, 24.0), egui::Sense::click());
@@ -1866,7 +1882,7 @@ impl CaliffoApp {
                 ui.add_space(4.0);
                 // GroupBox5: Minimo fattore di sicurezza qult (tra tutte le combinazioni)
                 egui::Frame::none().stroke(egui::Stroke::new(1.0_f32, califfo_colors::BORDER)).inner_margin(4.0).show(ui, |ui| {
-                    ui.label(egui::RichText::new("Minimo fattore di sicurezza qult (tra tutte le combinazioni)").strong().small());
+                    ui.label(egui::RichText::new(&self.translator.tr("Minimo fattore di sicurezza qult (tra tutte le combinazioni)")).strong().small());
                     ui.label(egui::RichText::new(format!("Combinazione {} - {}", self.min_qult_comb + 1, comb_type)).small());
                     let b_mq = if self.min_qult_fs.is_infinite() || self.min_qult_fs >= rq_lim as f64 { califfo_colors::BOX_VERDE } else { califfo_colors::BOX_ROSSO };
                     let t_mq = if self.min_qult_fs.is_infinite() { "infinito".into() } else { it3(self.min_qult_fs) };
@@ -1883,7 +1899,7 @@ impl CaliffoApp {
                 ui.add_space(4.0);
                 // GroupBox2: Minimo fattore di sicurezza a scorrimento (tra tutte le combinazioni)
                 egui::Frame::none().stroke(egui::Stroke::new(1.0_f32, califfo_colors::BORDER)).inner_margin(4.0).show(ui, |ui| {
-                    ui.label(egui::RichText::new("Minimo fattore di sicurezza a scorrimento (tra tutte le combinazioni)").strong().small());
+                    ui.label(egui::RichText::new(&self.translator.tr("Minimo fattore di sicurezza a scorrimento (tra tutte le combinazioni)")).strong().small());
                     ui.label(egui::RichText::new(format!("Combinazione {} - {}", self.min_scorr_comb + 1, comb_type)).small());
                     let b_ms = if self.min_scorr_fs.is_infinite() || self.min_scorr_fs >= rs_lim as f64 { califfo_colors::BOX_VERDE } else { califfo_colors::BOX_ROSSO };
                     let t_ms = if self.min_scorr_fs.is_infinite() { "infinito".into() } else { it3(self.min_scorr_fs) };
@@ -1898,7 +1914,7 @@ impl CaliffoApp {
     }
 
     fn warnings_panel(&self, ui: &mut egui::Ui) {
-        ui.heading("Avvisi");
+        ui.heading(&self.translator.tr("Avvisi"));
         for w in &self.warnings { ui.colored_label(califfo_colors::RESULT_WARN, format!("! {}", w)); }
     }
 }
