@@ -17,6 +17,7 @@ use crate::ui::generica::{GenericaDialog, GenericaDialogResult};
 use crate::ui::funzione_ny::{FunzioneNyDialog, FunzioneNyResult};
 use crate::ui::manuale_g::ManualeGDialog;
 use crate::ui::stampa::{StampaDialog, StampaDialogResult, FormatoStampa};
+use crate::ui::avvisi::AvvisiDialog;
 use crate::ui::param_terreno::{ParamTerrenoDialog, ParamTerrenoResult};
 
 
@@ -132,6 +133,8 @@ pub struct CaliffoApp {
     pub unita_dialog_state: UnitaMisuraState,
     pub show_info_window: bool,
     pub show_stampa_window: bool,
+    pub show_avvisi_window: bool,
+    pub avvisi_dialog: AvvisiDialog,
     pub stampa_dialog: StampaDialog,
     pub status_msg: String,
     pub prof: bool,
@@ -218,6 +221,8 @@ impl CaliffoApp {
             show_carichi_window: false, carichi_mode: 0, show_superficie_rottura_window: false,
             show_unita_window: false, show_info_window: false,
             show_stampa_window: false,
+            show_avvisi_window: false,
+            avvisi_dialog: AvvisiDialog::default(),
             stampa_dialog: StampaDialog::default(), status_msg: String::new(),
             prof: false, ffvesic: false, solltrsisma: false, active_canvas_tab: 0,
             surface_of_failure: None,
@@ -402,6 +407,15 @@ impl CaliffoApp {
         }
         self.min_qult_comb = bq_idx; self.min_qult_val = bq_v; self.min_qult_tot = bq_t; self.min_qult_fs = bq_fs;
         self.min_scorr_comb = bs_idx; self.min_scorr_res = bs_r; self.min_scorr_fs = bs_fs;
+        if self.project.gf.Hfond == 0.0 {
+            self.warnings.push("La profondità D della fondazione risulta non inserita".into());
+        }
+        if self.project.gf.Hfond + 2.0 * self.project.gf.Bfond < self.project.gf.pfalda {
+            self.warnings.push("La profondità della falda è maggiore di D+2*B".into());
+        }
+        if self.project.gf.teoria == 0 && (inp.Mx + inp.My + inp.Vx + inp.Vy) != 0.0 {
+            self.warnings.push("Terzaghi: la teoria scelta non gestisce momenti e tagli".into());
+        }
         self.dirty = false;
     }
 }
@@ -833,7 +847,13 @@ impl eframe::App for CaliffoApp {
             }
         }
 
-                if self.show_stampa_window {
+                if self.show_avvisi_window {
+            let mut open = self.show_avvisi_window;
+            crate::ui::avvisi::show_avvisi_dialog(ctx, &mut open, &self.avvisi_dialog);
+            self.show_avvisi_window = open;
+        }
+
+        if self.show_stampa_window {
             let mut open = self.show_stampa_window;
             match crate::ui::stampa::show_stampa_dialog(ctx, &mut open, &mut self.stampa_dialog) {
                 StampaDialogResult::Ok => {
@@ -1753,26 +1773,50 @@ impl CaliffoApp {
                             });
                         }
                     });
-                    ui.allocate_ui_with_layout(egui::vec2(w_right, 230.0), egui::Layout::top_down(egui::Align::LEFT), |ui| {
+                    ui.allocate_ui_with_layout(egui::vec2(w_right, 230.0), egui::Layout::top_down(egui::Align::Center), |ui| {
                         egui::Frame::none().fill(califfo_colors::BG_PANEL).stroke(egui::Stroke::new(1.0_f32, califfo_colors::BORDER)).inner_margin(4.0).show(ui, |ui| {
-                            ui.label(egui::RichText::new("Dimensioni efficaci").strong().small());
-                            ui.label(egui::RichText::new(format!("B' ({}):", dl)).small());
-                            egui::Frame::none().fill(califfo_colors::CELL_GREEN).inner_margin(2.0).show(ui, |ui| {
-                                ui.label(egui::RichText::new(self.fmt_u(self.be_val, 0)).small());
+                            ui.vertical_centered(|ui| {
+                                ui.label(egui::RichText::new("Dimensioni efficaci").strong().small());
+                                ui.label(egui::RichText::new(format!("B' ({}):", dl)).small());
+                                egui::Frame::none().fill(califfo_colors::CELL_GREEN).inner_margin(2.0).show(ui, |ui| {
+                                    ui.add_sized([68.0, 14.0], egui::Label::new(egui::RichText::new(self.fmt_u(self.be_val, 0)).small()));
+                                });
+                                ui.label(egui::RichText::new(format!("L' ({}):", dl)).small());
+                                egui::Frame::none().fill(califfo_colors::CELL_GREEN).inner_margin(2.0).show(ui, |ui| {
+                                    ui.add_sized([68.0, 14.0], egui::Label::new(egui::RichText::new(self.fmt_u(self.le_val, 0)).small()));
+                                });
                             });
-                            ui.label(egui::RichText::new(format!("L' ({}):", dl)).small());
-                            egui::Frame::none().fill(califfo_colors::CELL_GREEN).inner_margin(2.0).show(ui, |ui| {
-                                ui.label(egui::RichText::new(self.fmt_u(self.le_val, 0)).small());
-                            });
-                            ui.label(egui::RichText::new(format!("q' ({}):", ds)).small());
-                            egui::Frame::none().fill(califfo_colors::CELL_GREEN).inner_margin(2.0).show(ui, |ui| {
-                                ui.label(egui::RichText::new(self.fmt_u(self.qp_val, 3)).small());
-                            });
+                        });
+                        ui.add_space(4.0);
+                        let q_lbl = if self.project.gf.drenata { format!("qtot ({}):", ds) } else { format!("q' ({}):", ds) };
+                        ui.label(egui::RichText::new(q_lbl).small());
+                        egui::Frame::none().fill(califfo_colors::CELL_GREEN).inner_margin(2.0).show(ui, |ui| {
+                            ui.add_sized([68.0, 14.0], egui::Label::new(egui::RichText::new(self.fmt_u(self.qp_val, 3)).small()));
                         });
                         ui.add_space(6.0);
                         let has_w = !self.warnings.is_empty();
-                        let btn_lbl = egui::RichText::new(if has_w { format!("Avvisi ({})", self.warnings.len()) } else { "Avvisi".into() }).strong();
-                        let _ = ui.add_enabled(has_w, egui::Button::new(btn_lbl));
+                        let txt_w = if has_w { format!("Avvisi ({})", self.warnings.len()) } else { "Avvisi".to_string() };
+                        let mut clicked_w = false;
+                        ui.add_enabled_ui(has_w, |ui| {
+                            let (resp, p) = ui.allocate_painter(egui::vec2(96.0, 24.0), egui::Sense::click());
+                            let bg = if !has_w { egui::Color32::from_rgb(232, 232, 232) }
+                                else if resp.hovered() { egui::Color32::from_rgb(235, 242, 252) }
+                                else { egui::Color32::from_rgb(245, 245, 245) };
+                            let strk = egui::Stroke::new(1.0, if has_w { egui::Color32::from_rgb(60, 110, 180) } else { egui::Color32::from_rgb(160, 160, 160) });
+                            p.rect_filled(resp.rect, 3.0, bg);
+                            p.rect_stroke(resp.rect, 3.0, strk);
+                            if let Some(tid) = app_icon_tex(ui.ctx(), "BtnAvvisi", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__BtnAvvisi.Image.png")) {
+                                let ir = egui::Rect::from_min_size(egui::pos2(resp.rect.left() + 4.0, resp.rect.center().y - 8.0), egui::vec2(16.0, 16.0));
+                                p.image(tid, ir, egui::Rect::from_min_max(egui::Pos2::ZERO, egui::Pos2::new(1.0, 1.0)), egui::Color32::WHITE);
+                            }
+                            let tcol = if has_w { egui::Color32::BLACK } else { egui::Color32::from_rgb(140, 140, 140) };
+                            p.text(egui::pos2(resp.rect.left() + 23.0, resp.rect.center().y), egui::Align2::LEFT_CENTER, txt_w, egui::FontId::proportional(11.5), tcol);
+                            if resp.clicked() { clicked_w = true; }
+                        });
+                        if clicked_w {
+                            self.avvisi_dialog = AvvisiDialog::from_warnings(&self.warnings, true);
+                            self.show_avvisi_window = true;
+                        }
                     });
                 });
 

@@ -22,3 +22,5 @@ pub mod param_terreno;
 pub mod info;
 
 pub mod stampa;
+
+pub mod avvisi;
