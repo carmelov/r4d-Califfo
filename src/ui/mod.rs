@@ -24,3 +24,5 @@ pub mod info;
 pub mod stampa;
 
 pub mod avvisi;
+
+pub mod simbologia;

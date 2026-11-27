@@ -134,6 +134,7 @@ pub struct CaliffoApp {
     pub show_info_window: bool,
     pub show_stampa_window: bool,
     pub show_avvisi_window: bool,
+    pub show_simbologia_window: bool,
     pub avvisi_dialog: AvvisiDialog,
     pub stampa_dialog: StampaDialog,
     pub status_msg: String,
@@ -222,6 +223,7 @@ impl CaliffoApp {
             show_unita_window: false, show_info_window: false,
             show_stampa_window: false,
             show_avvisi_window: false,
+            show_simbologia_window: false,
             avvisi_dialog: AvvisiDialog::default(),
             stampa_dialog: StampaDialog::default(), status_msg: String::new(),
             prof: false, ffvesic: false, solltrsisma: false, active_canvas_tab: 0,
@@ -847,7 +849,13 @@ impl eframe::App for CaliffoApp {
             }
         }
 
-                if self.show_avvisi_window {
+                if self.show_simbologia_window {
+            let mut open = self.show_simbologia_window;
+            crate::ui::simbologia::show_simbologia_dialog(ctx, &mut open, self.project.gf.teoria);
+            self.show_simbologia_window = open;
+        }
+
+        if self.show_avvisi_window {
             let mut open = self.show_avvisi_window;
             crate::ui::avvisi::show_avvisi_dialog(ctx, &mut open, &self.avvisi_dialog);
             self.show_avvisi_window = open;
@@ -1028,7 +1036,7 @@ impl CaliffoApp {
                         });
                     ui.add_space(28.0);
                     if ui.add_sized([92.0, 22.0], egui::Button::new("Limitazioni")).clicked() {
-                        self.status_msg = "Simbologia e limitazioni teoria".into();
+                        self.show_simbologia_window = true;
                     }
                 });
                 if ui.checkbox(&mut self.sismiche_attive, "Considera combinazioni sismiche per qlim, con:").changed() {
