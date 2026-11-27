@@ -181,6 +181,10 @@ pub struct CaliffoApp {
 }
 
 impl CaliffoApp {
+    fn is_any_modal_open(&self) -> bool {
+        self.show_avvisi_window || self.show_bowles_window || self.show_carichi_window || self.show_cedimenti_window || self.show_confronto_window || self.show_dati_fond_window || self.show_dati_sismici || self.show_fox_window || self.show_funzione_ny_window || self.show_generica_window || self.show_info_window || self.show_language_window || self.show_magagna_parametri || self.show_manuale_g_window || self.show_param_terreno_window || self.show_parametri_window || self.show_preferenze_window || self.show_simbologia_window || self.show_sisma_window || self.show_stampa_window || self.show_superficie_rottura_window || self.show_unita_window
+    }
+
     pub fn new() -> Self {
         let mut proj = CaliffoProject::default();
         if proj.unita[0].descr.is_empty() || proj.unita[0].fattU <= 0.0 {
@@ -435,6 +439,7 @@ impl CaliffoApp {
 
 impl eframe::App for CaliffoApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        let modal_open = self.is_any_modal_open();
         let mut visuals = egui::Visuals::light();
         visuals.panel_fill = califfo_colors::BG_MAIN;
         visuals.window_fill = califfo_colors::BG_PANEL;
@@ -456,6 +461,7 @@ impl eframe::App for CaliffoApp {
         if self.dirty { self.calculate(); }
 
         egui::TopBottomPanel::top("menu_and_toolbar").show(ctx, |ui| {
+            if modal_open { ui.disable(); }
             egui::menu::bar(ui, |ui| {
                 ui.menu_button(&self.translator.tr("File"), |ui| {
                     if menu_item_icon(ui, &self.translator.tr("Nuovo"), "Nuovo1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Nuovo1.Image.png"), true) { *self = Self::new(); ui.close_menu(); }
@@ -630,6 +636,7 @@ impl eframe::App for CaliffoApp {
         });
 
         egui::TopBottomPanel::bottom("status_bar").show(ctx, |ui| {
+            if modal_open { ui.disable(); }
             ui.horizontal(|ui| {
                 let box_st = |ui: &mut egui::Ui, txt: &str| {
                     egui::Frame::none().stroke(egui::Stroke::new(1.0_f32, califfo_colors::BORDER)).inner_margin(egui::Margin::symmetric(6.0, 2.0)).show(ui, |ui| {
@@ -659,6 +666,7 @@ impl eframe::App for CaliffoApp {
             });
 
         egui::CentralPanel::default().show(ctx, |ui| {
+            if modal_open { ui.disable(); }
             egui::ScrollArea::vertical().id_salt("left_scroll").auto_shrink([false, false]).show(ui, |ui| {
                 ui.push_id("theory_panel", |ui| { self.theory_panel(ui); });
                 ui.add_space(4.0);
@@ -952,6 +960,7 @@ impl eframe::App for CaliffoApp {
 }
 
 impl CaliffoApp {
+
     fn open_carichi_dialog(&mut self, mode: usize) {
         self.carichi_mode = mode;
         let soll_src = match mode {
