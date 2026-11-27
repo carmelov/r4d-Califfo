@@ -16,6 +16,7 @@ use crate::ui::sisma_dm2008::{SismaDM2008Dialog, SismaDM2008Result};
 use crate::ui::generica::{GenericaDialog, GenericaDialogResult};
 use crate::ui::funzione_ny::{FunzioneNyDialog, FunzioneNyResult};
 use crate::ui::manuale_g::ManualeGDialog;
+use crate::ui::stampa::{StampaDialog, StampaDialogResult, FormatoStampa};
 use crate::ui::param_terreno::{ParamTerrenoDialog, ParamTerrenoResult};
 
 
@@ -130,6 +131,8 @@ pub struct CaliffoApp {
     pub show_unita_window: bool,
     pub unita_dialog_state: UnitaMisuraState,
     pub show_info_window: bool,
+    pub show_stampa_window: bool,
+    pub stampa_dialog: StampaDialog,
     pub status_msg: String,
     pub prof: bool,
     pub ffvesic: bool,
@@ -213,7 +216,9 @@ impl CaliffoApp {
             dirty: true, current_comb: 0, warnings: Vec::new(), current_file: String::new(),
             recent_files: Vec::new(), sismiche_attive: false, show_dati_sismici: false,
             show_carichi_window: false, carichi_mode: 0, show_superficie_rottura_window: false,
-            show_unita_window: false, show_info_window: false, status_msg: String::new(),
+            show_unita_window: false, show_info_window: false,
+            show_stampa_window: false,
+            stampa_dialog: StampaDialog::default(), status_msg: String::new(),
             prof: false, ffvesic: false, solltrsisma: false, active_canvas_tab: 0,
             surface_of_failure: None,
             unita_dialog_state: unita_state,
@@ -433,7 +438,11 @@ impl eframe::App for CaliffoApp {
                     }
                     if menu_item_icon(ui, "Salva con nome...", "Salvaconnome1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Salvaconnome1.Image.png"), true) { ui.close_menu(); self.save_dialog(); }
                     ui.separator();
-                    if menu_item_icon(ui, "Stampa", "Stampa1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Stampa1.Image.png"), true) { self.status_msg = "Stampa in preparazione".into(); ui.close_menu(); }
+                    if menu_item_icon(ui, "Stampa", "Stampa1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Stampa1.Image.png"), true) {
+                        self.stampa_dialog = StampaDialog::from_project(&self.project);
+                        self.show_stampa_window = true;
+                        ui.close_menu();
+                    }
                     ui.separator();
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing.x = 6.0;
@@ -544,7 +553,10 @@ impl eframe::App for CaliffoApp {
                     ui.separator();
                     let _ = menu_item_noicon(ui, "Controlla versione", true);
                     ui.separator();
-                    if menu_item_icon(ui, "Informazioni su...", "Informazionisu1.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Informazionisu1.Image.png"), true) { self.show_info_window = true; ui.close_menu(); }
+                    if menu_item_icon(ui, "Informazioni su...", "InfoSu", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Informazionisu1.Image.png"), true) {
+                        self.show_info_window = true;
+                        ui.close_menu();
+                    }
                 });
             });
 
@@ -558,7 +570,10 @@ impl eframe::App for CaliffoApp {
                     if self.current_file.is_empty() { self.save_dialog(); } else { let p = self.current_file.clone(); self.save_file(std::path::Path::new(&p)); }
                 }
                 if toolbar_icon_btn(ui, "Salva con nome", "SalvaCome.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__SalvaCome.Image.png")) { self.save_dialog(); }
-                if toolbar_icon_btn(ui, "Stampa", "radioButton5.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__radioButton5.Image.png")) { self.status_msg = "Stampa in preparazione".into(); }
+                if toolbar_icon_btn(ui, "Stampa", "radioButton5.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__radioButton5.Image.png")) {
+                    self.stampa_dialog = StampaDialog::from_project(&self.project);
+                    self.show_stampa_window = true;
+                }
                 ui.separator();
                 if toolbar_icon_btn(ui, "Carichi esterni statici (SLU)", "radioButton6.Image", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__radioButton6.Image.png")) {
                     self.open_carichi_dialog(0);
@@ -662,26 +677,15 @@ impl eframe::App for CaliffoApp {
                 }
             }
         }
-        if self.show_info_window {
-            egui::Window::new("Informazioni su CALIFFO")
-                .open(&mut self.show_info_window)
-                .resizable(false)
-                .show(ctx, |ui| {
-                    ui.heading("r4d-CALIFFO");
-                    ui.label("Calcolo capacità portante e cedimenti delle fondazioni superficiali.");
-                    ui.label("Porting Rust/egui da CALIFFO C#.");
-                });
-        }
+
         if self.show_parametri_window {
             let mut open = self.show_parametri_window;
             match crate::ui::parametri_normativi::show_parametri_dialog(ctx, &mut open, &mut self.parametri_dialog) {
                 ParametriDialogResult::Ok => {
-                    let magagna = self.parametri_dialog.apply_to(&mut self.project.m, &mut self.project.r);
-                    self.project.r_qult = self.project.r[0];
-                    self.project.r_scorr = self.project.r[1];
-                    self.show_parametri_window = false;
-                    self.dirty = true;
-                    if magagna {
+                    if self.parametri_dialog.apply_to(&mut self.project.m, &mut self.project.r) {
+                        self.show_parametri_window = false;
+                        self.dirty = true;
+                    } else {
                         self.show_magagna_parametri = true;
                     }
                 }
@@ -827,6 +831,53 @@ impl eframe::App for CaliffoApp {
                     self.show_funzione_ny_window = open;
                 }
             }
+        }
+
+                if self.show_stampa_window {
+            let mut open = self.show_stampa_window;
+            match crate::ui::stampa::show_stampa_dialog(ctx, &mut open, &mut self.stampa_dialog) {
+                StampaDialogResult::Ok => {
+                    let nome_clf = if self.current_file.is_empty() { "Nuovo.clf" } else { self.current_file.as_str() };
+                    let rtf = crate::ui::stampa::genera_tabulato_rtf(&self.project, &self.stampa_dialog, &self.calc_ctx, nome_clf);
+                    match self.stampa_dialog.formato {
+                        FormatoStampa::Docx => {
+                            if let Some(path) = rfd::FileDialog::new().set_file_name("Relazione_Califfo.doc").save_file() {
+                                let _ = std::fs::write(&path, rtf);
+                                let _ = std::process::Command::new("open").arg(&path).spawn();
+                            }
+                        }
+                        FormatoStampa::Pdf => {
+                            if let Some(path) = rfd::FileDialog::new().set_file_name("Relazione_Califfo.pdf").save_file() {
+                                let tmp_rtf = "/tmp/califfo_report.rtf";
+                                let _ = std::fs::write(tmp_rtf, &rtf);
+                                if let Ok(out) = std::process::Command::new("/usr/sbin/cupsfilter")
+                                    .args(["-m", "application/pdf", tmp_rtf])
+                                    .output()
+                                {
+                                    if !out.stdout.is_empty() {
+                                        let _ = std::fs::write(&path, &out.stdout);
+                                        let _ = std::process::Command::new("open").arg(&path).spawn();
+                                    }
+                                }
+                            }
+                        }
+                        FormatoStampa::Stampante => {
+                            let tmp_rtf = "/tmp/califfo_print.rtf";
+                            let _ = std::fs::write(tmp_rtf, &rtf);
+                            let _ = std::process::Command::new("open").args(["-a", "Preview", tmp_rtf]).spawn();
+                        }
+                    }
+                    self.show_stampa_window = false;
+                }
+                StampaDialogResult::Cancel => { self.show_stampa_window = false; }
+                StampaDialogResult::None => { self.show_stampa_window = open; }
+            }
+        }
+
+        if self.show_info_window {
+            let mut open = self.show_info_window;
+            crate::ui::info::show_info_dialog(ctx, &mut open, "1.7.0.0", "Giugno 2024");
+            self.show_info_window = open;
         }
 
         // fine di update
