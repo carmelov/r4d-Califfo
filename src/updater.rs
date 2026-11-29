@@ -242,7 +242,7 @@ pub fn show_updater_dialog(ctx: &egui::Context, state: &mut UpdaterState) {
     if !state.show_dialog { return; }
     let mut window_open = state.show_dialog;
     let mut close_clicked = false;
-    let win_frame = egui::Frame::window(&ctx.style()).fill(egui::Color32::from_rgb(240, 240, 240)).stroke(egui::Stroke::new(1.0, egui::Color32::from_rgb(120, 120, 120)));
+    let win_frame = egui::Frame::window(&ctx.style()).fill(egui::Color32::from_rgb(240, 240, 240)).stroke(egui::Stroke::new(1.0_f32, egui::Color32::from_rgb(120, 120, 120)));
 
     egui::Window::new("Aggiornamento CALIFFO").open(&mut window_open).frame(win_frame).collapsible(false).resizable(false).movable(true).constrain(true).default_pos([340.0, 220.0]).default_size([460.0, 240.0]).show(ctx, |ui| {
         ui.add_space(6.0);
