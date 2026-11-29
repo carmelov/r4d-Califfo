@@ -1,17 +1,9 @@
-# r4d-Califfo
+# CALIFFO 1.8.0.0
 
-Traduzione in Rust del software geotecnico CALIFFO per il calcolo della capacità portante delle fondazioni superficiali.
+Software per il calcolo della capacità portante e dei cedimenti delle fondazioni superficiali secondo le NTC 2018.
 
-## Struttura del progetto
+* **Autori**: Carmelo Viavattene (routine di calcolo dal 2019 e traduzione in C# e Rust) — Ottimizzato con IA Qwen e Gemini.
+* **Piattaforme supportate**: macOS (Apple Silicon / Intel) e Windows 10 / Windows 11 (64-bit).
 
-- `src/constants.rs` - Costanti (terraggi, teorie, ecc.)
-- `src/models.rs` - Strutture dati (Geometria, Sollecitazioni, ecc.)
-- `src/clf_io.rs` - Lettura/scrittura file .clf
-- `src/math_engine.rs` - Motore matematico (da implementare)
-- `tests/clf_test.rs` - Test di validazione con file .clf originali
-
-## Come usare
-
-```bash
-cargo build
-cargo test
+## Download (Release)
+I pacchetti pronti all'uso (comprensivi di `Esempi validazione`, manuali e `Califfo.INI`) sono disponibili nella sezione [**Releases**](https://github.com).
