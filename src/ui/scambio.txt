@@ -22,76 +22,32 @@ carmeloviavattene@Mac r4d-califfo % clear
 
 
 
-carmeloviavattene@Mac r4d-califfo % ls -la assets/ assets/csharp_icons/ 2>/dev/null | grep -iE "ico|icon|logo|conch|califfo"
-cat src/main.rs
+carmeloviavattene@Mac r4d-califfo % 
+carmeloviavattene@Mac r4d-califfo % 
+carmeloviavattene@Mac r4d-califfo % 
+carmeloviavattene@Mac r4d-califfo % >....                                       
 
-drwxr-xr-x  96 carmeloviavattene  staff  3072 26 nov 23:22 csharp_icons
-assets/csharp_icons/:
--rw-r--r--   1 carmeloviavattene  staff   644 26 nov 23:22 CaliffoPrinc__Apri1.Image.png
--rw-r--r--   1 carmeloviavattene  staff   640 26 nov 23:22 CaliffoPrinc__Azzeratabella1.Image.png
--rw-r--r--   1 carmeloviavattene  staff  1166 26 nov 23:22 CaliffoPrinc__BtnAvvisi.Image.png
--rw-r--r--   1 carmeloviavattene  staff  1276 26 nov 23:22 CaliffoPrinc__Cancellarigadelcursore1.Image.png
--rw-r--r--   1 carmeloviavattene  staff   281 26 nov 23:22 CaliffoPrinc__Cedimentoedometricoterrenicoerenti1.Image.png
--rw-r--r--   1 carmeloviavattene  staff   317 26 nov 23:22 CaliffoPrinc__CombinazionedicaricosismicaperteorieglobaliSLVSLD1.Image.png
--rw-r--r--   1 carmeloviavattene  staff   323 26 nov 23:22 CaliffoPrinc__Combinazionidicaricosismiche1.Image.png
--rw-r--r--   1 carmeloviavattene  staff  1018 26 nov 23:22 CaliffoPrinc__CombinazionidicaricoSLEpercedimenti1.Image.png
--rw-r--r--   1 carmeloviavattene  staff  1100 26 nov 23:22 CaliffoPrinc__Configurazione1.Image.png
--rw-r--r--   1 carmeloviavattene  staff   544 26 nov 23:22 CaliffoPrinc__Confrontotrateorie1.Image.png
--rw-r--r--   1 carmeloviavattene  staff   823 26 nov 23:22 CaliffoPrinc__Contenuto1.Image.png
--rw-r--r--   1 carmeloviavattene  staff   680 26 nov 23:22 CaliffoPrinc__Copiarigasoprailcursore1.Image.png
--rw-r--r--   1 carmeloviavattene  staff   904 26 nov 23:22 CaliffoPrinc__DeterminazionemanualemoduloditaglioG1.Image.png
--rw-r--r--   1 carmeloviavattene  staff   490 26 nov 23:22 CaliffoPrinc__Esci1.Image.png
--rw-r--r--   1 carmeloviavattene  staff   761 26 nov 23:22 CaliffoPrinc__Fondazionipoligonalipertorri1.Image.png
--rw-r--r--   1 carmeloviavattene  staff  1019 26 nov 23:22 CaliffoPrinc__Formagenericafondazione1.Image.png
--rw-r--r--   1 carmeloviavattene  staff   308 26 nov 23:22 CaliffoPrinc__FunzioneNydiTerzaghi1.Image.png
--rw-r--r--   1 carmeloviavattene  staff  2096 26 nov 23:22 CaliffoPrinc__Informazionisu1.Image.png
--rw-r--r--   1 carmeloviavattene  staff  2613 26 nov 23:22 CaliffoPrinc__Inseriscerigaprimadelcursore1.Image.png
--rw-r--r--   1 carmeloviavattene  staff   297 26 nov 23:22 CaliffoPrinc__Inseriscicarichi1.Image.png
--rw-r--r--   1 carmeloviavattene  staff   713 26 nov 23:22 CaliffoPrinc__LinguaUtente.Image.png
--rw-r--r--   1 carmeloviavattene  staff   326 26 nov 23:22 CaliffoPrinc__Nuovo1.Image.png
--rw-r--r--   1 carmeloviavattene  staff   333 26 nov 23:22 CaliffoPrinc__Parametrifisiciterreno1.Image.png
--rw-r--r--   1 carmeloviavattene  staff  1077 26 nov 23:22 CaliffoPrinc__ParametriNormativi1.Image.png
--rw-r--r--   1 carmeloviavattene  staff  1065 26 nov 23:22 CaliffoPrinc__Preferenzeutente1.Image.png
--rw-r--r--   1 carmeloviavattene  staff   326 26 nov 23:22 CaliffoPrinc__radioButton1.Image.png
--rw-r--r--   1 carmeloviavattene  staff  1073 26 nov 23:22 CaliffoPrinc__radioButton10.Image.png
--rw-r--r--   1 carmeloviavattene  staff   281 26 nov 23:22 CaliffoPrinc__radioButton11.Image.png
--rw-r--r--   1 carmeloviavattene  staff   333 26 nov 23:22 CaliffoPrinc__radioButton12.Image.png
--rw-r--r--   1 carmeloviavattene  staff   490 26 nov 23:22 CaliffoPrinc__radioButton13.Image.png
--rw-r--r--   1 carmeloviavattene  staff   644 26 nov 23:22 CaliffoPrinc__radioButton2.Image.png
--rw-r--r--   1 carmeloviavattene  staff   700 26 nov 23:22 CaliffoPrinc__radioButton5.Image.png
--rw-r--r--   1 carmeloviavattene  staff   297 26 nov 23:22 CaliffoPrinc__radioButton6.Image.png
--rw-r--r--   1 carmeloviavattene  staff   323 26 nov 23:22 CaliffoPrinc__radioButton7.Image.png
--rw-r--r--   1 carmeloviavattene  staff   317 26 nov 23:22 CaliffoPrinc__radioButton8.Image.png
--rw-r--r--   1 carmeloviavattene  staff  1018 26 nov 23:22 CaliffoPrinc__radioButton9.Image.png
--rw-r--r--   1 carmeloviavattene  staff   746 26 nov 23:22 CaliffoPrinc__Ruotafondazionedi901.Image.png
--rw-r--r--   1 carmeloviavattene  staff   596 26 nov 23:22 CaliffoPrinc__salva1.Image.png
--rw-r--r--   1 carmeloviavattene  staff   997 26 nov 23:22 CaliffoPrinc__SalvaCome.Image.png
--rw-r--r--   1 carmeloviavattene  staff   997 26 nov 23:22 CaliffoPrinc__Salvaconnome1.Image.png
--rw-r--r--   1 carmeloviavattene  staff   596 26 nov 23:22 CaliffoPrinc__SpSalva.Image.png
--rw-r--r--   1 carmeloviavattene  staff   700 26 nov 23:22 CaliffoPrinc__Stampa1.Image.png
--rw-r--r--   1 carmeloviavattene  staff   528 26 nov 23:22 CaliffoPrinc__Unitdimisura1.Image.png
--rw-r--r--   1 carmeloviavattene  staff   281 26 nov 23:22 Generica__Inseriscicombinazionidicaricosismiche1.Image.png
--rw-r--r--   1 carmeloviavattene  staff   229 26 nov 23:22 Generica__InseriscicombinazionidicaricoSLEpercedimenti1.Image.png
--rw-r--r--   1 carmeloviavattene  staff   223 26 nov 23:22 Generica__Inseriscicombinazionidicaricostatico1.Image.png
-// src/main.rs
-// Entry point dell'applicazione r4d-Califfo
-// Replica fedele dell'interfaccia di CALIFFO 1.8.0.0
+for r, _, fs in os.walk("src"):
+    for fn in fs:
+        if fn.endswith(".rs"):
+            p = os.path.join(r, fn)
+            lines = open(p, encoding="utf-8").readlines()
+            for idx, line in enumerate(lines):
+                if "Carmelo Viavattene" in line:
+                    print(f"Trovato in {p}:{idx+1}: {line.rstrip()}")
+                    if "Ottimizzato con IA Qwen e Gemini" not in "".join(lines[idx:idx+4]):
+                        new_line = line.replace(
+                            "Carmelo Viavattene (routine di calcolo dal 2019 e traduzione in C# e rust)",
+                            "Ottimizzato con IA Qwen e Gemini",
+                        )
+                        lines.insert(idx + 1, new_line)
+                        open(p, "w", encoding="utf-8").writelines(lines)
+                        print(f"[OK] Inserito credito IA in {p} alla riga {idx+2}")
+                    break
+EOF
 
-use eframe::egui;
-use r4d_califfo::ui::CaliffoApp;
-
-fn main() -> Result<(), eframe::Error> {
-    let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_inner_size([1200.0, 800.0])
-            .with_min_inner_size([800.0, 600.0])
-            .with_title("CALIFFO 1.8.0.0 - [Nuovo.clf]"),
-        ..Default::default()
-    };
-    
-    eframe::run_native(
-        "r4d-Califfo",
-        options,
-        Box::new(|_cc| Ok(Box::new(CaliffoApp::new()))),
-    )
-}%                                                                              carmeloviavattene@Mac r4d-califfo % 
+Trovato in src/ui/help_data.rs:10:     HelpTopic { id: "1881479ABEE740FC9D3C2F27F4D36D77", title: "Gli autori", depth: 0, body: "StyleTemplateIdÎžÞMTabs-9 2 0 0 2 0 4\n\nBrodo di coltura entro cui si è sviluppato il progetto\nCa.Li.fFo.\nè stato il forum\n\"Il Bar dell'ingegneria\"\nun forum frequentato da ingegneri, il cui scopo è quello di condividere conoscenze, problemi, impressioni.\nI suoi autori pertanto sono tutti gli utenti che hanno frequentato quel forum nel periodo da Dicembre del 2012 ad Agosto del 2013.) Preziosi infatti sono stati gli spunti, i suggerimenti, i supporti bibliografici, le segnalazioni, i semplici incoraggiamenti, che buona parte degli utenti si sono prodigati a dare ai \"muratori\" che nel frattempo, mattone dopo mattone, provvedevano a sviluppare il programma.)\nI \"muratori\"\nL'incipit è partito da\nAfazio\nCon un semplice thread -\n\"Hansen e Gretel\"\nil titolo - ha posto il problema: Creare una serie di routine in VBA che potessero risolvere il problema del calcolo a carico ultimo di fondazioni superficiali utilizzando parecchie delle teorie conosciute.\nL'obiettivo: andare a recuperare la miriade di formuline per ogni singola teoria, al fine di realizzare generiche routine in grado di determinare il carico ultimo di fondazioni superficiali non vincolate ad una teoria ben precsa, ma alle tante che si volevano indagare.) ) Un plauso alla sua curiosità, alla sua voglia di rispolverare concetti studiati tempo fa, al suo non scoraggiarsi di fronte alle riserve mentali di tanti di noi.) Il thread è riuscito, in maniera eclatante, a focalizzare l'attenzione di tanti.) ) A quel punto è arrivato\nZax\nIntanto che Afazio sviluppava le sue prime routine, destinate ad essere innervate in un foglio Excel, mi proponevo di ricavarne invece, traducendo le routine VBA in linguaggio C, un programma autonomo stand-alone, con l'interfaccia utente che oggi potete apprezzare. Ho anche proposto il nome al programma, accettato da tutti.) E' così che\nCA.LI.fFO\n(\nCA\nrico\nLI\nmite\nFO\nndazioni) ha visto la prima luce.\nPoi si è aggregato alla comitiva\nReversi\nSi è prontamente autocandidato alla redazione del\nManuale teorico\nche accompagna il programma e questo help in linea.\nFondamentale è stato il suo apporto di conoscenza, pignoleria, rigore.) Se oggi\nCa.Li.fFo. 1.3\ndetermina il carico ultimo così come lo hanno pensato i singoli Autori trattati lo si deve alla sua capacità di reperire la bibliografia di riferimento, alla sua capacità critica di lettura, alla sua pazienza nel disincagliarci dalle secche in cui a volte siamo caduti.\nIl\nManuale teorico\nche accompagna\nCa.Li.fFo. 1.0\nè di gran lunga più importante di Califfo stesso.\n\nInfine nel 2019 sono arrivato io,\nCarmelo Viavattene\nMi sono autocandidato all'aggiornamento di Califfo dapprima dal compilatore Borland C++Builder 6.0 (con cui era stato scritto da Zax) al compilatore Embarcadero C++Builder 10.3, inserendo le routines per il calcolo dei cedimenti elastici di Bowles (con le formule ed i trucchetti suggeriti da\nReversi\n, ed aggiungendo i grafici nelle stampe in PDF (anche se il grafico poi si doveva riposizionare).\nSuccessivamente, sia per avere l'output su file Word, sia per rivisitare tutto il codice al fine di eliminare alcuni errori tipici del linguaggio C++, sia per avere un file di installazione, sia per ammodernare il sistema di Help in linea dal veccgio sistema di Windows in formato .HLP agli ormai standardizzati help in formato .CHM, ho riconvertito tutto il codice in C#, e cercato di rendere l'interfaccia tutta omogenea)\nNon voglio dimenticare nessuno, ma tra gli altri, per suggerimenti, link bibliografici, fogli elettronici messi a disposizione, segnalazioni di errori, ecc. non posso non ricordare\nQuattropassi\ning.willy\ng.iaria\nMassimo.T\nLisa Camayana\nIngB\nMccoy\nminis, quattropassi\nNon me ne vogliano gli altri che qui non sto ricordando.) ) A seguire il thread che ho ricordato sopra ne sono nati tanti e tanti altri. Ognuno riguardante un ben preciso aspetto tra quelli trattati dal\nCa.Li.fFo.\ne nel suo\nManuale teorico\n. Ad esempio sono nati specifici thread relativi ai vari Autori che si sono occupati della determinazione del fattore Ny della \"\"\nformula trinomia\nD162M1\n, oppure thread relativi alla possibile trattazione dei terreni stratificati, oppure ancora sulle caratteristiche geometriche della superficie di rottura che si forma all'interno del terreno, sui valori caratteristici dei parametri geotecnici, e tanti altri che ancora si trovano (basta cercarli) all'interno del forum.\nCosa strana di questa sarabanda di partecipanti 'casuali' è che nessuno è classificabile come un geotecnico in senso stretto.) ) Ingegneri che nella vita professionale fanno tutt'altro. Nessun docente universitario. Genericamente strutturisti.) Forse perchè adusi alla 'precisione' degli algoritmi relativi alle strutture in elevazione, non ci siamo mai lasciati ammaliare dalle sirene che ci dicevano: \"E' la geotecnica....baby!\", intendendo che qualche sbavatura qua e la sarebbe anche stata ammessa, considerando le incertezze insite nel 'mezzo' oggetto di indagine. Numericamente non abbiamo mai abdicato ad alcun compromesso.) ) In definitiva ci siamo molto divertiti. Abbiamo studiato, approfondito, affrontato tanti problemi, ed anche, con soddisfazione, capiti molti di quei meccanismi che a suo tempo, quando li avevamo affrontati nelle aule universitarie, ci erano in fondo sfuggiti.\nCa.Li.fFo.\nè il prodotto di questo approfondimento. Non era però lo scopo ultimo per il quale ci siamo mossi.\nMa senza di esso non saremmo riusciti a capire quanto alla fine abbiamo capito.) ) Speriamo che il suo utilizzo serva ad alimentare e stimolare in altri la curiosità che è stata la nostra." },
+[OK] Inserito credito IA in src/ui/help_data.rs alla riga 11
+Trovato in src/ui/info.rs:68:                 ui.label(egui::RichText::new("Carmelo Viavattene (routine di calcolo dal 2019 e traduzione in C# e rust)").italics().small());
+[OK] Inserito credito IA in src/ui/info.rs alla riga 69
+carmeloviavattene@Mac r4d-califfo % 
