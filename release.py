@@ -56,12 +56,18 @@ def copy_extras(dest_dirs):
             for d in dest_dirs:
                 shutil.copytree(es_src, os.path.join(d, "Esempi validazione"), dirs_exist_ok=True)
             break
-    for fn in os.listdir(CS_DIR):
-        if fn.lower().endswith(".pdf") or "manuale" in fn.lower():
-            src_doc = os.path.join(CS_DIR, fn)
+    allowed_pdfs = [
+        "Califfo - Manuale teorico 2020.03.28.pdf",
+        "Manuale di validazione 2015.02.12 + segnalibri.pdf",
+    ]
+    for fn in allowed_pdfs:
+        for base_search in [CS_DIR, os.path.join(CS_DIR, "bin", "Release"), os.path.join(CS_DIR, "bin", "Debug")]:
+            src_doc = os.path.join(base_search, fn)
             if os.path.isfile(src_doc):
                 for d in dest_dirs:
                     shutil.copy2(src_doc, os.path.join(d, fn))
+                print(f"[OK] Allegato manuale: {fn}")
+                break
     for base_search in [CS_DIR, os.path.join(CS_DIR, "bin", "Release"), os.path.join(CS_DIR, "bin", "Debug")]:
         ini_src = os.path.join(base_search, "Califfo.INI")
         if os.path.isfile(ini_src):
