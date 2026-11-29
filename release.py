@@ -131,10 +131,15 @@ def build_packages(ver):
     return mac_zip, win_zip
 
 def main():
-    notes = " ".join(sys.argv[1:]).strip() or "Aggiornamenti, correzioni e miglioramenti."
+    dry_run = "--dry-run" in sys.argv
+    args = [a for a in sys.argv[1:] if a != "--dry-run"]
+    notes = " ".join(args).strip() or "Aggiornamenti, correzioni e miglioramenti."
     old_ver = get_current_version()
     new_ver = bump_version(old_ver)
     print(f"=== RILASCIO AUTOMATICO CALIFFO: {old_ver} -> {new_ver} ===")
+    if dry_run:
+        print(f"[DRY-RUN] Simulazione completata: nessuna modifica applicata, tag previsto v{new_ver}, note: '{notes}'")
+        return
 
     update_files(old_ver, new_ver)
     run(["git", "add", "Cargo.toml", "README.md", "src/"])
