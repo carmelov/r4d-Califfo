@@ -455,7 +455,7 @@ impl eframe::App for CaliffoApp {
                 .and_then(|s| s.to_str())
                 .unwrap_or(self.current_file.as_str())
         };
-        ctx.send_viewport_cmd(egui::ViewportCommand::Title(format!("CALIFFO 1.8.2.0 - [{}]", nome_finestra)));
+        ctx.send_viewport_cmd(egui::ViewportCommand::Title(format!("CALIFFO 1.8.3.0 - [{}]", nome_finestra)));
 
         self.updater.poll();
         ctx.style_mut(|s| s.interaction.tooltip_delay = 0.25);
@@ -997,7 +997,7 @@ impl eframe::App for CaliffoApp {
 
         if self.show_info_window {
             let mut open = self.show_info_window;
-            crate::ui::info::show_info_dialog(ctx, &mut open, "1.8.2.0", "Novembre 2026");
+            crate::ui::info::show_info_dialog(ctx, &mut open, "1.8.3.0", "Novembre 2026");
             self.show_info_window = open;
         }
 
