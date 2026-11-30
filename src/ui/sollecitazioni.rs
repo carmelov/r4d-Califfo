@@ -463,7 +463,7 @@ pub fn show_sollecitazioni_dialog(
                                     ui.spacing_mut().item_spacing.x = 2.0;
                                     let r_lbl = egui::Frame::none().fill(header_bg).inner_margin(2.0).show(ui, |ui| {
                                         ui.add_sized([w_comb - 4.0, 16.0], egui::Label::new(egui::RichText::new(format!("{}", i + 1)).font(font_sm.clone()).strong()))
-                                    }).inner;
+                                    }).inner.on_hover_text("Combinazione di carico\nClick con altro pulsante del mouse per menù contestuale");
                                     if r_lbl.clicked() { state.selected_row = i; }
                                     r_lbl.context_menu(|ui| {
                                         if ui.button(&crate::ui::language::tr("Azzera intera tabella")).clicked() { menu_action = Some((0, i)); ui.close_menu(); }
@@ -476,7 +476,7 @@ pub fn show_sollecitazioni_dialog(
                                     });
 
                                     macro_rules! cell_s {
-                                        ($arr:expr, $fatt:expr, $dig:expr) => {{
+                                        ($arr:expr, $fatt:expr, $dig:expr, $tip:expr) => {{
                                             let mut txt = format!("{:.*}", $dig, ($arr[i] as f64) * $fatt);
                                             let resp = ui.add_sized(
                                                 [w_col, 17.0],
@@ -491,6 +491,7 @@ pub fn show_sollecitazioni_dialog(
                                                     $arr[i] = (v / $fatt) as f32;
                                                 }
                                             }
+                                            let resp = resp.on_hover_text(format!("{}\nClick con altro pulsante del mouse per menù contestuale", $tip));
                                             resp.context_menu(|ui| {
                                                 if ui.button(&crate::ui::language::tr("Azzera intera tabella")).clicked() { menu_action = Some((0, i)); ui.close_menu(); }
                                                 ui.separator();
@@ -503,17 +504,17 @@ pub fn show_sollecitazioni_dialog(
                                         }};
                                     }
 
-                                    cell_s!(state.soll.N, ff, fdig);
+                                    cell_s!(state.soll.N, ff, fdig, format!("Sforzo normale N ({})", fd));
                                     if state.soll.visXYLB == 0 {
-                                        cell_s!(state.soll.Mx, mf, mdig);
-                                        cell_s!(state.soll.My, mf, mdig);
-                                        cell_s!(state.soll.Vx, ff, fdig);
-                                        cell_s!(state.soll.Vy, ff, fdig);
+                                        cell_s!(state.soll.Mx, mf, mdig, format!("Momento flettente asse X ({})", md));
+                                        cell_s!(state.soll.My, mf, mdig, format!("Momento flettente asse Y ({})", md));
+                                        cell_s!(state.soll.Vx, ff, fdig, format!("Sforzo di taglio in direzione X ({})", fd));
+                                        cell_s!(state.soll.Vy, ff, fdig, format!("Sforzo di taglio in direzione Y ({})", fd));
                                     } else {
-                                        cell_s!(state.soll.mb, mf, mdig);
-                                        cell_s!(state.soll.ml, mf, mdig);
-                                        cell_s!(state.soll.vl, ff, fdig);
-                                        cell_s!(state.soll.vb, ff, fdig);
+                                        cell_s!(state.soll.mb, mf, mdig, format!("Momento flettente Mb ({})", md));
+                                        cell_s!(state.soll.ml, mf, mdig, format!("Momento flettente Ml ({})", md));
+                                        cell_s!(state.soll.vl, ff, fdig, format!("Sforzo di taglio Vl ({})", fd));
+                                        cell_s!(state.soll.vb, ff, fdig, format!("Sforzo di taglio Vb ({})", fd));
                                     }
 
                                     if state.mode == 1 {
@@ -521,10 +522,15 @@ pub fn show_sollecitazioni_dialog(
                                         let vy_v = if state.soll.visXYLB == 0 { state.soll.Vy[i] } else { state.soll.vb[i] };
                                         let vyn = if state.soll.N[i] != 0.0 { vy_v / state.soll.N[i] } else { 0.0 };
                                         let scarto = vyn - state.sis_khi;
-                                        for val in [vyn, scarto] {
+                                        for (k_i, val) in [vyn, scarto].into_iter().enumerate() {
+                                            let k_tip = if k_i == 0 {
+                                                "Rapporto Vy/N che è possibile utilizzare come khi nelle teorie sismiche 'globali'"
+                                            } else {
+                                                "Scarto del rapporto Vy/N rispetto a khi calcolato nella finestra 'Dati sismici'"
+                                            };
                                             egui::Frame::none().fill(egui::Color32::WHITE).stroke(border).inner_margin(1.5).show(ui, |ui| {
                                                 ui.add_sized([w_khi - 3.0, 14.0], egui::Label::new(egui::RichText::new(format!("{:.3}", val)).font(font_sm.clone())));
-                                            });
+                                            }).response.interact(egui::Sense::hover()).on_hover_text(k_tip);
                                         }
                                     }
                                 });

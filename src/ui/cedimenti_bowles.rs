@@ -548,35 +548,40 @@ pub fn show_cedimenti_bowles_dialog(
                         ui.add_space(2.0);
 
                         macro_rules! pair_row {
-                            ($lbl:expr, $v1:expr, $v2:expr, $dig:expr, $scale:expr, $bold:expr, $on_chg:block) => {{
+                            ($lbl:expr, $tip:expr, $v1:expr, $v2:expr, $dig:expr, $scale:expr, $bold:expr, $on_chg:block) => {{
                                 ui.horizontal(|ui| {
                                     ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                                         ui.set_min_width(148.0);
                                         ui.set_max_width(148.0);
-                                        ui.label($lbl);
+                                        let l = ui.label($lbl);
+                                        if !$tip.is_empty() { l.on_hover_text($tip); }
                                     });
                                     let fnt = if $bold { FontId::new(11.5, egui::FontFamily::Monospace) } else { font_sm.clone() };
                                     let tc = if $bold { Color32::from_rgb(0, 0, 95) } else { Color32::BLACK };
                                     let mut t1 = format!("{:.*}", $dig, $v1 * $scale);
-                                    if ui.add_sized([78.0, 18.0], egui::TextEdit::singleline(&mut t1).horizontal_align(egui::Align::RIGHT).text_color(tc).font(fnt.clone())).changed() {
+                                    let r1 = ui.add_sized([78.0, 18.0], egui::TextEdit::singleline(&mut t1).horizontal_align(egui::Align::RIGHT).text_color(tc).font(fnt.clone()));
+                                    let r1 = if !$tip.is_empty() { r1.on_hover_text($tip) } else { r1 };
+                                    if r1.changed() {
                                         if let Ok(v) = t1.replace(',', ".").parse::<f64>() { $v1 = v / $scale; $on_chg }
                                     }
                                     ui.add_space(226.0);
                                     let mut t2 = format!("{:.*}", $dig, $v2 * $scale);
-                                    if ui.add_sized([78.0, 18.0], egui::TextEdit::singleline(&mut t2).horizontal_align(egui::Align::RIGHT).text_color(tc).font(fnt)).changed() {
+                                    let r2 = ui.add_sized([78.0, 18.0], egui::TextEdit::singleline(&mut t2).horizontal_align(egui::Align::RIGHT).text_color(tc).font(fnt));
+                                    let r2 = if !$tip.is_empty() { r2.on_hover_text($tip) } else { r2 };
+                                    if r2.changed() {
                                         if let Ok(v) = t2.replace(',', ".").parse::<f64>() { $v2 = v / $scale; $on_chg }
                                     }
                                 });
                             }};
                         }
 
-                        pair_row!("OCR:", state.ocr, state.ocr2, 1, 1.0, false, { state.aggiorna_da_ocr_o_fi(); });
-                        pair_row!("fi:", state.fi, state.fi2, 1, 1.0, false, { state.aggiorna_da_ocr_o_fi(); });
-                        pair_row!("a=sin(fi):", state.a, state.a2, 3, 1.0, false, { state.aggiorna_da_a(); });
-                        pair_row!("k0=(1-sin(fi))·OCR^a:", state.k0, state.k02, 3, 1.0, false, { state.aggiorna_da_k0(); });
+                        pair_row!("OCR:", "Fattore di sovraconsolidazione", state.ocr, state.ocr2, 1, 1.0, false, { state.aggiorna_da_ocr_o_fi(); });
+                        pair_row!("fi:", "Angolo di attrito interno del terreno", state.fi, state.fi2, 1, 1.0, false, { state.aggiorna_da_ocr_o_fi(); });
+                        pair_row!("a=sin(fi):", "", state.a, state.a2, 3, 1.0, false, { state.aggiorna_da_a(); });
+                        pair_row!("k0=(1-sin(fi))·OCR^a:", "", state.k0, state.k02, 3, 1.0, false, { state.aggiorna_da_k0(); });
                         ui.separator();
-                        pair_row!("ν=k0/(1+k0):", state.v, state.v2, 3, 1.0, true, { state.aggiorna_da_v_o_eed(); });
-                        pair_row!(&format!("Eed ({}):", ds), state.eed, state.eed2, digs, fs, false, { state.aggiorna_da_v_o_eed(); });
+                        pair_row!("ν=k0/(1+k0):", "Coefficiente di Poisson", state.v, state.v2, 3, 1.0, true, { state.aggiorna_da_v_o_eed(); });
+                        pair_row!(&format!("Eed ({}):", ds), "Modulo edometrico", state.eed, state.eed2, digs, fs, false, { state.aggiorna_da_v_o_eed(); });
 
                         // Riga Es + Es2 + nota ("Duro" se Es >= 10 Es strato precedente)
                         ui.horizontal(|ui| {
@@ -588,7 +593,7 @@ pub fn show_cedimenti_bowles_dialog(
                             let fnt_b = FontId::new(11.5, egui::FontFamily::Monospace);
                             let tc_b = Color32::from_rgb(0, 0, 95);
                             let mut t1 = format!("{:.*}", digs, state.es * fs);
-                            if ui.add_sized([78.0, 18.0], egui::TextEdit::singleline(&mut t1).horizontal_align(egui::Align::RIGHT).text_color(tc_b).font(fnt_b.clone())).changed() {
+                            if ui.add_sized([78.0, 18.0], egui::TextEdit::singleline(&mut t1).horizontal_align(egui::Align::RIGHT).text_color(tc_b).font(fnt_b.clone())).on_hover_text("Modulo di Young").changed() {
                                 if let Ok(v) = t1.replace(',', ".").parse::<f64>() { state.es = v / fs; }
                             }
                             ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
@@ -597,7 +602,7 @@ pub fn show_cedimenti_bowles_dialog(
                                 ui.label(egui::RichText::new("(\"Duro\" se Es >= 10 Es strato precedente)").small());
                             });
                             let mut t2 = format!("{:.*}", digs, state.es2 * fs);
-                            if ui.add_sized([78.0, 18.0], egui::TextEdit::singleline(&mut t2).horizontal_align(egui::Align::RIGHT).text_color(tc_b).font(fnt_b)).changed() {
+                            if ui.add_sized([78.0, 18.0], egui::TextEdit::singleline(&mut t2).horizontal_align(egui::Align::RIGHT).text_color(tc_b).font(fnt_b)).on_hover_text("Modulo di Young").changed() {
                                 if let Ok(v) = t2.replace(',', ".").parse::<f64>() { state.es2 = v / fs; }
                             }
                         });
@@ -610,7 +615,7 @@ pub fn show_cedimenti_bowles_dialog(
                                 ui.label(format!("Spessore sotto fond. ({}):", dl));
                             });
                             let mut th1 = format!("{:.*}", digl, state.h1 * fl);
-                            if ui.add_sized([78.0, 18.0], egui::TextEdit::singleline(&mut th1).horizontal_align(egui::Align::RIGHT).font(font_sm.clone())).changed() {
+                            if ui.add_sized([78.0, 18.0], egui::TextEdit::singleline(&mut th1).horizontal_align(egui::Align::RIGHT).font(font_sm.clone())).on_hover_text("H1 (spessore sotto la fondazione)").changed() {
                                 if let Ok(v) = th1.replace(',', ".").parse::<f64>() { state.h1 = (v / fl).max(0.0); }
                             }
                             ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
@@ -619,7 +624,7 @@ pub fn show_cedimenti_bowles_dialog(
                                 ui.label(egui::RichText::new(format!("Ulteriore profondità dopo strato fond. ({}):", dl)).small());
                             });
                             let mut th2 = format!("{:.*}", digl, state.h2 * fl);
-                            if ui.add_sized([78.0, 18.0], egui::TextEdit::singleline(&mut th2).horizontal_align(egui::Align::RIGHT).font(font_sm.clone())).changed() {
+                            if ui.add_sized([78.0, 18.0], egui::TextEdit::singleline(&mut th2).horizontal_align(egui::Align::RIGHT).font(font_sm.clone())).on_hover_text("H2 (spessore strato sottostante)").changed() {
                                 if let Ok(v) = th2.replace(',', ".").parse::<f64>() { state.h2 = (v / fl).max(0.0); }
                             }
                         });
@@ -632,7 +637,7 @@ pub fn show_cedimenti_bowles_dialog(
                                 ui.label(format!("Altezza strato compressibile ({}):", dl));
                             });
                             let mut thc = format!("{:.*}", digl, state.h_str_c * fl);
-                            ui.add_sized([60.0, 18.0], egui::TextEdit::singleline(&mut thc).interactive(false).horizontal_align(egui::Align::RIGHT).font(font_sm.clone()));
+                            ui.add_sized([60.0, 18.0], egui::TextEdit::singleline(&mut thc).interactive(false).horizontal_align(egui::Align::RIGHT).font(font_sm.clone())).on_hover_text("Altezza strato compressibile");
                             ui.label(egui::RichText::new("(= 5*B, oppure fino allo strato \"duro\")").small());
                         });
 
@@ -669,7 +674,7 @@ pub fn show_cedimenti_bowles_dialog(
                             ui.set_max_width(336.0);
                             ui.label("q: incremento pressione alla quota di imposta fondazione:");
                         });
-                        ro_box(ui, 85.0, box_green, format!("{:.*}", digs, qpress_raw * fs));
+                        ro_box(ui, 85.0, box_green, format!("{:.*}", digs, qpress_raw * fs)); ui.interact(ui.min_rect(), ui.id().with("qpress_tip"), Sense::hover()).on_hover_text("Sovrapressione alla quota di imposta fondazione");
                         ui.label(format!("({})", ds));
                     });
                     ui.horizontal(|ui| {
@@ -678,7 +683,7 @@ pub fn show_cedimenti_bowles_dialog(
                             ui.set_max_width(336.0);
                             ui.label("q0: pressione litostatica alla quota di imposta fondazione:");
                         });
-                        ro_box(ui, 85.0, box_green, format!("{:.*}", digs, qlito * fs));
+                        ro_box(ui, 85.0, box_green, format!("{:.*}", digs, qlito * fs)); ui.interact(ui.min_rect(), ui.id().with("qlito_tip"), Sense::hover()).on_hover_text("Pressione litostatica alla quota di imposta fondazione");
                         ui.label(format!("({})", ds));
                     });
 
@@ -714,7 +719,7 @@ pub fn show_cedimenti_bowles_dialog(
                                                 ui.label(format!("B ({}):", dl));
                                             });
                                             let mut tb = format!("{:.*}", digl, state.b1 * fl);
-                                            if ui.add_sized([58.0, 18.0], egui::TextEdit::singleline(&mut tb).horizontal_align(egui::Align::RIGHT).font(font_sm.clone())).changed() {
+                                            if ui.add_sized([58.0, 18.0], egui::TextEdit::singleline(&mut tb).horizontal_align(egui::Align::RIGHT).font(font_sm.clone())).on_hover_text("Base").changed() {
                                                 if let Ok(v) = tb.replace(',', ".").parse::<f64>() { state.b1 = (v / fl).max(0.0); }
                                             }
                                         });
@@ -725,7 +730,7 @@ pub fn show_cedimenti_bowles_dialog(
                                                 ui.label(format!("L ({}):", dl));
                                             });
                                             let mut tl = format!("{:.*}", digl, state.l1 * fl);
-                                            if ui.add_sized([58.0, 18.0], egui::TextEdit::singleline(&mut tl).horizontal_align(egui::Align::RIGHT).font(font_sm.clone())).changed() {
+                                            if ui.add_sized([58.0, 18.0], egui::TextEdit::singleline(&mut tl).horizontal_align(egui::Align::RIGHT).font(font_sm.clone())).on_hover_text("Lunghezza").changed() {
                                                 if let Ok(v) = tl.replace(',', ".").parse::<f64>() { state.l1 = (v / fl).max(0.0); }
                                             }
                                         });

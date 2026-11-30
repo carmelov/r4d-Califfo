@@ -187,7 +187,7 @@ pub struct CaliffoApp {
 
 impl CaliffoApp {
     fn is_any_modal_open(&self) -> bool {
-        self.show_avvisi_window || self.show_bowles_window || self.show_carichi_window || self.show_cedimenti_window || self.show_confronto_window || self.show_dati_fond_window || self.show_dati_sismici || self.show_fox_window || self.show_funzione_ny_window || self.show_generica_window || self.show_help_window || self.show_info_window || self.updater.show_dialog || self.show_info_window || self.updater.show_dialog || self.show_language_window || self.show_magagna_parametri || self.show_manuale_g_window || self.show_param_terreno_window || self.show_parametri_window || self.show_preferenze_window || self.show_simbologia_window || self.show_sisma_window || self.show_stampa_window || self.show_superficie_rottura_window || self.show_unita_window
+        self.show_avvisi_window || self.show_bowles_window || self.show_carichi_window || self.show_cedimenti_window || self.show_confronto_window || self.show_dati_fond_window || self.show_dati_sismici || self.show_fox_window || self.show_funzione_ny_window || self.show_generica_window || self.show_help_window || self.show_info_window || self.updater.show_dialog || self.show_language_window || self.show_magagna_parametri || self.show_manuale_g_window || self.show_param_terreno_window || self.show_parametri_window || self.show_preferenze_window || self.show_simbologia_window || self.show_sisma_window || self.show_stampa_window || self.show_superficie_rottura_window || self.show_unita_window
     }
 
     pub fn new() -> Self {
@@ -458,6 +458,7 @@ impl eframe::App for CaliffoApp {
         ctx.send_viewport_cmd(egui::ViewportCommand::Title(format!("CALIFFO 1.8.2.0 - [{}]", nome_finestra)));
 
         self.updater.poll();
+        ctx.style_mut(|s| s.interaction.tooltip_delay = 0.25);
         let modal_open = self.is_any_modal_open();
         let mut visuals = egui::Visuals::light();
         visuals.panel_fill = califfo_colors::BG_MAIN;
@@ -1128,7 +1129,7 @@ impl CaliffoApp {
                             }
                         });
                     ui.add_space(28.0);
-                    if ui.add_sized([92.0, 22.0], egui::Button::new(&self.translator.tr("Limitazioni"))).clicked() {
+                    if ui.add_sized([92.0, 22.0], egui::Button::new(&self.translator.tr("Limitazioni"))).on_hover_text("Visualizza formula completa e limitazioni della teoria selezionata").clicked() {
                         self.show_simbologia_window = true;
                     }
                 });
@@ -1151,7 +1152,7 @@ impl CaliffoApp {
                         ui.horizontal(|ui| {
                             ui.label(&self.translator.tr("Oltre alla teoria di base includi l'effetto cinematico con:"));
                             ui.add_space(24.0);
-                            if ui.add_sized([88.0, 20.0], egui::Button::new(&self.translator.tr("Dati sismici"))).clicked() {
+                            if ui.add_sized([88.0, 20.0], egui::Button::new(&self.translator.tr("Dati sismici"))).on_hover_text("Calcola khk, khi e kv secondo NTC 2018 dal reticolo INGV").clicked() {
                                 self.sisma_dialog = SismaDM2008Dialog::from_sis(&self.project.gf.sis);
                                 self.show_sisma_window = true;
                             }
@@ -1170,7 +1171,9 @@ impl CaliffoApp {
                         egui::Grid::new("cin_grid").num_columns(3).min_col_width(142.0).show(ui, |ui| {
                             for &(code, lbl) in &[(1, "Maugeri & Novità"), (2, "Paolucci & Pecker"), (3, "Cascone & Altri")] {
                                 let sel = cin_en && self.project.gf.sisma == 1 && self.project.gf.trsisma == code;
-                                if ui.add_enabled(cin_en, egui::RadioButton::new(sel, lbl)).clicked() {
+                                let rb = ui.add_enabled(cin_en, egui::RadioButton::new(sel, lbl));
+                                if lbl.contains("Cascone") { rb.clone().on_hover_text("Teoria valida solamente per le sabbie"); }
+                                if rb.clicked() {
                                     self.project.gf.sisma = 1; self.project.gf.trsisma = code; self.dirty = true;
                                 }
                             }
@@ -1188,14 +1191,18 @@ impl CaliffoApp {
                                 egui::Grid::new("glob_grid").num_columns(3).min_col_width(142.0).show(ui, |ui| {
                                     for &(code, lbl) in &[(0, "Maugeri & Novità"), (1, "Paolucci & Pecker"), (3, &self.translator.tr("Cascone & altri"))] {
                                         let sel = self.sismiche_attive && self.project.gf.sisma == 2 && self.project.gf.trsisma == code;
-                                        if ui.radio(sel, lbl).clicked() {
+                                        let rb = ui.radio(sel, lbl);
+                                        if code == 1 || code == 3 { rb.clone().on_hover_text("Teoria valida solamente per le sabbie"); }
+                                        if rb.clicked() {
                                             self.project.gf.trsisma = code; self.dirty = true;
                                         }
                                     }
                                     ui.end_row();
                                     for &(code, lbl) in &[(2, "Budhu & Al-Karni"), (4, &self.translator.tr("Richards & altri"))] {
                                         let sel = self.sismiche_attive && self.project.gf.sisma == 2 && self.project.gf.trsisma == code;
-                                        if ui.radio(sel, lbl).clicked() {
+                                        let rb = ui.radio(sel, lbl);
+                                        if code == 1 || code == 3 { rb.clone().on_hover_text("Teoria valida solamente per le sabbie"); }
+                                        if rb.clicked() {
                                             self.project.gf.trsisma = code; self.dirty = true;
                                         }
                                     }
@@ -1252,7 +1259,7 @@ impl CaliffoApp {
                         // Riga 1: Base [B] | Lunghezza [L]
                         ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                             ui.set_width(94.0);
-                            ui.label(format!("Base [B] ({}):", dl));
+                            ui.label(format!("Base [B] ({}):", dl)).on_hover_text("Lato minore della fondazione (direzione Y)");
                         });
                         let mut b_txt = format!("{:.*}", digl, (self.project.gf.Bfond as f64) * fl);
                         if ui.add_sized([48.0, 18.0], egui::TextEdit::singleline(&mut b_txt).horizontal_align(egui::Align::RIGHT).font(font.clone())).changed() {
@@ -1264,7 +1271,7 @@ impl CaliffoApp {
 
                         ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                             ui.set_width(98.0);
-                            ui.label(format!("Lunghezza [L] ({}):", dl));
+                            ui.label(format!("Lunghezza [L] ({}):", dl)).on_hover_text("Lato maggiore della fondazione (direzione X, B ≤ L)");
                         });
                         let mut l_txt = format!("{:.*}", digl, (self.project.gf.Lfond as f64) * fl);
                         if ui.add_sized([48.0, 18.0], egui::TextEdit::singleline(&mut l_txt).horizontal_align(egui::Align::RIGHT).font(font.clone())).changed() {
@@ -1278,7 +1285,7 @@ impl CaliffoApp {
                         // Riga 2: Profondità [D] | Incl. base [a]
                         ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                             ui.set_width(94.0);
-                            ui.label(format!("Profondità [D] ({}):", dl));
+                            ui.label(format!("Profondità [D] ({}):", dl)).on_hover_text("Profondità del piano di posa dal piano campagna");
                         });
                         let mut d_txt = format!("{:.*}", digl, (self.project.gf.Hfond as f64) * fl);
                         if ui.add_sized([48.0, 18.0], egui::TextEdit::singleline(&mut d_txt).horizontal_align(egui::Align::RIGHT).font(font.clone())).changed() {
@@ -1290,7 +1297,7 @@ impl CaliffoApp {
 
                         ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                             ui.set_width(98.0);
-                            ui.add_enabled(has_ab, egui::Label::new("Incl. base [a] (deg):"));
+                            ui.add_enabled(has_ab, egui::Label::new("Incl. base [a] (deg):")).on_hover_text("Inclinazione della base della fondazione sull'orizzontale");
                         });
                         let mut ab_txt = format!("{:.1}", self.project.gf.alfab);
                         if ui.add_enabled(has_ab, egui::TextEdit::singleline(&mut ab_txt).desired_width(48.0).horizontal_align(egui::Align::RIGHT).font(font.clone())).changed() {
@@ -1304,7 +1311,7 @@ impl CaliffoApp {
                         // Riga 3: Incl. pendio [b] | Perm [q0]
                         ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                             ui.set_width(94.0);
-                            ui.add_enabled(has_ap, egui::Label::new("Incl. pendio [b] (deg):"));
+                            ui.add_enabled(has_ap, egui::Label::new("Incl. pendio [b] (deg):")).on_hover_text("Inclinazione del piano campagna / estradosso terre");
                         });
                         let mut ap_txt = format!("{:.1}", self.project.gf.alfap);
                         if ui.add_enabled(has_ap, egui::TextEdit::singleline(&mut ap_txt).desired_width(48.0).horizontal_align(egui::Align::RIGHT).font(font.clone())).changed() {
@@ -1316,7 +1323,7 @@ impl CaliffoApp {
 
                         ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                             ui.set_width(98.0);
-                            ui.label(format!("Perm [q0] ({}):", ds));
+                            ui.label(format!("Perm [q0] ({}):", ds)).on_hover_text("Sovraccarico permanente agente sul piano campagna");
                         });
                         let mut q0_txt = format!("{:.*}", digs, (self.project.gf.q0 as f64) * fs);
                         if ui.add_sized([48.0, 18.0], egui::TextEdit::singleline(&mut q0_txt).horizontal_align(egui::Align::RIGHT).font(font)).changed() {
@@ -1341,10 +1348,10 @@ impl CaliffoApp {
                 ui.label(egui::RichText::new("Operazioni sui risultati").strong());
                 ui.add_space(18.0);
                 ui.horizontal(|ui| {
-                    if ui.button(&self.translator.tr("Dettaglio superficie rottura")).clicked() {
+                    if ui.button(&self.translator.tr("Dettaglio superficie rottura")).on_hover_text("Visualizza coordinate ed estensione del bulbo di rottura").clicked() {
                         self.show_superficie_rottura_window = true;
                     }
-                    if ui.button(&self.translator.tr("Copia grafico")).clicked() {
+                    if ui.button(&self.translator.tr("Copia grafico")).on_hover_text("Copia lo schema grafico della sezione negli appunti").clicked() {
                         self.status_msg = "Grafico copiato negli appunti".into();
                     }
                 });
@@ -1362,26 +1369,39 @@ impl CaliffoApp {
         let font_small = egui::FontId::proportional(11.0);
 
         egui::Grid::new("soil_and_eq_grid").num_columns(9).spacing([2.0, 2.0]).show(ui, |ui| {
-            let hdr = |ui: &mut egui::Ui, text: &str, w: f32| {
-                egui::Frame::none().fill(califfo_colors::HEADER_BEIGE).inner_margin(2.0).show(ui, |ui| {
+            let hdr = |ui: &mut egui::Ui, text: &str, tip: &str, w: f32| {
+                let r = egui::Frame::none().fill(califfo_colors::HEADER_BEIGE).inner_margin(2.0).show(ui, |ui| {
                     ui.add_sized([w - 4.0, 16.0], egui::Label::new(egui::RichText::new(text).color(califfo_colors::TEXT).font(font_small.clone()).strong()));
                 });
+                if !tip.is_empty() { r.response.interact(egui::Sense::hover()).on_hover_text(tip); }
             };
-            hdr(ui, "Str.", col_w_str);
-            hdr(ui, &format!("ynat ({})", dv), col_w);
-            hdr(ui, &format!("ysat ({})", dv), col_w);
-            hdr(ui, "fi (deg)", col_w);
-            hdr(ui, &format!("c' ({})", ds), col_w);
-            hdr(ui, &format!("cu ({})", ds), col_w);
-            hdr(ui, &format!("Hstr ({})", dl), col_w);
-            hdr(ui, &format!("Eed ({})", ds), col_w);
-            hdr(ui, "Dr", col_w);
+            hdr(ui, "Str.", "Numero dello strato (dall'alto verso il basso)", col_w_str);
+            hdr(ui, &format!("ynat ({})", dv), "Peso dell'unità di volume naturale", col_w);
+            hdr(ui, &format!("ysat ({})", dv), "Peso dell'unità di volume saturo (sotto falda)", col_w);
+            hdr(ui, "fi (deg)", "Angolo di resistenza al taglio caratteristico φ'k", col_w);
+            hdr(ui, &format!("c' ({})", ds), "Coesione efficace caratteristica c'k (condizioni drenate)", col_w);
+            hdr(ui, &format!("cu ({})", ds), "Coesione non drenata caratteristica cuk (condizioni non drenate)", col_w);
+            hdr(ui, &format!("Hstr ({})", dl), "Spessore dello strato", col_w);
+            hdr(ui, &format!("Eed ({})", ds), "Modulo edometrico del terreno", col_w);
+            hdr(ui, "Dr", "Densità relativa (0.00 - 1.00) per riduzione punzonamento sabbie", col_w);
             ui.end_row();
 
+            let mut soil_action: Option<(usize, usize)> = None;
             for i in 0..5 {
-                egui::Frame::none().fill(califfo_colors::HEADER_BEIGE).inner_margin(2.0).show(ui, |ui| {
+                let r_hdr = egui::Frame::none().fill(califfo_colors::HEADER_BEIGE).inner_margin(2.0).show(ui, |ui| {
                     ui.add_sized([col_w_str - 4.0, 16.0], egui::Label::new(egui::RichText::new(format!("{}", i + 1)).font(font_small.clone()).strong()));
                 });
+                let attach_soil_ctx = |resp: egui::Response, row_idx: usize, act: &mut Option<(usize, usize)>| {
+                    let resp = resp.on_hover_text("Click con altro pulsante del mouse per menù contestuale");
+                    resp.context_menu(|ui| {
+                        if menu_item_icon(ui, "Azzera intera tabella", "CaliffoPrinc__Azzeratabella1.Image.png", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Azzeratabella1.Image.png"), true) { *act = Some((0, row_idx)); ui.close_menu(); }
+                        if menu_item_icon(ui, "Inserisce strato prima del cursore", "CaliffoPrinc__Inseriscerigaprimadelcursore1.Image.png", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Inseriscerigaprimadelcursore1.Image.png"), true) { *act = Some((1, row_idx)); ui.close_menu(); }
+                        if menu_item_icon(ui, "Copia strato sopra il cursore", "CaliffoPrinc__Copiarigasoprailcursore1.Image.png", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Copiarigasoprailcursore1.Image.png"), row_idx > 0) { *act = Some((2, row_idx)); ui.close_menu(); }
+                        if menu_item_icon(ui, "Cancella strato del cursore", "CaliffoPrinc__Cancellarigadelcursore1.Image.png", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Cancellarigadelcursore1.Image.png"), true) { *act = Some((3, row_idx)); ui.close_menu(); }
+                    });
+                };
+                attach_soil_ctx(r_hdr.response.interact(egui::Sense::click()), i, &mut soil_action);
+
                 macro_rules! cell_f {
                     ($val:expr, $fatt:expr, $dig:expr, $min:expr, $max:expr) => {{
                         let mut txt = format!("{:.*}", $dig, (*$val as f64) * $fatt);
@@ -1392,6 +1412,7 @@ impl CaliffoApp {
                                 self.dirty = true;
                             }
                         }
+                        attach_soil_ctx(resp, i, &mut soil_action);
                     }};
                 }
                 cell_f!(&mut self.project.gf.str.gamman[i], fv, digv, 0.0, 0.05);
@@ -1403,6 +1424,39 @@ impl CaliffoApp {
                 cell_f!(&mut self.project.gf.str.Eed[i], fs, digs, 0.0, 5000.0);
                 cell_f!(&mut self.project.gf.str.Dr[i], 1.0, 2, 0.0, 1.0);
                 ui.end_row();
+            }
+            if let Some((op, row_idx)) = soil_action {
+                let s = &mut self.project.gf.str;
+                match op {
+                    0 => {
+                        for k in 0..5 {
+                            s.gamman[k] = 0.0; s.gammas[k] = 0.0; s.fi[k] = 0.0;
+                            s.C[k] = 0.0; s.cu[k] = 0.0; s.h[k] = 0.0; s.Eed[k] = 0.0; s.Dr[k] = 0.0;
+                        }
+                    }
+                    1 => {
+                        for k in (row_idx + 1..5).rev() {
+                            s.gamman[k] = s.gamman[k - 1]; s.gammas[k] = s.gammas[k - 1]; s.fi[k] = s.fi[k - 1];
+                            s.C[k] = s.C[k - 1]; s.cu[k] = s.cu[k - 1]; s.h[k] = s.h[k - 1]; s.Eed[k] = s.Eed[k - 1]; s.Dr[k] = s.Dr[k - 1];
+                        }
+                        s.gamman[row_idx] = 0.0; s.gammas[row_idx] = 0.0; s.fi[row_idx] = 0.0;
+                        s.C[row_idx] = 0.0; s.cu[row_idx] = 0.0; s.h[row_idx] = 0.0; s.Eed[row_idx] = 0.0; s.Dr[row_idx] = 0.0;
+                    }
+                    2 if row_idx > 0 => {
+                        s.gamman[row_idx] = s.gamman[row_idx - 1]; s.gammas[row_idx] = s.gammas[row_idx - 1]; s.fi[row_idx] = s.fi[row_idx - 1];
+                        s.C[row_idx] = s.C[row_idx - 1]; s.cu[row_idx] = s.cu[row_idx - 1]; s.h[row_idx] = s.h[row_idx - 1]; s.Eed[row_idx] = s.Eed[row_idx - 1]; s.Dr[row_idx] = s.Dr[row_idx - 1];
+                    }
+                    3 => {
+                        for k in row_idx..4 {
+                            s.gamman[k] = s.gamman[k + 1]; s.gammas[k] = s.gammas[k + 1]; s.fi[k] = s.fi[k + 1];
+                            s.C[k] = s.C[k + 1]; s.cu[k] = s.cu[k + 1]; s.h[k] = s.h[k + 1]; s.Eed[k] = s.Eed[k + 1]; s.Dr[k] = s.Dr[k + 1];
+                        }
+                        s.gamman[4] = 0.0; s.gammas[4] = 0.0; s.fi[4] = 0.0;
+                        s.C[4] = 0.0; s.cu[4] = 0.0; s.h[4] = 0.0; s.Eed[4] = 0.0; s.Dr[4] = 0.0;
+                    }
+                    _ => {}
+                }
+                self.dirty = true;
             }
         });
     }
@@ -1420,7 +1474,7 @@ impl CaliffoApp {
         ui.label(egui::RichText::new(format!("Parametri di calcolo dello strato equivalente (prof. 2.00·B+D={}+{} {})", b_str, d_str, dl)).small());
 
         egui::Grid::new("strato_eq_grid").num_columns(9).spacing([2.0, 2.0]).show(ui, |ui| {
-            for (idx, lbl) in ["Par.", &format!("y ({})", dv), "", "fi (deg)", &format!("c' ({})", ds), &format!("cu ({})", ds), "", &format!("Eed ({})", ds), "Dr"].iter().enumerate() {
+            for (idx, lbl) in ["Par.", &format!("y ({})", dv), "B", "fi (deg)", &format!("c' ({})", ds), &format!("cu ({})", ds), "F", &format!("Eed ({})", ds), "Dr"].iter().enumerate() {
                 let w = if idx == 0 { col_w_str } else { col_w };
                 ui.add_sized([w, 16.0], egui::Label::new(egui::RichText::new(*lbl).font(font_small.clone()).strong()));
             }
@@ -1459,9 +1513,22 @@ impl CaliffoApp {
             if ui.checkbox(&mut self.project.gf.punz, &self.translator.tr("Considera punzonamento con il criterio di:")).changed() { self.dirty = true; }
             ui.add_enabled_ui(self.project.gf.punz, |ui| {
                 ui.horizontal(|ui| {
-                    if ui.radio_value(&mut self.project.gf.critpunz, 0, "Terzaghi").changed() { self.dirty = true; }
-                    if ui.radio_value(&mut self.project.gf.critpunz, 1, "Vesic (sabbie)").changed() { self.dirty = true; }
-                    if ui.radio_value(&mut self.project.gf.critpunz, 2, "Vesic (se Ir<Ir_crit)").changed() { self.dirty = true; }
+                    if ui.radio_value(&mut self.project.gf.critpunz, 0, "Terzaghi").on_hover_text("Riduce fi e c' a 2/3").changed() { self.dirty = true; }
+                    if ui.radio_value(&mut self.project.gf.critpunz, 1, "Vesic (sabbie)").on_hover_text("Riduce fi in funzione di dr - Vesic applica alle sole sabbie tale riduzione").changed() { self.dirty = true; }
+                    if ui.radio_value(&mut self.project.gf.critpunz, 2, "Vesic (se Ir<Ir_crit)").on_hover_text("Fattori riduttivi in base a indice di rigidità (Ir<Ir_crit)").changed() { self.dirty = true; }
+                });
+                let ir_val = crate::math_engine::Ir(self.eq_fi, self.eq_C, self.eq_sigma, self.eq_Eed, &self.calc_ctx);
+                let ir_crit_val = crate::math_engine::Ir_crit(self.inp_Be, self.inp_Le, self.eq_fi);
+                let ir_txt = format!("Ir={:.2} - Ir_crit={:.2}", ir_val, ir_crit_val).replace('.', ",");
+                let ir_col = if self.project.gf.punz && self.project.gf.critpunz == 2 && ir_val < ir_crit_val {
+                    califfo_colors::RESULT_WARN
+                } else {
+                    egui::Color32::from_rgb(130, 130, 130)
+                };
+                ui.add_space(1.0);
+                ui.horizontal(|ui| {
+                    ui.add_space(195.0);
+                    ui.label(egui::RichText::new(ir_txt).small().color(ir_col));
                 });
             });
         });
@@ -1650,9 +1717,15 @@ impl CaliffoApp {
                             digs, (self.project.gf.str.C[i] as f64) * fs, ds,
                             digs, (self.project.gf.str.cu[i] as f64) * fs, ds,
                         );
-                        egui::show_tooltip_at_pointer(ui.ctx(), ui.layer_id(), egui::Id::new("strato_tip"), |ui| {
-                            ui.label(egui::RichText::new(tip).small());
-                        });
+                        egui::Area::new(egui::Id::new("strato_hover_tip"))
+                            .order(egui::Order::Tooltip)
+                            .fixed_pos(pos + egui::vec2(14.0, 14.0))
+                            .interactable(false)
+                            .show(ui.ctx(), |ui| {
+                                egui::Frame::popup(ui.style()).show(ui, |ui| {
+                                    ui.label(egui::RichText::new(tip).small());
+                                });
+                            });
                         break;
                     }
                     acc += h_m;
@@ -1859,7 +1932,7 @@ impl CaliffoApp {
                             ("pc, pq, py", [self.project.gf.punz, self.project.gf.punz, self.project.gf.punz], [self.pc_val, self.pq_val, self.py_val]),
                             ("ec, eq, ey", [self.project.gf.sisma > 0, self.project.gf.sisma > 0, self.project.gf.sisma > 0], [self.ec_val, self.eq_val, self.ey_val]),
                         ];
-                        for (lbl, vis, vals) in rows {
+                        for (r_idx, (lbl, vis, vals)) in rows.into_iter().enumerate() {
                             ui.columns(4, |c| {
                                 egui::Frame::none().fill(califfo_colors::HEADER_BEIGE).inner_margin(1.5).show(&mut c[0], |ui| {
                                     ui.label(egui::RichText::new(lbl).small());
@@ -1867,9 +1940,15 @@ impl CaliffoApp {
                                 for j in 0..3 {
                                     let bg = if vis[j] { califfo_colors::CELL_GREEN } else { califfo_colors::CELL_EMPTY };
                                     let txt = if vis[j] { it3(vals[j]) } else { String::new() };
-                                    egui::Frame::none().fill(bg).inner_margin(1.5).show(&mut c[j + 1], |ui| {
-                                        ui.label(egui::RichText::new(txt).small());
+                                    let tip = crate::ui::output_tooltip::output_tab_tooltip(
+                                        r_idx, j, &self.project.gf, self.ffvesic, self.calc_ctx.mEC7, self.prof,
+                                    );
+                                    let resp = egui::Frame::none().fill(bg).inner_margin(1.5).show(&mut c[j + 1], |ui| {
+                                        ui.add_sized([ui.available_width(), 14.0], egui::Label::new(egui::RichText::new(txt).small()))
                                     });
+                                    if !tip.is_empty() {
+                                        resp.response.interact(egui::Sense::hover()).on_hover_text(tip);
+                                    }
                                 }
                             });
                         }
@@ -1881,11 +1960,11 @@ impl CaliffoApp {
                                 ui.label(egui::RichText::new(format!("B' ({}):", dl)).small());
                                 egui::Frame::none().fill(califfo_colors::CELL_GREEN).inner_margin(2.0).show(ui, |ui| {
                                     ui.add_sized([68.0, 14.0], egui::Label::new(egui::RichText::new(self.fmt_u(self.be_val, 0)).small()));
-                                });
+                                }).response.interact(egui::Sense::hover()).on_hover_text("B'=B-2·Mx/N");
                                 ui.label(egui::RichText::new(format!("L' ({}):", dl)).small());
                                 egui::Frame::none().fill(califfo_colors::CELL_GREEN).inner_margin(2.0).show(ui, |ui| {
                                     ui.add_sized([68.0, 14.0], egui::Label::new(egui::RichText::new(self.fmt_u(self.le_val, 0)).small()));
-                                });
+                                }).response.interact(egui::Sense::hover()).on_hover_text("L'=L-2·My/N");
                             });
                         });
                         ui.add_space(4.0);
@@ -1932,11 +2011,11 @@ impl CaliffoApp {
 
                 ui.horizontal(|ui| {
                     ui.label(egui::RichText::new(format!("qult ({}):", ds)).small());
-                    egui::Frame::none().fill(califfo_colors::BOX_AZZURRO).inner_margin(2.0).show(ui, |ui| { ui.label(egui::RichText::new(self.fmt_u(self.qult_result, 3)).small()); });
+                    egui::Frame::none().fill(califfo_colors::BOX_AZZURRO).inner_margin(2.0).show(ui, |ui| { ui.label(egui::RichText::new(self.fmt_u(self.qult_result, 3)).small()); }).response.interact(egui::Sense::hover()).on_hover_text("Carico limite unitario ultimo (formula trinomia)");
                     ui.label(egui::RichText::new(format!("Qult ({}):", df)).small());
-                    egui::Frame::none().fill(califfo_colors::BOX_AZZURRO).inner_margin(2.0).show(ui, |ui| { ui.label(egui::RichText::new(self.fmt_u(ntot_daN, 1)).small()); });
+                    egui::Frame::none().fill(califfo_colors::BOX_AZZURRO).inner_margin(2.0).show(ui, |ui| { ui.label(egui::RichText::new(self.fmt_u(ntot_daN, 1)).small()); }).response.interact(egui::Sense::hover()).on_hover_text("Qult=qult·B'·L'");
                     ui.label(egui::RichText::new("R:").small());
-                    egui::Frame::none().fill(box_rq).inner_margin(2.0).show(ui, |ui| { ui.label(egui::RichText::new(txt_rq).strong().small()); });
+                    egui::Frame::none().fill(box_rq).inner_margin(2.0).show(ui, |ui| { ui.label(egui::RichText::new(txt_rq).strong().small()); }).response.interact(egui::Sense::hover()).on_hover_text("Rapporto Qult/N");
                     ui.label(egui::RichText::new(format!("{} R{}={:.1}", if fs_q < rq_lim as f64 { "<" } else { ">" }, app_q + 1, rq_lim)).color(califfo_colors::RESULT_WARN).small());
                 });
 
@@ -1950,9 +2029,9 @@ impl CaliffoApp {
 
                 ui.horizontal(|ui| {
                     ui.label(egui::RichText::new(format!("Resistenza a scorrimento ({}):", df)).small());
-                    egui::Frame::none().fill(califfo_colors::BOX_ARANCIONE).inner_margin(2.0).show(ui, |ui| { ui.label(egui::RichText::new(self.fmt_u(self.rscorr_result, 1)).small()); });
+                    egui::Frame::none().fill(califfo_colors::BOX_ARANCIONE).inner_margin(2.0).show(ui, |ui| { ui.label(egui::RichText::new(self.fmt_u(self.rscorr_result, 1)).small()); }).response.interact(egui::Sense::hover()).on_hover_text("Rscorr=N·tan(fi)+alfa·c·B'·L'");
                     ui.label(egui::RichText::new("R:").small());
-                    egui::Frame::none().fill(box_rs).inner_margin(2.0).show(ui, |ui| { ui.label(egui::RichText::new(txt_rs).strong().small()); });
+                    egui::Frame::none().fill(box_rs).inner_margin(2.0).show(ui, |ui| { ui.label(egui::RichText::new(txt_rs).strong().small()); }).response.interact(egui::Sense::hover()).on_hover_text("Rapporto Rscorr/V - V=radq(Vx²+Vy²)");
                     ui.label(egui::RichText::new(format!("{} R{}={:.1}", if fs_s < rs_lim as f64 { "<" } else { ">" }, app_s + 1, rs_lim)).color(califfo_colors::RESULT_WARN).small());
                 });
 
@@ -1965,11 +2044,11 @@ impl CaliffoApp {
                     let t_mq = if self.min_qult_fs.is_infinite() { "infinito".into() } else { it3(self.min_qult_fs) };
                     ui.horizontal(|ui| {
                         ui.label(egui::RichText::new(format!("qult ({}):", ds)).small());
-                        egui::Frame::none().fill(califfo_colors::BOX_AZZURRO).inner_margin(2.0).show(ui, |ui| { ui.label(egui::RichText::new(self.fmt_u(self.min_qult_val, 3)).small()); });
+                        egui::Frame::none().fill(califfo_colors::BOX_AZZURRO).inner_margin(2.0).show(ui, |ui| { ui.label(egui::RichText::new(self.fmt_u(self.min_qult_val, 3)).small()); }).response.interact(egui::Sense::hover()).on_hover_text("Carico limite unitario ultimo (formula trinomia)");
                         ui.label(egui::RichText::new(format!("Qult ({}):", df)).small());
-                        egui::Frame::none().fill(califfo_colors::BOX_AZZURRO).inner_margin(2.0).show(ui, |ui| { ui.label(egui::RichText::new(self.fmt_u(self.min_qult_tot, 1)).small()); });
+                        egui::Frame::none().fill(califfo_colors::BOX_AZZURRO).inner_margin(2.0).show(ui, |ui| { ui.label(egui::RichText::new(self.fmt_u(self.min_qult_tot, 1)).small()); }).response.interact(egui::Sense::hover()).on_hover_text("Qult=qult·B'·L'");
                         ui.label(egui::RichText::new("R:").small());
-                        egui::Frame::none().fill(b_mq).inner_margin(2.0).show(ui, |ui| { ui.label(egui::RichText::new(t_mq).strong().small()); });
+                        egui::Frame::none().fill(b_mq).inner_margin(2.0).show(ui, |ui| { ui.label(egui::RichText::new(t_mq).strong().small()); }).response.interact(egui::Sense::hover()).on_hover_text("Rapporto Qult/N");
                     });
                 });
 
@@ -1982,9 +2061,9 @@ impl CaliffoApp {
                     let t_ms = if self.min_scorr_fs.is_infinite() { "infinito".into() } else { it3(self.min_scorr_fs) };
                     ui.horizontal(|ui| {
                         ui.label(egui::RichText::new(format!("Resistenza a scorrimento ({}):", df)).small());
-                        egui::Frame::none().fill(califfo_colors::BOX_ARANCIONE).inner_margin(2.0).show(ui, |ui| { ui.label(egui::RichText::new(self.fmt_u(self.min_scorr_res, 1)).small()); });
+                        egui::Frame::none().fill(califfo_colors::BOX_ARANCIONE).inner_margin(2.0).show(ui, |ui| { ui.label(egui::RichText::new(self.fmt_u(self.min_scorr_res, 1)).small()); }).response.interact(egui::Sense::hover()).on_hover_text("Rscorr=alfa·c'+N·tan(fi)");
                         ui.label(egui::RichText::new("R:").small());
-                        egui::Frame::none().fill(b_ms).inner_margin(2.0).show(ui, |ui| { ui.label(egui::RichText::new(t_ms).strong().small()); });
+                        egui::Frame::none().fill(b_ms).inner_margin(2.0).show(ui, |ui| { ui.label(egui::RichText::new(t_ms).strong().small()); }).response.interact(egui::Sense::hover()).on_hover_text("Rapporto Rscorr/V - V=radq(Vx²+Vy²)");
                     });
                 });
             });
