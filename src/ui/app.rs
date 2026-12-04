@@ -181,6 +181,7 @@ pub struct CaliffoApp {
     pub dati_fond_dialog: crate::ui::dati_fond::DatiFondDialog,
     pub language_dialog: LanguageDialog,
     pub translator: Translator,
+    pub ui_zoom: f32,
 
 
 }
@@ -279,6 +280,7 @@ impl CaliffoApp {
             dati_fond_dialog: crate::ui::dati_fond::DatiFondDialog::default(),
             language_dialog: LanguageDialog::default(),
             translator: Translator::default(),
+            ui_zoom: 1.0,
 
         }
          
@@ -458,7 +460,13 @@ impl eframe::App for CaliffoApp {
         ctx.send_viewport_cmd(egui::ViewportCommand::Title(format!("CALIFFO 1.8.3.0 - [{}]", nome_finestra)));
 
         self.updater.poll();
-        ctx.style_mut(|s| s.interaction.tooltip_delay = 0.25);
+        ctx.set_zoom_factor(self.ui_zoom);
+        ctx.style_mut(|s| {
+            s.interaction.tooltip_delay = 0.25;
+            s.text_styles.insert(egui::TextStyle::Small, egui::FontId::proportional(12.0));
+            s.text_styles.insert(egui::TextStyle::Body, egui::FontId::proportional(13.0));
+            s.text_styles.insert(egui::TextStyle::Button, egui::FontId::proportional(12.5));
+        });
         let modal_open = self.is_any_modal_open();
         let mut visuals = egui::Visuals::light();
         visuals.panel_fill = califfo_colors::BG_MAIN;
@@ -681,12 +689,21 @@ impl eframe::App for CaliffoApp {
                 box_st(ui, if self.project.gf.manG.manual { "Mod. taglio G utente" } else { "Mod. taglio G automatico" });
                 if !self.current_file.is_empty() { ui.label(egui::RichText::new(format!("[{}]", self.current_file)).small()); }
                 else if !self.status_msg.is_empty() { ui.label(egui::RichText::new(&self.status_msg).small().color(califfo_colors::FORMULA_NAVY)); }
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    for &(z, lbl) in &[(1.30_f32, "130%"), (1.15_f32, "115%"), (1.0_f32, "100%")] {
+                        let sel = (self.ui_zoom - z).abs() < 0.01;
+                        if ui.selectable_label(sel, egui::RichText::new(lbl).small()).on_hover_text("Scala ingrandimento interfaccia").clicked() {
+                            self.ui_zoom = z;
+                        }
+                    }
+                    ui.label(egui::RichText::new("Zoom:").small());
+                });
             });
         });
 
         egui::SidePanel::right("right_panel")
             .resizable(false)
-            .exact_width(370.0)
+            .exact_width(460.0)
             .show_separator_line(false)
             .show(ctx, |ui| {
                 egui::ScrollArea::vertical().id_salt("right_scroll").auto_shrink([false, false]).show(ui, |ui| {
@@ -1903,12 +1920,12 @@ impl CaliffoApp {
                 ui.add_space(4.0);
 
                 let avail = ui.available_width();
-                let w_left = avail * 0.72;
+                let w_left = avail * 0.69;
                 let w_right = avail - w_left - 4.0;
 
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 4.0;
-                    ui.allocate_ui_with_layout(egui::vec2(w_left, 230.0), egui::Layout::top_down(egui::Align::LEFT), |ui| {
+                    ui.allocate_ui_with_layout(egui::vec2(w_left, 224.0), egui::Layout::top_down(egui::Align::LEFT), |ui| {
                         let hdr_cols = |ui: &mut egui::Ui, c0: &str| {
                             egui::Frame::none().fill(califfo_colors::HEADER_BEIGE).inner_margin(2.0).show(ui, |ui| {
                                 ui.columns(4, |c| {
@@ -1944,7 +1961,7 @@ impl CaliffoApp {
                                         r_idx, j, &self.project.gf, self.ffvesic, self.calc_ctx.mEC7, self.prof,
                                     );
                                     let resp = egui::Frame::none().fill(bg).inner_margin(1.5).show(&mut c[j + 1], |ui| {
-                                        ui.add_sized([ui.available_width(), 14.0], egui::Label::new(egui::RichText::new(txt).small()))
+                                        ui.add_sized([ui.available_width(), 14.5], egui::Label::new(egui::RichText::new(txt).size(12.5)))
                                     });
                                     if !tip.is_empty() {
                                         resp.response.interact(egui::Sense::hover()).on_hover_text(tip);
@@ -1953,17 +1970,17 @@ impl CaliffoApp {
                             });
                         }
                     });
-                    ui.allocate_ui_with_layout(egui::vec2(w_right, 230.0), egui::Layout::top_down(egui::Align::Center), |ui| {
+                    ui.allocate_ui_with_layout(egui::vec2(w_right, 224.0), egui::Layout::top_down(egui::Align::Center), |ui| {
                         egui::Frame::none().fill(califfo_colors::BG_PANEL).stroke(egui::Stroke::new(1.0_f32, califfo_colors::BORDER)).inner_margin(4.0).show(ui, |ui| {
                             ui.vertical_centered(|ui| {
                                 ui.label(egui::RichText::new(&self.translator.tr("Dimensioni efficaci")).strong().small());
                                 ui.label(egui::RichText::new(format!("B' ({}):", dl)).small());
                                 egui::Frame::none().fill(califfo_colors::CELL_GREEN).inner_margin(2.0).show(ui, |ui| {
-                                    ui.add_sized([68.0, 14.0], egui::Label::new(egui::RichText::new(self.fmt_u(self.be_val, 0)).small()));
+                                    ui.add_sized([88.0, 17.0], egui::Label::new(egui::RichText::new(self.fmt_u(self.be_val, 0)).size(12.5)));
                                 }).response.interact(egui::Sense::hover()).on_hover_text("B'=B-2·Mx/N");
                                 ui.label(egui::RichText::new(format!("L' ({}):", dl)).small());
                                 egui::Frame::none().fill(califfo_colors::CELL_GREEN).inner_margin(2.0).show(ui, |ui| {
-                                    ui.add_sized([68.0, 14.0], egui::Label::new(egui::RichText::new(self.fmt_u(self.le_val, 0)).small()));
+                                    ui.add_sized([88.0, 17.0], egui::Label::new(egui::RichText::new(self.fmt_u(self.le_val, 0)).size(12.5)));
                                 }).response.interact(egui::Sense::hover()).on_hover_text("L'=L-2·My/N");
                             });
                         });
@@ -1971,7 +1988,7 @@ impl CaliffoApp {
                         let q_lbl = if self.project.gf.drenata { format!("qtot ({}):", ds) } else { format!("q' ({}):", ds) };
                         ui.label(egui::RichText::new(q_lbl).small());
                         egui::Frame::none().fill(califfo_colors::CELL_GREEN).inner_margin(2.0).show(ui, |ui| {
-                            ui.add_sized([68.0, 14.0], egui::Label::new(egui::RichText::new(self.fmt_u(self.qp_val, 3)).small()));
+                            ui.add_sized([88.0, 17.0], egui::Label::new(egui::RichText::new(self.fmt_u(self.qp_val, 3)).size(12.5)));
                         });
                         ui.add_space(6.0);
                         let has_w = !self.warnings.is_empty();
@@ -2011,11 +2028,11 @@ impl CaliffoApp {
 
                 ui.horizontal(|ui| {
                     ui.label(egui::RichText::new(format!("qult ({}):", ds)).small());
-                    egui::Frame::none().fill(califfo_colors::BOX_AZZURRO).inner_margin(2.0).show(ui, |ui| { ui.label(egui::RichText::new(self.fmt_u(self.qult_result, 3)).small()); }).response.interact(egui::Sense::hover()).on_hover_text("Carico limite unitario ultimo (formula trinomia)");
+                    egui::Frame::none().fill(califfo_colors::BOX_AZZURRO).inner_margin(2.0).show(ui, |ui| { ui.add_sized([74.0, 18.0], egui::Label::new(egui::RichText::new(self.fmt_u(self.qult_result, 3)).size(12.5))); }).response.interact(egui::Sense::hover()).on_hover_text("Carico limite unitario ultimo (formula trinomia)");
                     ui.label(egui::RichText::new(format!("Qult ({}):", df)).small());
-                    egui::Frame::none().fill(califfo_colors::BOX_AZZURRO).inner_margin(2.0).show(ui, |ui| { ui.label(egui::RichText::new(self.fmt_u(ntot_daN, 1)).small()); }).response.interact(egui::Sense::hover()).on_hover_text("Qult=qult·B'·L'");
+                    egui::Frame::none().fill(califfo_colors::BOX_AZZURRO).inner_margin(2.0).show(ui, |ui| { ui.add_sized([86.0, 18.0], egui::Label::new(egui::RichText::new(self.fmt_u(ntot_daN, 1)).size(12.5))); }).response.interact(egui::Sense::hover()).on_hover_text("Qult=qult·B'·L'");
                     ui.label(egui::RichText::new("R:").small());
-                    egui::Frame::none().fill(box_rq).inner_margin(2.0).show(ui, |ui| { ui.label(egui::RichText::new(txt_rq).strong().small()); }).response.interact(egui::Sense::hover()).on_hover_text("Rapporto Qult/N");
+                    egui::Frame::none().fill(box_rq).inner_margin(2.0).show(ui, |ui| { ui.add_sized([62.0, 18.0], egui::Label::new(egui::RichText::new(txt_rq).strong().size(12.5))); }).response.interact(egui::Sense::hover()).on_hover_text("Rapporto Qult/N");
                     ui.label(egui::RichText::new(format!("{} R{}={:.1}", if fs_q < rq_lim as f64 { "<" } else { ">" }, app_q + 1, rq_lim)).color(califfo_colors::RESULT_WARN).small());
                 });
 
@@ -2029,9 +2046,9 @@ impl CaliffoApp {
 
                 ui.horizontal(|ui| {
                     ui.label(egui::RichText::new(format!("Resistenza a scorrimento ({}):", df)).small());
-                    egui::Frame::none().fill(califfo_colors::BOX_ARANCIONE).inner_margin(2.0).show(ui, |ui| { ui.label(egui::RichText::new(self.fmt_u(self.rscorr_result, 1)).small()); }).response.interact(egui::Sense::hover()).on_hover_text("Rscorr=N·tan(fi)+alfa·c·B'·L'");
+                    egui::Frame::none().fill(califfo_colors::BOX_ARANCIONE).inner_margin(2.0).show(ui, |ui| { ui.add_sized([86.0, 18.0], egui::Label::new(egui::RichText::new(self.fmt_u(self.rscorr_result, 1)).size(12.5))); }).response.interact(egui::Sense::hover()).on_hover_text("Rscorr=N·tan(fi)+alfa·c·B'·L'");
                     ui.label(egui::RichText::new("R:").small());
-                    egui::Frame::none().fill(box_rs).inner_margin(2.0).show(ui, |ui| { ui.label(egui::RichText::new(txt_rs).strong().small()); }).response.interact(egui::Sense::hover()).on_hover_text("Rapporto Rscorr/V - V=radq(Vx²+Vy²)");
+                    egui::Frame::none().fill(box_rs).inner_margin(2.0).show(ui, |ui| { ui.add_sized([62.0, 18.0], egui::Label::new(egui::RichText::new(txt_rs).strong().size(12.5))); }).response.interact(egui::Sense::hover()).on_hover_text("Rapporto Rscorr/V - V=radq(Vx²+Vy²)");
                     ui.label(egui::RichText::new(format!("{} R{}={:.1}", if fs_s < rs_lim as f64 { "<" } else { ">" }, app_s + 1, rs_lim)).color(califfo_colors::RESULT_WARN).small());
                 });
 
@@ -2044,11 +2061,11 @@ impl CaliffoApp {
                     let t_mq = if self.min_qult_fs.is_infinite() { "infinito".into() } else { it3(self.min_qult_fs) };
                     ui.horizontal(|ui| {
                         ui.label(egui::RichText::new(format!("qult ({}):", ds)).small());
-                        egui::Frame::none().fill(califfo_colors::BOX_AZZURRO).inner_margin(2.0).show(ui, |ui| { ui.label(egui::RichText::new(self.fmt_u(self.min_qult_val, 3)).small()); }).response.interact(egui::Sense::hover()).on_hover_text("Carico limite unitario ultimo (formula trinomia)");
+                        egui::Frame::none().fill(califfo_colors::BOX_AZZURRO).inner_margin(2.0).show(ui, |ui| { ui.add_sized([74.0, 18.0], egui::Label::new(egui::RichText::new(self.fmt_u(self.min_qult_val, 3)).size(12.5))); }).response.interact(egui::Sense::hover()).on_hover_text("Carico limite unitario ultimo (formula trinomia)");
                         ui.label(egui::RichText::new(format!("Qult ({}):", df)).small());
-                        egui::Frame::none().fill(califfo_colors::BOX_AZZURRO).inner_margin(2.0).show(ui, |ui| { ui.label(egui::RichText::new(self.fmt_u(self.min_qult_tot, 1)).small()); }).response.interact(egui::Sense::hover()).on_hover_text("Qult=qult·B'·L'");
+                        egui::Frame::none().fill(califfo_colors::BOX_AZZURRO).inner_margin(2.0).show(ui, |ui| { ui.add_sized([86.0, 18.0], egui::Label::new(egui::RichText::new(self.fmt_u(self.min_qult_tot, 1)).size(12.5))); }).response.interact(egui::Sense::hover()).on_hover_text("Qult=qult·B'·L'");
                         ui.label(egui::RichText::new("R:").small());
-                        egui::Frame::none().fill(b_mq).inner_margin(2.0).show(ui, |ui| { ui.label(egui::RichText::new(t_mq).strong().small()); }).response.interact(egui::Sense::hover()).on_hover_text("Rapporto Qult/N");
+                        egui::Frame::none().fill(b_mq).inner_margin(2.0).show(ui, |ui| { ui.add_sized([62.0, 18.0], egui::Label::new(egui::RichText::new(t_mq).strong().size(12.5))); }).response.interact(egui::Sense::hover()).on_hover_text("Rapporto Qult/N");
                     });
                 });
 
@@ -2061,9 +2078,9 @@ impl CaliffoApp {
                     let t_ms = if self.min_scorr_fs.is_infinite() { "infinito".into() } else { it3(self.min_scorr_fs) };
                     ui.horizontal(|ui| {
                         ui.label(egui::RichText::new(format!("Resistenza a scorrimento ({}):", df)).small());
-                        egui::Frame::none().fill(califfo_colors::BOX_ARANCIONE).inner_margin(2.0).show(ui, |ui| { ui.label(egui::RichText::new(self.fmt_u(self.min_scorr_res, 1)).small()); }).response.interact(egui::Sense::hover()).on_hover_text("Rscorr=alfa·c'+N·tan(fi)");
+                        egui::Frame::none().fill(califfo_colors::BOX_ARANCIONE).inner_margin(2.0).show(ui, |ui| { ui.add_sized([86.0, 18.0], egui::Label::new(egui::RichText::new(self.fmt_u(self.min_scorr_res, 1)).size(12.5))); }).response.interact(egui::Sense::hover()).on_hover_text("Rscorr=alfa·c'+N·tan(fi)");
                         ui.label(egui::RichText::new("R:").small());
-                        egui::Frame::none().fill(b_ms).inner_margin(2.0).show(ui, |ui| { ui.label(egui::RichText::new(t_ms).strong().small()); }).response.interact(egui::Sense::hover()).on_hover_text("Rapporto Rscorr/V - V=radq(Vx²+Vy²)");
+                        egui::Frame::none().fill(b_ms).inner_margin(2.0).show(ui, |ui| { ui.add_sized([62.0, 18.0], egui::Label::new(egui::RichText::new(t_ms).strong().size(12.5))); }).response.interact(egui::Sense::hover()).on_hover_text("Rapporto Rscorr/V - V=radq(Vx²+Vy²)");
                     });
                 });
             });
