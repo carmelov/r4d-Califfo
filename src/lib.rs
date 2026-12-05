@@ -96,7 +96,7 @@ mod tests {
     fn test_validazione_csharp_terzaghi_25gradi() {
         use std::f64::consts::PI;
     
-        // Valori di riferimento da CALIFFO 1.8.5.0 C# per Val-TRZ_1a_DR.clf
+        // Valori di riferimento da CALIFFO 1.8.6.0 C# per Val-TRZ_1a_DR.clf
         let fi = 25.0 * PI / 180.0;
         let nc_ref = 25.135;
         let nq_ref = 12.720;
@@ -192,7 +192,7 @@ mod tests {
         let ctx = math_engine::CalcContext::default();
         let qlim = math_engine::Qlim(&inp, &ctx);
         
-        // Valori di riferimento da CALIFFO 1.8.5.0 C# per Val-TRZ_1a_DR.clf
+        // Valori di riferimento da CALIFFO 1.8.6.0 C# per Val-TRZ_1a_DR.clf
         // (fondazione nastriforme, Terzaghi, drenata, fi=25°, c=0.2 daN/cm², γ=0.0018 daN/cm³)
         // qult atteso: 888.48 kPa = 8.8848 daN/cm² (unità interne C#)
         let qult_ref = 8.8848;
