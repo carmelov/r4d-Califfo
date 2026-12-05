@@ -1404,6 +1404,11 @@ impl CaliffoApp {
             ui.end_row();
 
             let mut soil_action: Option<(usize, usize)> = None;
+            let focus_req_id = ui.make_persistent_id("soil_focus_next");
+            let mut soil_focus_next: Option<usize> = ui.data_mut(|d| d.get_temp::<usize>(focus_req_id));
+            if soil_focus_next.is_some() {
+                ui.data_mut(|d| d.remove::<usize>(focus_req_id));
+            }
             for i in 0..5 {
                 let r_hdr = egui::Frame::none().fill(califfo_colors::HEADER_BEIGE).inner_margin(2.0).show(ui, |ui| {
                     ui.add_sized([col_w_str - 4.0, 16.0], egui::Label::new(egui::RichText::new(format!("{}", i + 1)).font(font_small.clone()).strong()));
@@ -1420,26 +1425,64 @@ impl CaliffoApp {
                 attach_soil_ctx(r_hdr.response.interact(egui::Sense::click()), i, &mut soil_action);
 
                 macro_rules! cell_f {
-                    ($val:expr, $fatt:expr, $dig:expr, $min:expr, $max:expr) => {{
-                        let mut txt = format!("{:.*}", $dig, (*$val as f64) * $fatt);
-                        let resp = ui.add_sized([col_w, 16.0], egui::TextEdit::singleline(&mut txt).horizontal_align(egui::Align::RIGHT).font(font_small.clone()));
-                        if resp.lost_focus() && ui.input(|inp| inp.key_pressed(egui::Key::Enter)) {
-                            if let Ok(v) = txt.replace(',', ".").parse::<f64>() {
-                                *$val = ((v / $fatt) as f32).clamp($min, $max);
-                                self.dirty = true;
+                    ($val:expr, $fatt:expr, $dig:expr, $min:expr, $max:expr, $cid:expr) => {{
+                        let cell_linear_idx = i * 8 + $cid;
+                        let id = ui.make_persistent_id(format!("soil_{}_{}", i, $cid));
+                        if soil_focus_next == Some(cell_linear_idx) {
+                            ui.memory_mut(|m| m.request_focus(id));
+                            soil_focus_next = None;
+                        }
+                        let mut txt = ui.data_mut(|d| d.get_temp::<String>(id))
+                            .unwrap_or_else(|| format!("{:.*}", $dig, (*$val as f64) * $fatt));
+                        let resp = ui.add_sized(
+                            [col_w, 17.0],
+                            egui::TextEdit::singleline(&mut txt)
+                                .id(id)
+                                .horizontal_align(egui::Align::RIGHT)
+                                .font(font_small.clone()),
+                        );
+                        if resp.gained_focus() {
+                            if let Some(mut state) = egui::TextEdit::load_state(ui.ctx(), id) {
+                                let ccursor = egui::text::CCursor::new(txt.chars().count());
+                                state.cursor.set_char_range(Some(egui::text::CCursorRange::two(
+                                    egui::text::CCursor::new(0),
+                                    ccursor,
+                                )));
+                                state.store(ui.ctx(), id);
                             }
+                        }
+                        if resp.has_focus() {
+                            ui.data_mut(|d| d.insert_temp(id, txt.clone()));
+                            if resp.changed() {
+                                if let Ok(v) = txt.trim().replace(',', ".").parse::<f64>() {
+                                    *$val = ((v / $fatt) as f32).clamp($min, $max);
+                                    self.dirty = true;
+                                }
+                            }
+                        } else {
+                            if resp.lost_focus() {
+                                if let Ok(v) = txt.trim().replace(',', ".").parse::<f64>() {
+                                    *$val = ((v / $fatt) as f32).clamp($min, $max);
+                                    self.dirty = true;
+                                }
+                                if ui.input(|inp| inp.key_pressed(egui::Key::Enter)) && cell_linear_idx + 1 < 40 {
+                                    ui.data_mut(|d| d.insert_temp(focus_req_id, cell_linear_idx + 1));
+                                    ui.ctx().request_repaint();
+                                }
+                            }
+                            ui.data_mut(|d| d.remove::<String>(id));
                         }
                         attach_soil_ctx(resp, i, &mut soil_action);
                     }};
                 }
-                cell_f!(&mut self.project.gf.str.gamman[i], fv, digv, 0.0, 0.05);
-                cell_f!(&mut self.project.gf.str.gammas[i], fv, digv, 0.0, 0.05);
-                cell_f!(&mut self.project.gf.str.fi[i], 1.0, 1, 0.0, 60.0);
-                cell_f!(&mut self.project.gf.str.C[i], fs, digs, 0.0, 50.0);
-                cell_f!(&mut self.project.gf.str.cu[i], fs, digs, 0.0, 50.0);
-                cell_f!(&mut self.project.gf.str.h[i], fl, digl, 0.0, 50000.0);
-                cell_f!(&mut self.project.gf.str.Eed[i], fs, digs, 0.0, 5000.0);
-                cell_f!(&mut self.project.gf.str.Dr[i], 1.0, 2, 0.0, 1.0);
+                cell_f!(&mut self.project.gf.str.gamman[i], fv, digv, 0.0, 0.05, 0);
+                cell_f!(&mut self.project.gf.str.gammas[i], fv, digv, 0.0, 0.05, 1);
+                cell_f!(&mut self.project.gf.str.fi[i], 1.0, 1, 0.0, 60.0, 2);
+                cell_f!(&mut self.project.gf.str.C[i], fs, digs, 0.0, 50.0, 3);
+                cell_f!(&mut self.project.gf.str.cu[i], fs, digs, 0.0, 50.0, 4);
+                cell_f!(&mut self.project.gf.str.h[i], fl, digl, 0.0, 50000.0, 5);
+                cell_f!(&mut self.project.gf.str.Eed[i], fs, digs, 0.0, 5000.0, 6);
+                cell_f!(&mut self.project.gf.str.Dr[i], 1.0, 2, 0.0, 1.0, 7);
                 ui.end_row();
             }
             if let Some((op, row_idx)) = soil_action {
