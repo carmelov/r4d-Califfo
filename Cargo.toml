@@ -15,7 +15,7 @@ path = "src/lib.rs"
 # UI framework
 egui = "0.30"
 eframe = "0.30"
-rfd = "0.14"
+rfd = "0.15"
 image = { version = "0.25", default-features = false, features = ["png"] }
 
 
