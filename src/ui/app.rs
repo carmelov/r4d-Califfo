@@ -1420,6 +1420,9 @@ impl CaliffoApp {
                         if menu_item_icon(ui, "Inserisce strato prima del cursore", "CaliffoPrinc__Inseriscerigaprimadelcursore1.Image.png", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Inseriscerigaprimadelcursore1.Image.png"), true) { *act = Some((1, row_idx)); ui.close_menu(); }
                         if menu_item_icon(ui, "Copia strato sopra il cursore", "CaliffoPrinc__Copiarigasoprailcursore1.Image.png", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Copiarigasoprailcursore1.Image.png"), row_idx > 0) { *act = Some((2, row_idx)); ui.close_menu(); }
                         if menu_item_icon(ui, "Cancella strato del cursore", "CaliffoPrinc__Cancellarigadelcursore1.Image.png", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Cancellarigadelcursore1.Image.png"), true) { *act = Some((3, row_idx)); ui.close_menu(); }
+                        ui.separator();
+                        if menu_item_noicon(ui, "Copia tabella negli appunti", true) { *act = Some((4, row_idx)); ui.close_menu(); }
+                        if menu_item_noicon(ui, "Incolla da Excel / clipboard", true) { *act = Some((5, row_idx)); ui.close_menu(); }
                     });
                 };
                 attach_soil_ctx(r_hdr.response.interact(egui::Sense::click()), i, &mut soil_action);
@@ -1514,9 +1517,96 @@ impl CaliffoApp {
                         s.gamman[4] = 0.0; s.gammas[4] = 0.0; s.fi[4] = 0.0;
                         s.C[4] = 0.0; s.cu[4] = 0.0; s.h[4] = 0.0; s.Eed[4] = 0.0; s.Dr[4] = 0.0;
                     }
+                    4 => {
+                        let mut tsv = String::new();
+                        for k in 0..5 {
+                            let row_vals = [
+                                format!("{:.*}", digv, (s.gamman[k] as f64) * fv),
+                                format!("{:.*}", digv, (s.gammas[k] as f64) * fv),
+                                format!("{:.1}", s.fi[k]),
+                                format!("{:.*}", digs, (s.C[k] as f64) * fs),
+                                format!("{:.*}", digs, (s.cu[k] as f64) * fs),
+                                format!("{:.*}", digl, (s.h[k] as f64) * fl),
+                                format!("{:.*}", digs, (s.Eed[k] as f64) * fs),
+                                format!("{:.2}", s.Dr[k]),
+                            ];
+                            tsv.push_str(&row_vals.join("\t"));
+                            tsv.push('\n');
+                        }
+                        ui.ctx().copy_text(tsv);
+                        self.status_msg = "Tabella parametri terreno copiata negli appunti (pronta per Excel).".into();
+                    }
+                    5 => {
+                        ui.data_mut(|d| d.insert_temp(ui.make_persistent_id("soil_paste_target"), (row_idx, 0usize)));
+                        ui.ctx().send_viewport_cmd(egui::ViewportCommand::RequestPaste);
+                    }
                     _ => {}
                 }
                 self.dirty = true;
+            }
+
+            // Intercetta Ctrl+V / Cmd+V multilinea (o da menu contestuale) nella tabella terreno
+            let paste_txt = ui.input(|inp| {
+                inp.events.iter().find_map(|ev| {
+                    if let egui::Event::Paste(t) = ev { Some(t.clone()) } else { None }
+                })
+            });
+            if let Some(ptxt) = paste_txt {
+                let target_id = ui.make_persistent_id("soil_paste_target");
+                let mut start_rc: Option<(usize, usize)> = ui.data_mut(|d| d.get_temp::<(usize, usize)>(target_id));
+                if start_rc.is_some() {
+                    ui.data_mut(|d| d.remove::<(usize, usize)>(target_id));
+                } else {
+                    for r in 0..5 {
+                        for c in 0..8 {
+                            let cid = ui.make_persistent_id(format!("soil_{}_{}", r, c));
+                            if ui.memory(|m| m.has_focus(cid)) {
+                                start_rc = Some((r, c));
+                                break;
+                            }
+                        }
+                        if start_rc.is_some() { break; }
+                    }
+                }
+                if let Some((sr, sc)) = start_rc {
+                    if ptxt.contains('\t') || ptxt.contains('\n') || sc == 0 {
+                        let s = &mut self.project.gf.str;
+                        for (dr, line) in ptxt.lines().enumerate() {
+                            let r = sr + dr;
+                            if r >= 5 { break; }
+                            let trimmed = line.trim();
+                            if trimmed.is_empty() { continue; }
+                            let cols: Vec<&str> = if trimmed.contains('\t') {
+                                trimmed.split('\t').collect()
+                            } else if trimmed.contains(';') {
+                                trimmed.split(';').collect()
+                            } else {
+                                trimmed.split_whitespace().collect()
+                            };
+                            for (dc, raw) in cols.iter().enumerate() {
+                                let c = sc + dc;
+                                if c >= 8 { break; }
+                                if let Ok(v) = raw.trim().replace(',', ".").parse::<f64>() {
+                                    match c {
+                                        0 => s.gamman[r] = ((v / fv) as f32).clamp(0.0, 0.05),
+                                        1 => s.gammas[r] = ((v / fv) as f32).clamp(0.0, 0.05),
+                                        2 => s.fi[r] = (v as f32).clamp(0.0, 60.0),
+                                        3 => s.C[r] = ((v / fs) as f32).clamp(0.0, 50.0),
+                                        4 => s.cu[r] = ((v / fs) as f32).clamp(0.0, 50.0),
+                                        5 => s.h[r] = ((v / fl) as f32).clamp(0.0, 50000.0),
+                                        6 => s.Eed[r] = ((v / fs) as f32).clamp(0.0, 5000.0),
+                                        7 => s.Dr[r] = (v as f32).clamp(0.0, 1.0),
+                                        _ => {}
+                                    }
+                                    let cid = ui.make_persistent_id(format!("soil_{}_{}", r, c));
+                                    ui.data_mut(|d| d.remove::<String>(cid));
+                                }
+                            }
+                        }
+                        self.dirty = true;
+                        self.status_msg = "Dati incollati nella tabella terreno.".into();
+                    }
+                }
             }
         });
     }

@@ -180,6 +180,58 @@ impl SollecitazioniDialogState {
         self.soll.approccio = self.soll_st_ref.approccio;
     }
 
+    pub fn copia_in_tsv(&self, ff: f64, mf: f64, fdig: usize, mdig: usize) -> String {
+        let mut last = 1usize;
+        for k in 0..NMAXCOMB {
+            let s = self.soll.N[k].abs() + self.soll.Mx[k].abs() + self.soll.My[k].abs()
+                + self.soll.Vx[k].abs() + self.soll.Vy[k].abs()
+                + self.soll.mb[k].abs() + self.soll.ml[k].abs() + self.soll.vl[k].abs() + self.soll.vb[k].abs();
+            if s > 0.0 { last = k + 1; }
+        }
+        let mut out = String::new();
+        for k in 0..last {
+            let c = if self.soll.visXYLB == 0 {
+                [format!("{:.*}", fdig, self.soll.N[k] as f64 * ff), format!("{:.*}", mdig, self.soll.Mx[k] as f64 * mf),
+                 format!("{:.*}", mdig, self.soll.My[k] as f64 * mf), format!("{:.*}", fdig, self.soll.Vx[k] as f64 * ff),
+                 format!("{:.*}", fdig, self.soll.Vy[k] as f64 * ff)]
+            } else {
+                [format!("{:.*}", fdig, self.soll.N[k] as f64 * ff), format!("{:.*}", mdig, self.soll.mb[k] as f64 * mf),
+                 format!("{:.*}", mdig, self.soll.ml[k] as f64 * mf), format!("{:.*}", fdig, self.soll.vl[k] as f64 * ff),
+                 format!("{:.*}", fdig, self.soll.vb[k] as f64 * ff)]
+            };
+            out.push_str(&c.join("\t"));
+            out.push('\n');
+        }
+        out
+    }
+
+    pub fn incolla_da_cella(&mut self, start_row: usize, start_col: usize, text: &str, ff: f64, mf: f64) {
+        let mut row = start_row;
+        for line in text.lines() {
+            if row >= NMAXCOMB { break; }
+            let t = line.trim();
+            if t.is_empty() { continue; }
+            let parts: Vec<&str> = if t.contains('\t') { t.split('\t').collect() }
+                else if t.contains(';') { t.split(';').collect() }
+                else { t.split_whitespace().collect() };
+            let vals: Vec<f64> = parts.iter().filter_map(|p| p.trim().replace(',', ".").parse::<f64>().ok()).collect();
+            if vals.is_empty() { continue; }
+            for (dc, &v) in vals.iter().enumerate() {
+                let c = start_col + dc;
+                if c >= 5 { break; }
+                match c {
+                    0 => self.soll.N[row] = (v / ff) as f32,
+                    1 => if self.soll.visXYLB == 0 { self.soll.Mx[row] = (v / mf) as f32; } else { self.soll.mb[row] = (v / mf) as f32; },
+                    2 => if self.soll.visXYLB == 0 { self.soll.My[row] = (v / mf) as f32; } else { self.soll.ml[row] = (v / mf) as f32; },
+                    3 => if self.soll.visXYLB == 0 { self.soll.Vx[row] = (v / ff) as f32; } else { self.soll.vl[row] = (v / ff) as f32; },
+                    4 => if self.soll.visXYLB == 0 { self.soll.Vy[row] = (v / ff) as f32; } else { self.soll.vb[row] = (v / ff) as f32; },
+                    _ => {}
+                }
+            }
+            row += 1;
+        }
+    }
+
     pub fn incolla_da_testo(&mut self, text: &str, ff: f64, mf: f64) {
         // Trova la prima riga libera (come nel C# IncollaClipBoard_Click)
         let mut row = 0usize;
@@ -472,15 +524,17 @@ pub fn show_sollecitazioni_dialog(
                                         if ui.button("Copia riga sopra il cursore").clicked() { menu_action = Some((2, i)); ui.close_menu(); }
                                         if ui.button("Cancella riga del cursore").clicked() { menu_action = Some((3, i)); ui.close_menu(); }
                                         ui.separator();
+                                        if ui.button("Copia tabella negli appunti").clicked() { menu_action = Some((5, i)); ui.close_menu(); }
                                         if ui.button("Incolla da clipboard").clicked() { menu_action = Some((4, i)); ui.close_menu(); }
                                     });
 
                                     macro_rules! cell_s {
-                                        ($arr:expr, $fatt:expr, $dig:expr, $tip:expr) => {{
+                                        ($arr:expr, $fatt:expr, $dig:expr, $tip:expr, $col_idx:expr) => {{
+                                            let cell_id = ui.make_persistent_id(format!("soll_cell_{}_{}_{}", state.mode, i, $col_idx));
                                             let mut txt = format!("{:.*}", $dig, ($arr[i] as f64) * $fatt);
                                             let resp = ui.add_sized(
                                                 [w_col, 17.0],
-                                                egui::TextEdit::singleline(&mut txt)
+                                                egui::TextEdit::singleline(&mut txt).id(cell_id)
                                                     .horizontal_align(egui::Align::RIGHT)
                                                     .background_color(row_bg)
                                                     .font(font_sm.clone()),
@@ -499,22 +553,23 @@ pub fn show_sollecitazioni_dialog(
                                                 if ui.button("Copia riga sopra il cursore").clicked() { menu_action = Some((2, i)); ui.close_menu(); }
                                                 if ui.button("Cancella riga del cursore").clicked() { menu_action = Some((3, i)); ui.close_menu(); }
                                                 ui.separator();
-                                                if ui.button("Incolla da clipboard").clicked() { menu_action = Some((4, i)); ui.close_menu(); }
+                                                if ui.button("Copia tabella negli appunti").clicked() { menu_action = Some((5, i)); ui.close_menu(); }
+                                        if ui.button("Incolla da clipboard").clicked() { menu_action = Some((4, i)); ui.close_menu(); }
                                             });
                                         }};
                                     }
 
-                                    cell_s!(state.soll.N, ff, fdig, format!("Sforzo normale N ({})", fd));
+                                    cell_s!(state.soll.N, ff, fdig, format!("Sforzo normale N ({})", fd), 0);
                                     if state.soll.visXYLB == 0 {
-                                        cell_s!(state.soll.Mx, mf, mdig, format!("Momento flettente asse X ({})", md));
-                                        cell_s!(state.soll.My, mf, mdig, format!("Momento flettente asse Y ({})", md));
-                                        cell_s!(state.soll.Vx, ff, fdig, format!("Sforzo di taglio in direzione X ({})", fd));
-                                        cell_s!(state.soll.Vy, ff, fdig, format!("Sforzo di taglio in direzione Y ({})", fd));
+                                        cell_s!(state.soll.Mx, mf, mdig, format!("Momento flettente asse X ({})", md), 1);
+                                        cell_s!(state.soll.My, mf, mdig, format!("Momento flettente asse Y ({})", md), 2);
+                                        cell_s!(state.soll.Vx, ff, fdig, format!("Sforzo di taglio in direzione X ({})", fd), 3);
+                                        cell_s!(state.soll.Vy, ff, fdig, format!("Sforzo di taglio in direzione Y ({})", fd), 4);
                                     } else {
-                                        cell_s!(state.soll.mb, mf, mdig, format!("Momento flettente Mb ({})", md));
-                                        cell_s!(state.soll.ml, mf, mdig, format!("Momento flettente Ml ({})", md));
-                                        cell_s!(state.soll.vl, ff, fdig, format!("Sforzo di taglio Vl ({})", fd));
-                                        cell_s!(state.soll.vb, ff, fdig, format!("Sforzo di taglio Vb ({})", fd));
+                                        cell_s!(state.soll.mb, mf, mdig, format!("Momento flettente Mb ({})", md), 1);
+                                        cell_s!(state.soll.ml, mf, mdig, format!("Momento flettente Ml ({})", md), 2);
+                                        cell_s!(state.soll.vl, ff, fdig, format!("Sforzo di taglio Vl ({})", fd), 3);
+                                        cell_s!(state.soll.vb, ff, fdig, format!("Sforzo di taglio Vb ({})", fd), 4);
                                     }
 
                                     if state.mode == 1 {
@@ -543,7 +598,11 @@ pub fn show_sollecitazioni_dialog(
                             1 => state.inserisci_riga_prima(r_idx),
                             2 => state.copia_riga_sopra(r_idx),
                             3 => state.cancella_riga(r_idx),
-                            4 => ui.ctx().send_viewport_cmd(egui::ViewportCommand::RequestPaste),
+                            4 => {
+                                ui.data_mut(|d| d.insert_temp(ui.make_persistent_id("soll_paste_target"), (r_idx, 0usize)));
+                                ui.ctx().send_viewport_cmd(egui::ViewportCommand::RequestPaste);
+                            }
+                            5 => ui.ctx().copy_text(state.copia_in_tsv(ff, mf, fdig, mdig)),
                             _ => {}
                         }
                     }
@@ -636,8 +695,28 @@ pub fn show_sollecitazioni_dialog(
                             if let egui::Event::Paste(s) = ev { Some(s.clone()) } else { None }
                         })
                     });
+                    if ui.add_sized([204.0, 23.0], egui::Button::new("Copia tabella negli appunti")).clicked() {
+                        ui.ctx().copy_text(state.copia_in_tsv(ff, mf, fdig, mdig));
+                    }
                     if let Some(txt) = pasted {
-                        state.incolla_da_testo(&txt, ff, mf);
+                        let tid = ui.make_persistent_id("soll_paste_target");
+                        let exp = ui.data_mut(|d| d.get_temp::<(usize, usize)>(tid));
+                        if exp.is_some() { ui.data_mut(|d| d.remove::<(usize, usize)>(tid)); }
+                        let mut foc = None;
+                        for r in 0..NMAXCOMB {
+                            for c in 0..5 {
+                                if ui.memory(|m| m.has_focus(ui.make_persistent_id(format!("soll_cell_{}_{}_{}", state.mode, r, c)))) {
+                                    foc = Some((r, c)); break;
+                                }
+                            }
+                            if foc.is_some() { break; }
+                        }
+                        if let Some((sr, sc)) = exp { state.incolla_da_cella(sr, sc, &txt, ff, mf); }
+                        else if let Some((sr, sc)) = foc {
+                            if txt.contains('\t') || txt.contains(';') || txt.contains('\n') || sc == 0 {
+                                state.incolla_da_cella(sr, sc, &txt, ff, mf);
+                            }
+                        } else { state.incolla_da_testo(&txt, ff, mf); }
                     }
 
                     ui.add_space(4.0);
