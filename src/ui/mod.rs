@@ -35,3 +35,6 @@ pub mod dati_fond;
 pub mod help;
 pub mod help_data;
 pub mod output_tooltip;
+pub mod pannello_input;
+pub mod canvas_sezione;
+pub mod pannello_risultati;
