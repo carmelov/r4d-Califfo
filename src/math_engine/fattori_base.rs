@@ -242,6 +242,7 @@ pub fn ny_interpola(fi_deg: f64, ny_tab: &PuntiDiagramma) -> CalcResult<f64> {
 // FATTORI DI FORMA: Sc, Sq, Sy
 // ==========================================
 
+// Fattore correttivo di forma
 pub fn Sc(Bv: f64, Lv: f64, Be: f64, Le: f64, D: f64, C: f64, fi: f64, Vx: f64, Vy: f64, N: f64, teoria: i32, ctx: &CalcContext) -> f64 {
     let mut Bv = Bv;
     let mut Lv = Lv;
@@ -342,6 +343,7 @@ pub fn Sc(Bv: f64, Lv: f64, Be: f64, Le: f64, D: f64, C: f64, fi: f64, Vx: f64, 
     }
 }
 
+// Fattore correttivo di forma
 pub fn Sq(Bv: f64, Lv: f64, Be: f64, Le: f64, D: f64, C: f64, fi: f64, Vx: f64, Vy: f64, N: f64, teoria: i32, ctx: &CalcContext) -> f64 {
     let mut Bv = Bv;
     let mut Lv = Lv;
@@ -355,6 +357,8 @@ pub fn Sq(Bv: f64, Lv: f64, Be: f64, Le: f64, D: f64, C: f64, fi: f64, Vx: f64, 
         std::mem::swap(&mut Be, &mut Le);
     }
 
+    // Nota: approfondire la questione delle dimensioni ridotte e nel caso necessarie
+    // per la determinazione dei coefficienti correttivi, aggiungere i dati come nuovi parametri
     match teoria {
         TERZAGHI => 1.0,
         MEYERHOF => {
@@ -425,6 +429,7 @@ pub fn Sq(Bv: f64, Lv: f64, Be: f64, Le: f64, D: f64, C: f64, fi: f64, Vx: f64, 
     }
 }
 
+// Fattore correttivo di forma
 pub fn Sy(Bv: f64, Lv: f64, Be: f64, Le: f64, C: f64, fi: f64, Vx: f64, Vy: f64, N: f64, eta: f64, teoria: i32, ctx: &CalcContext) -> f64 {
     let mut Bv = Bv;
     let mut Lv = Lv;
@@ -438,6 +443,8 @@ pub fn Sy(Bv: f64, Lv: f64, Be: f64, Le: f64, C: f64, fi: f64, Vx: f64, Vy: f64,
         std::mem::swap(&mut Be, &mut Le);
     }
 
+    // Nota: approfondire la questione delle dimensioni ridotte e nel caso necessarie
+    // per la determinazione dei coefficienti correttivi, aggiungere i dati come nuovi parametri
     match teoria {
         TERZAGHI => {
             if Le / Be == 1.0 {
@@ -526,6 +533,7 @@ pub fn Sy(Bv: f64, Lv: f64, Be: f64, Le: f64, C: f64, fi: f64, Vx: f64, Vy: f64,
 // FATTORI DI PROFONDITÀ: Dc, Dq, Dy
 // ==========================================
 
+// Fattore correttivo di profondità
 pub fn Dc(D: f64, Bv: f64, Lv: f64, Be: f64, fi: f64, teoria: i32, prof: bool, ctx: &CalcContext) -> f64 {
     let mut Bv = Bv;
     let Lv = Lv;
@@ -606,6 +614,7 @@ pub fn Dc(D: f64, Bv: f64, Lv: f64, Be: f64, fi: f64, teoria: i32, prof: bool, c
     dc
 }
 
+// Fattore correttivo di profondità
 pub fn Dq(D: f64, Bv: f64, Lv: f64, Be: f64, fi: f64, teoria: i32, prof: bool, ctx: &CalcContext) -> f64 {
     let mut Bv = Bv;
     let Lv = Lv;
@@ -661,6 +670,7 @@ pub fn Dq(D: f64, Bv: f64, Lv: f64, Be: f64, fi: f64, teoria: i32, prof: bool, c
     dq
 }
 
+// Fattore correttivo di profondità
 pub fn Dy(D: f64, Bv: f64, Lv: f64, fi: f64, teoria: i32, prof: bool) -> f64 {
     let mut Bv = Bv;
     let Lv = Lv;
@@ -705,7 +715,9 @@ pub fn Dy(D: f64, Bv: f64, Lv: f64, fi: f64, teoria: i32, prof: bool) -> f64 {
 // FATTORI DI INCLINAZIONE BASE: Bc, Bq, By
 // ==========================================
 
+// Fattore correttivo di inclinazione base di posa fondazione
 pub fn Bc(eta: f64, fi: f64, teoria: i32) -> f64 {
+    // NB: eta= inclinazione del piano di posa fondazione
     match teoria {
         TERZAGHI | MEYERHOF | RICHARDS | GREEK => 1.0,
         BRINCH70 => {
@@ -744,7 +756,9 @@ pub fn Bc(eta: f64, fi: f64, teoria: i32) -> f64 {
     }
 }
 
+// Fattore correttivo di inclinazione base di posa fondazione
 pub fn Bq(eta: f64, fi: f64, teoria: i32) -> f64 {
+    // NB: eta= inclinazione del piano di posa fondazione
     match teoria {
         TERZAGHI | MEYERHOF | RICHARDS | GREEK => 1.0,
         BRINCH70 | VESIC | BRINCH61 | EC7 | ROCCIA | CUSTOM => {
@@ -758,7 +772,9 @@ pub fn Bq(eta: f64, fi: f64, teoria: i32) -> f64 {
     }
 }
 
+// Fattore correttivo di inclinazione base di posa fondazione
 pub fn By(eta: f64, fi: f64, teoria: i32) -> f64 {
+    // NB: eta= inclinazione del piano di posa fondazione
     match teoria {
         TERZAGHI | MEYERHOF | RICHARDS | GREEK => 1.0,
         BRINCH70 => {
@@ -791,6 +807,7 @@ pub fn By(eta: f64, fi: f64, teoria: i32) -> f64 {
 // FATTORI DI INCLINAZIONE ESTRADOSSO: Gc, Gq, Gy
 // ==========================================
 
+// Fattore correttivo di inclinazione estradosso terreno
 pub fn Gc(beta: f64, fi: f64, teoria: i32) -> f64 {
     match teoria {
         TERZAGHI | MEYERHOF | EC7 | RICHARDS | GREEK => 1.0,
@@ -830,7 +847,9 @@ pub fn Gc(beta: f64, fi: f64, teoria: i32) -> f64 {
     }
 }
 
+// Fattore correttivo di inclinazione estradosso terreno
 pub fn Gq(beta: f64, fi: f64, teoria: i32) -> f64 {
+    // NB: beta= inclinazione dell'estradosso terreno
     match teoria {
         TERZAGHI | MEYERHOF | EC7 | RICHARDS | GREEK => 1.0,
         BRINCH70 | VESIC | BRINCH61 | ROCCIA | CUSTOM => {
@@ -844,7 +863,9 @@ pub fn Gq(beta: f64, fi: f64, teoria: i32) -> f64 {
     }
 }
 
+// Fattore correttivo di inclinazione estradosso terreno
 pub fn Gy(beta: f64, fi: f64, teoria: i32) -> f64 {
+    // NB: beta= inclinazione dell'estradosso terreno
     match teoria {
         TERZAGHI | MEYERHOF | EC7 | RICHARDS | GREEK => 1.0,
         BRINCH70 | VESIC | BRINCH61 | ROCCIA | CUSTOM => {
@@ -863,6 +884,8 @@ pub fn Gy(beta: f64, fi: f64, teoria: i32) -> f64 {
 // ==========================================
 
 pub fn Ir(fi: f64, C: f64, sigma: f64, Eed: f64, _ctx: &CalcContext) -> f64 {
+    // Questo per inizializzare al valore corretto la variabile globale
+    // che altrimenti non viene mai modificata
     let k0 = 1.0 - fi.sin();
     let ni = k0 / (1.0 + k0);
     let E = Eed * (1.0 - ni - 2.0 * ni * ni) / (1.0 - ni);
@@ -876,6 +899,7 @@ pub fn Ir(fi: f64, C: f64, sigma: f64, Eed: f64, _ctx: &CalcContext) -> f64 {
 }
 
 pub fn Ir_crit(B: f64, L: f64, fi: f64) -> f64 {
+    // Rivedere: B/L sempre inferiore ad 1?
     0.5 * ((3.3 - 0.45 * B / L) / (PI / 4.0 - fi / 2.0).tan()).exp()
 }
 
