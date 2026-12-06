@@ -1,0 +1,41 @@
+# r4d-Califfo — Rust & egui Project Rules for Cline
+
+## 0. Context Window & Large File Discipline (CRITICAL)
+- NEVER read `src/ui/help_data.rs` (155 KB static data) unless explicitly instructed to edit a specific line range.
+- NEVER call `read_file` on any file larger than 400 lines (such as `src/ui/app.rs`) without specifying `start_line` and `end_line`.
+- Always read large files in chunks of max 300–400 lines at a time, or use `search_files` / `list_code_definition_names` first to locate specific functions and line numbers.
+- NEVER read or search inside `target/`, `Cargo.lock`, binary files, or scratch folders/files (e.g., `scambio.txt`).
+- NEVER run `cargo build` or `cargo run` to verify compilation; they waste time and flood the context window.
+- Always verify compilation with: `cargo check --message-format=short`
+- For linting, use: `cargo clippy --message-format=short -- -D warnings -A clippy::approx_constant -A clippy::non_snake_case`
+
+## 1. Geotechnical Formulas & Theoretical Fidelity (NON-NEGOTIABLE)
+- NEVER invent, approximate, or search the internet for geotechnical/engineering formulas, coefficients, or calculation methods.
+- All mathematical and geotechnical logic MUST strictly adhere to the original C# implementation and the official theoretical manual distributed with the project: `Califfo - Manuale teorico 2020.03.28.PDF`.
+- Whenever touching calculation routines (e.g., `math_engine.rs`, bearing capacity, settlements, failure surfaces), verify results against the reference test cases in the `"Esempi validazione"` folder, following `Manuale di validazione 2015.02.12 + segnalibri.pdf`.
+- Preserve 100% compatibility with existing input/output file formats (`.clf` and related project files) and report exports (PDF / DOCX).
+
+## 2. Fidelity to Original C# UI, Drawings & Legacy Attribution
+- Replicate the look, feel, workflow, dialogs, and visual conventions of the original Visual C# version as closely as possible.
+- **Technical Drawings (`egui::Painter`):**
+  - Maintain the exact color palette of the C# version (e.g., brown/gray for foundation and terrain layers, red/maroon for failure surfaces and active/passive earth pressure wedges, black for axes, quotes, and technical labels).
+  - Render failure surfaces (such as logarithmic spirals) using smooth multi-segment polylines (`Painter::line_segment` / `PathShape`) with proper world-to-screen coordinate scaling.
+  - Replicate C# `DashStyle.Dot` / dashed lines using explicit dashed segment helpers in `egui::Painter`.
+- **Credits & Attribution:** Never remove, alter, or omit existing header comments, "About" dialog credits, or attributions citing the original forum authors (VBA / Borland C++ Builder) and subsequent C++ / Visual C# / Rust contributors.
+
+## 3. Code Commenting Style
+- Always comment new or refactored Rust code thoroughly, preserving the clear, explanatory Italian/technical commenting style of the original `.cs` source files.
+- Document physical meaning of variables, units of measurement (e.g., kN, m, kPa, degrees), manual references, and geometric steps inside drawing/calculation functions.
+
+## 4. Cargo & Dependency Management
+- Check `Cargo.toml` BEFORE writing code to verify exact versions of `egui`, `eframe`, and installed crates. Do NOT guess APIs from other `egui` versions.
+- Do NOT add new dependencies to `Cargo.toml` without asking first.
+
+## 5. egui Immediate-Mode & Rust Architecture
+- Respect `egui`'s immediate-mode paradigm: UI layout and rendering run every frame inside `eframe::App::update`.
+- NEVER perform blocking I/O, file dialogs, PDF/DOCX generation, or heavy calculations inside `update()`; offload them to background threads and communicate via channels, calling `ctx.request_repaint()` when done.
+- Keep widget IDs deterministic (`ui.push_id(...)` or `egui::Id::new(...)`) inside loops or dynamic dialogs to avoid state collisions.
+- Separate application state (`struct AppState`) from UI panels and dialogs (`fn show(&mut self, ui: &mut egui::Ui)`).
+- Keep UI modules small and focused (e.g., `src/ui/dialogs/...`, `src/ui/drawing/...`) so every file stays under ~300–400 lines.
+- Plan borrow scopes carefully before passing `&mut self` into nested `egui` closures to avoid `E0499` double mutable borrows.
+- Avoid `.unwrap()` and `.expect()` in UI handlers; handle errors gracefully and show clear feedback to the user.
