@@ -1,0 +1,333 @@
+use super::*;
+
+impl CaliffoApp {
+    pub(super) fn is_any_modal_open(&self) -> bool {
+        self.show_avvisi_window || self.show_bowles_window || self.show_carichi_window || self.show_cedimenti_window || self.show_confronto_window || self.show_dati_fond_window || self.show_dati_sismici || self.show_fox_window || self.show_funzione_ny_window || self.show_generica_window || self.show_help_window || self.show_info_window || self.updater.show_dialog || self.show_language_window || self.show_magagna_parametri || self.show_manuale_g_window || self.show_param_terreno_window || self.show_parametri_window || self.show_preferenze_window || self.show_simbologia_window || self.show_sisma_window || self.show_stampa_window || self.show_superficie_rottura_window || self.show_unita_window
+    }
+
+    pub fn new() -> Self {
+        let mut proj = CaliffoProject::default();
+        if proj.unita[0].descr.is_empty() || proj.unita[0].fattU <= 0.0 {
+            proj.unita[0] = crate::models::UnitaMisura { fattU: 0.01, descr: "m".into(), digit: 2 };
+            proj.unita[1] = crate::models::UnitaMisura { fattU: 0.01, descr: "kN".into(), digit: 2 };
+            proj.unita[2] = crate::models::UnitaMisura { fattU: 0.0001, descr: "kN·m".into(), digit: 2 };
+            proj.unita[3] = crate::models::UnitaMisura { fattU: 100.0, descr: "kPa".into(), digit: 2 };
+            proj.unita[4] = crate::models::UnitaMisura { fattU: 10000.0, descr: "kN/m³".into(), digit: 2 };
+        }
+        let unita_state = UnitaMisuraState::from_unita(&proj.unita);
+        let sel_th = proj.gf.teoria as usize;
+        proj.m[0].mtanfi = 1.00;
+        proj.m[1].mtanfi = 1.25;
+        proj.m[0].mcpk = 1.00;
+        proj.m[1].mcpk = 1.25;
+        proj.m[0].mcuk = 1.00;
+        proj.m[1].mcuk = 1.40;
+        proj.m[0].My = 1.00;
+        proj.m[1].My = 1.00;
+
+        proj.r[0].R1 = 1.0;
+        proj.r[0].R2 = 1.8;
+        proj.r[0].R3 = 2.3;
+        proj.r[1].R1 = 1.0;
+        proj.r[1].R2 = 1.1;
+        proj.r[1].R3 = 1.1;
+
+        Self {
+            project: proj, selected_theory: sel_th, qult_result: 0.0,
+            nc_val: 0.0, nq_val: 0.0, ny_val: 0.0,
+            sc_val: 1.0, sq_val: 1.0, sy_val: 1.0,
+            dc_val: 1.0, dq_val: 1.0, dy_val: 1.0,
+            ic_val: 1.0, iq_val: 1.0, iy_val: 1.0,
+            bc_val: 1.0, bq_val: 1.0, by_val: 1.0,
+            gc_val: 1.0, gq_val: 1.0, gy_val: 1.0,
+            pc_val: 1.0, pq_val: 1.0, py_val: 1.0,
+            eq_gamma2: 0.0, eq_fi: 0.0, eq_C: 0.0, eq_Eed: 0.0, eq_Dr: 0.0, eq_sigma: 0.0,
+            ec_val: 1.0, eq_val: 1.0, ey_val: 1.0,
+            rscorr_result: 0.0, inp_N: 0.0, inp_Vx: 0.0, inp_Vy: 0.0, inp_Be: 0.0, inp_Le: 0.0,
+            be_val: 1.0, le_val: 2.0, qp_val: 9.0,
+            min_qult_comb: 0, min_qult_val: 0.0, min_qult_tot: 0.0, min_qult_fs: f64::INFINITY,
+            min_scorr_comb: 0, min_scorr_res: 0.0, min_scorr_fs: f64::INFINITY,
+            dirty: true, current_comb: 0, warnings: Vec::new(), current_file: String::new(),
+            recent_files: Vec::new(), sismiche_attive: false, show_dati_sismici: false,
+            show_carichi_window: false, carichi_mode: 0, show_superficie_rottura_window: false,
+            show_unita_window: false, show_info_window: false,
+            show_stampa_window: false,
+            show_avvisi_window: false,
+            show_simbologia_window: false,
+            avvisi_dialog: AvvisiDialog::default(),
+            stampa_dialog: StampaDialog::default(), status_msg: String::new(),
+            prof: false, ffvesic: false, solltrsisma: false, active_canvas_tab: 0,
+            surface_of_failure: None,
+            unita_dialog_state: unita_state,
+            soll_dialog_state: SollecitazioniDialogState::default(),
+            show_parametri_window: false,
+            parametri_dialog: ParametriDialog::default(),
+            show_magagna_parametri: false,
+            confronto_dialog: ConfrontoDialog::default(),
+            show_confronto_window: false,
+            show_preferenze_window: false,
+            utente_dialog: UtenteDialog::default(),
+            profmultb: false,
+            calc_ctx: CalcContext::default(),
+            show_cedimenti_window: false,
+            cedimenti_dialog: CedimentiDialog::default(),
+            show_fox_window: false,
+            fox_dialog: CedimentiFoxDialog::default(),
+            show_bowles_window: false,
+            bowles_dialog: CedimentiBowlesDialog::default(),
+            show_sisma_window: false,
+            sisma_dialog: SismaDM2008Dialog::default(),
+            show_generica_window: false, 
+            generica_dialog: GenericaDialog::default(),
+            show_funzione_ny_window: false,
+            show_manuale_g_window: false,
+            show_param_terreno_window: false,
+            param_terreno_dialog: ParamTerrenoDialog::default(),
+            manuale_g_dialog: ManualeGDialog::default(),
+            funzione_ny_dialog: FunzioneNyDialog::default(),
+            ny_points: crate::ui::funzione_ny::default_terzaghi_ny(),
+            show_language_window: false,
+            show_help_window: false,
+            updater: crate::updater::UpdaterState::default(),
+            help_dialog: crate::ui::help::HelpDialog::default(),
+            show_dati_fond_window: false,
+            dati_fond_dialog: crate::ui::dati_fond::DatiFondDialog::default(),
+            language_dialog: LanguageDialog::default(),
+            translator: Translator::default(),
+            ui_zoom: 1.0,
+
+        }
+         
+    }
+
+    pub(crate) fn get_u(&self, idx: usize) -> (f64, String, usize) {
+        let u = &self.project.unita[idx];
+        let def = match idx {
+            0 => (0.01, "m", 2),
+            1 => (0.01, "kN", 2),
+            2 => (0.0001, "kN·m", 2),
+            3 => (100.0, "kPa", 2),
+            _ => (10000.0, "kN/m³", 2),
+        };
+        if u.descr.is_empty() || u.fattU <= 0.0 { (def.0, def.1.into(), def.2) }
+        else { (u.fattU as f64, u.descr.clone(), u.digit.max(0) as usize) }
+    }
+
+    pub(crate) fn fmt_u(&self, val_int: f64, idx: usize) -> String {
+        let (f, _, d) = self.get_u(idx);
+        format!("{:.*}", d, val_int * f).replace('.', ",")
+    }
+
+    pub(super) fn ruota_fondazione_90(&mut self) {
+        std::mem::swap(&mut self.project.gf.Bfond, &mut self.project.gf.Lfond);
+        for k in 0..self.project.soll_st.N.len() {
+            std::mem::swap(&mut self.project.soll_st.Mx[k], &mut self.project.soll_st.My[k]);
+            std::mem::swap(&mut self.project.soll_st.Vx[k], &mut self.project.soll_st.Vy[k]);
+        }
+        for k in 0..self.project.soll_si.N.len() {
+            std::mem::swap(&mut self.project.soll_si.Mx[k], &mut self.project.soll_si.My[k]);
+            std::mem::swap(&mut self.project.soll_si.Vx[k], &mut self.project.soll_si.Vy[k]);
+        }
+        self.dirty = true;
+    }
+
+    pub(super) fn load_file(&mut self, path: &std::path::Path) {
+        if let Ok(project) = crate::models::CaliffoProject::load(path) {
+            self.project = project;
+            self.current_file = path.to_string_lossy().to_string();
+            if !self.recent_files.contains(&self.current_file) {
+                self.recent_files.insert(0, self.current_file.clone());
+                self.recent_files.truncate(10);
+            }
+            self.selected_theory = self.project.gf.teoria as usize;
+            self.sismiche_attive = self.project.gf.sisma > 0;
+            self.dirty = true;
+            self.warnings.clear();
+        }
+    }
+
+    pub(super) fn save_file(&mut self, path: &std::path::Path) {
+        if self.project.save(path).is_ok() {
+            self.current_file = path.to_string_lossy().to_string();
+            self.status_msg = format!("Salvato: {}", self.current_file);
+        }
+    }
+
+    pub(super) fn open_dialog(&mut self) {
+        if let Some(p) = rfd::FileDialog::new().add_filter("File CALIFFO", &["clf"]).pick_file() {
+            self.load_file(&p);
+        }
+    }
+
+    pub(super) fn save_dialog(&mut self) {
+        let name = if self.current_file.is_empty() { "Nuovo.clf".to_string() } else { self.current_file.clone() };
+        if let Some(p) = rfd::FileDialog::new().add_filter("File CALIFFO", &["clf"]).set_file_name(&name).save_file() {
+            self.save_file(&p);
+        }
+    }
+
+        pub(super) fn calculate(&mut self) {
+        self.warnings.clear();
+        let mut calc_ctx = math_engine::CalcContext::default();
+        calc_ctx.prof = self.prof;
+        calc_ctx.ffvesic = self.ffvesic;
+        calc_ctx.solltrsisma = self.solltrsisma;
+
+        let soll_ref = if self.project.gf.sisma == 1 { &self.project.soll_si }
+        else if self.project.gf.sisma == 2 { &self.project.soll_sg }
+        else { &self.project.soll_st };
+
+        let inp = math_engine::riempi_input(
+            &self.project.gf, soll_ref, self.current_comb,
+            self.project.gf.teoria, &self.project.m, &mut self.warnings,
+        );
+
+        self.eq_gamma2 = inp.gamma2;
+        self.eq_fi = inp.fi;
+        self.eq_C = inp.C;
+        self.eq_Eed = inp.Eed;
+        self.eq_Dr = inp.Dr;
+        self.eq_sigma = inp.sigma;
+
+        self.nc_val = math_engine::Nc(inp.fi, inp.teoria);
+        self.nq_val = math_engine::Nq(inp.fi, inp.teoria);
+        self.ny_val = math_engine::Ny(inp.fi, inp.teoria, self.project.gf.ennegamma, &calc_ctx).value;
+
+        self.sc_val = math_engine::Sc(inp.Bv, inp.Lv, inp.Be, inp.Le, inp.D, inp.C, inp.fi, inp.Vx, inp.Vy, inp.N, inp.teoria, &calc_ctx);
+        self.sq_val = math_engine::Sq(inp.Bv, inp.Lv, inp.Be, inp.Le, inp.D, inp.C, inp.fi, inp.Vx, inp.Vy, inp.N, inp.teoria, &calc_ctx);
+        self.sy_val = math_engine::Sy(inp.Bv, inp.Lv, inp.Be, inp.Le, inp.C, inp.fi, inp.Vx, inp.Vy, inp.N, inp.eta, inp.teoria, &calc_ctx);
+
+        self.dc_val = math_engine::Dc(inp.D, inp.Bv, inp.Lv, inp.Be, inp.fi, inp.teoria, calc_ctx.prof, &calc_ctx);
+        self.dq_val = math_engine::Dq(inp.D, inp.Bv, inp.Lv, inp.Be, inp.fi, inp.teoria, calc_ctx.prof, &calc_ctx);
+        self.dy_val = math_engine::Dy(inp.D, inp.Bv, inp.Lv, inp.fi, inp.teoria, calc_ctx.prof);
+
+        self.ic_val = math_engine::Ic(inp.Bv, inp.Lv, inp.Be, inp.Le, inp.C, inp.fi, inp.Vx, inp.Vy, inp.N, inp.teoria, &calc_ctx);
+        self.iq_val = math_engine::Iq(inp.Bv, inp.Lv, inp.Be, inp.Le, inp.C, inp.fi, inp.Vx, inp.Vy, inp.N, inp.teoria, &calc_ctx);
+        self.iy_val = math_engine::Iy(inp.Bv, inp.Lv, inp.Be, inp.Le, inp.C, inp.fi, inp.Vx, inp.Vy, inp.N, inp.eta, inp.teoria, &calc_ctx);
+
+        self.bc_val = math_engine::Bc(inp.eta, inp.fi, inp.teoria);
+        self.bq_val = math_engine::Bq(inp.eta, inp.fi, inp.teoria);
+        self.by_val = math_engine::By(inp.eta, inp.fi, inp.teoria);
+
+        self.gc_val = math_engine::Gc(inp.beta, inp.fi, inp.teoria);
+        self.gq_val = math_engine::Gq(inp.beta, inp.fi, inp.teoria);
+        self.gy_val = math_engine::Gy(inp.beta, inp.fi, inp.teoria);
+
+        self.be_val = inp.Be;
+        self.le_val = inp.Le;
+        self.qp_val = inp.q;
+
+        let qlim_res = math_engine::Qlim(&inp, &calc_ctx);
+        let mut qlim = qlim_res.qult;
+        if inp.teoria == constants::ROCCIA { qlim *= (self.project.gf.rdq as f64).powi(2); }
+        self.qult_result = qlim;
+        self.pc_val = qlim_res.pc; self.pq_val = qlim_res.pq; self.py_val = qlim_res.py;
+        self.ec_val = qlim_res.ec; self.eq_val = qlim_res.eq; self.ey_val = qlim_res.ey;
+
+        self.rscorr_result = math_engine::calcola_rscorrimento(&inp, inp.sisma, 1.0, 1.0, 1.25, 0.8, 0.0, false);
+        self.inp_N = inp.N; self.inp_Vx = inp.Vx; self.inp_Vy = inp.Vy;
+        self.inp_Be = inp.Be; self.inp_Le = inp.Le;
+
+        let n_comb = (soll_ref.numsoll as usize).clamp(1, 10);
+        let (mut bq_fs, mut bq_idx, mut bq_v, mut bq_t) = (f64::INFINITY, 0, self.qult_result, self.qult_result * inp.Be * inp.Le);
+        let (mut bs_fs, mut bs_idx, mut bs_r) = (f64::INFINITY, 0, self.rscorr_result);
+        for k in 0..n_comb {
+            let mut dw = Vec::new();
+            let ik = math_engine::riempi_input(&self.project.gf, soll_ref, k, self.project.gf.teoria, &self.project.m, &mut dw);
+            if ik.Be * ik.Le > 0.0 {
+                let mut qk = math_engine::Qlim(&ik, &calc_ctx).qult;
+                if ik.teoria == constants::ROCCIA { qk *= (self.project.gf.rdq as f64).powi(2); }
+                let qtk = qk * ik.Be * ik.Le;
+                let fsq = if ik.N > 0.0 { qtk / ik.N } else { f64::INFINITY };
+                if fsq < bq_fs || (k == 0 && bq_fs.is_infinite()) { bq_fs = fsq; bq_idx = k; bq_v = qk; bq_t = qtk; }
+                let rsk = math_engine::calcola_rscorrimento(&ik, ik.sisma, 1.0, 1.0, 1.25, 0.8, 0.0, false);
+                let hk = (ik.Vx.powi(2) + ik.Vy.powi(2)).sqrt();
+                let fss = if hk > 0.0 { rsk / hk } else { f64::INFINITY };
+                if fss < bs_fs || (k == 0 && bs_fs.is_infinite()) { bs_fs = fss; bs_idx = k; bs_r = rsk; }
+            }
+        }
+        self.min_qult_comb = bq_idx; self.min_qult_val = bq_v; self.min_qult_tot = bq_t; self.min_qult_fs = bq_fs;
+        self.min_scorr_comb = bs_idx; self.min_scorr_res = bs_r; self.min_scorr_fs = bs_fs;
+        if self.project.gf.Hfond == 0.0 {
+            self.warnings.push("La profondità D della fondazione risulta non inserita".into());
+        }
+        if self.project.gf.Hfond + 2.0 * self.project.gf.Bfond < self.project.gf.pfalda {
+            self.warnings.push("La profondità della falda è maggiore di D+2*B".into());
+        }
+        if self.project.gf.teoria == 0 && (inp.Mx + inp.My + inp.Vx + inp.Vy) != 0.0 {
+            self.warnings.push("Terzaghi: la teoria scelta non gestisce momenti e tagli".into());
+        }
+        self.dirty = false;
+    }
+}
+
+
+impl CaliffoApp {
+
+    pub(super) fn open_carichi_dialog(&mut self, mode: usize) {
+        self.carichi_mode = mode;
+        let soll_src = match mode {
+            1 => &self.project.soll_si,
+            2 => &self.project.soll_sg,
+            3 => &self.project.soll_sle,
+            _ => &self.project.soll_st,
+        };
+        self.soll_dialog_state = SollecitazioniDialogState::new(
+            mode,
+            soll_src,
+            &self.project.soll_st,
+            self.project.gf.alfaprinc,
+            self.project.gf.sis.khi,
+        );
+        self.show_carichi_window = true;
+    }
+
+    pub(super) fn carichi_window(&mut self, ctx: &egui::Context) {
+        let mut open = self.show_carichi_window;
+        match crate::ui::sollecitazioni::show_sollecitazioni_dialog(
+            ctx,
+            &mut open,
+            &mut self.soll_dialog_state,
+            &self.project.unita,
+        ) {
+            SollecitazioniDialogResult::Ok => {
+                match self.soll_dialog_state.mode {
+                    1 => self.project.soll_si = self.soll_dialog_state.soll,
+                    2 => self.project.soll_sg = self.soll_dialog_state.soll,
+                    3 => self.project.soll_sle = self.soll_dialog_state.soll,
+                    _ => self.project.soll_st = self.soll_dialog_state.soll,
+                }
+                self.current_comb = 0;
+                self.show_carichi_window = false;
+                self.dirty = true;
+            }
+            SollecitazioniDialogResult::Cancel => {
+                self.show_carichi_window = false;
+            }
+            SollecitazioniDialogResult::None => {
+                self.show_carichi_window = open;
+            }
+        }
+    }
+
+    pub(super) fn superficie_rottura_window(&mut self, ctx: &egui::Context) {
+        let surface_data = SuperficieRottura::from_project(&self.project, self.eq_fi, self.eq_C);
+        egui::Window::new("Dettagli sulla superficie di rottura")
+            .open(&mut self.show_superficie_rottura_window)
+            .resizable(true)
+            .default_size([760.0, 440.0])
+            .show(ctx, |ui| {
+                crate::ui::sup_rottura::draw_surface_of_failure_window(ui, &surface_data);
+            });
+    }
+
+
+
+
+
+
+
+
+
+
+}
