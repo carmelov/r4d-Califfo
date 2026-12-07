@@ -1,3 +1,4 @@
+// Imposta la casella delle unità di lunghezza
 use eframe::egui;
 use crate::models::UnitaMisura;
 

@@ -125,6 +125,19 @@ fn draw_dashed_line(painter: &Painter, p0: Pos2, p1: Pos2, stroke: Stroke) {
     }
 }
 
+// -------------------------------------------------------------- //
+// Scopo funzione   : disegna una linea di quota                  //
+// Parametri formali: Canvas = Canvas in cui disegnare la quota   //
+//                    x,y=coordinate iniziali liena quota         //
+// Implementazione  : 30/03/1998 (CAP 3.0)                        //
+// Autore           : Francesco Coppola                           //
+// Modifica         : 14/06/2007 (CAP 6.0.2.07)                   //
+// Motivazione      : Introdotto Handle Finestra                  //
+// Autore           : Francesco Coppola                           //
+// Ultima modifica  : 11/09/2019 (Califfo 1.2.6.1)                //
+// Motivazione      : Tolto Handle Finestra e messo Canvas        //
+// Autore           : Carmelo Viavattene                          //
+// -------------------------------------------------------------- //
 fn linea_quota(painter: &Painter, x: f32, y: f32, scala: f32, val_cm: f64, u: &UnitaMisura) {
     let stroke = Stroke::new(1.0_f32, Color32::BLACK);
     let len_px = scala * (val_cm as f32);
@@ -145,6 +158,15 @@ fn linea_quota(painter: &Painter, x: f32, y: f32, scala: f32, val_cm: f64, u: &U
     );
 }
 
+// -------------------------------------------------------------- //
+// Scopo funzione   : disegna una linea di quota in verticale     //
+// Parametri formali: Canvas = Canvas  in cui disegnare la quota  //
+//                    x, y = coordinate iniziali linea quota      //
+// Implementazione  : 23/07/2007 (CAP 6.0.2.07)                   //
+// Autore           : Francesco Coppola                           //
+// Modifica         : 11/09/2019 (Califfo 1.2.6.1)                //
+// Autore           : Carmelo Viavattene                          //
+// -------------------------------------------------------------- //
 fn linea_quota_vert(painter: &Painter, x: f32, y: f32, scala: f32, val_cm: f64, u: &UnitaMisura) {
     if val_cm <= 0.0 {
         return;

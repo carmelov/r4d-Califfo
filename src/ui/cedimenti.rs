@@ -48,6 +48,7 @@ fn get_unit(unita: &[UnitaMisura; 5], idx: usize) -> (f64, String, usize) {
     }
 }
 
+//---------------------------------------------------------------------------
 /// Sovrapressione_q(z, q, B, L): metodo di Boussinesq (4 rettangoli B/2 x L/2)
 pub fn sovrapressione_q(z: f64, q: f64, b: f64, l: f64) -> f64 {
     if z <= 0.0 || b <= 0.0 || l <= 0.0 {
@@ -72,6 +73,7 @@ pub fn sovrapressione_q(z: f64, q: f64, b: f64, l: f64) -> f64 {
     4.0 * q * i_sigma
 }
 
+//---------------------------------------------------------------------------
 /// Cedimento_edometrico: traduzione fedele da GlobalMembers.cs
 pub fn cedimento_edometrico(
     q: f64,

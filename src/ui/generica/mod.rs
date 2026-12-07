@@ -237,6 +237,7 @@ impl Default for GenericaDialog {
     }
 }
 
+//---------------------------------------------------------------------------
 fn azimuth_segmento(x1: f32, y1: f32, x2: f32, y2: f32) -> f32 {
     let dx = x2 - x1;
     let dy = y2 - y1;

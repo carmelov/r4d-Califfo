@@ -1,3 +1,4 @@
+// Syncfusion.Windows.Forms.Grid.GridPrintDocument
 // src/ui/param_terreno.rs
 // Traduzione fedele di ParamTerreno.cs / ParamTerreno.Designer.cs
 

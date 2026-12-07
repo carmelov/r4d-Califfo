@@ -68,6 +68,7 @@ fn get_unit(unita: &[UnitaMisura; 5], idx: usize) -> (f64, String, usize) {
     }
 }
 
+//---------------------------------------------------------------------------
 /// Determina_sezionereagente(L, B, ex, ey) per rettangolo [0..L] x [0..B]
 pub fn determina_sezione_reagente(l: f64, b: f64, ex: f64, ey: f64) -> SezioneReagente {
     let mut sez = SezioneReagente::default();

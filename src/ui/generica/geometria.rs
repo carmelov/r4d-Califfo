@@ -114,6 +114,7 @@ impl GenericaDialog {
         };
     }
 
+    //---------------------------------------------------------------------------
     pub fn riordina_undo(&mut self) {
         for k in (0..199).rev() {
             self.un[k + 1] = self.un[k].clone();
@@ -164,6 +165,7 @@ impl GenericaDialog {
         self.yg = 12.0 + dy + ymin / self.magn;
     }
 
+    //---------------------------------------------------------------------------
     pub fn controlla_presenza_forza(&self, x: f32, y: f32) -> bool {
         let np = (self.gf.numpf.max(0) as usize).min(NMAXFRZ);
         for k in 0..np {
@@ -209,6 +211,7 @@ impl GenericaDialog {
         }
     }
 
+    //---------------------------------------------------------------------------
     pub fn elimina_peduncolo(&mut self) {
         let mut changed = true;
         while changed {
@@ -405,6 +408,16 @@ impl GenericaDialog {
         self.ricalcola_geometria();
     }
 
+    // -------------------------------------------------------------------------
+    // Scopo funzione   : Controlla che il mouse sia su una entità della sezione,
+    //                    nel qual caso disegna un quadrato e imposta xsel ed
+    //                    ysel (variabili globali) con le coordinate dell'entità
+    //                    se questo accade imposta anche psp (var globale) ad 1
+    // Parametri formali: X,Y coordinate schermo mouse, ncno = numero contorno da
+    //                    bypassare (-1 nessun contorno viene saltato)
+    // Implementazione  : 11/10/2009 CAP 7.0.0.0
+    // Autore           : Francesco Coppola
+    // -------------------------------------------------------------------------
     pub fn cattura_entita(&mut self, mx: f32, my: f32) -> OggettoSnap {
         let mut ogg = OggettoSnap::default();
         self.psp = false;

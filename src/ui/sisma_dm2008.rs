@@ -1,3 +1,4 @@
+// Stabilisce periodo di riferimento per l'azione sismica
 // src/ui/sisma_dm2008.rs
 // Traduzione fedele di SismaDM2008Dialog.cs / SismaDM2008Dialog.Designer.cs
 // e Parametri_punti_DM2008 da GlobalMembers.cs
@@ -68,6 +69,13 @@ pub enum SismaDM2008Result {
 const VITA_NOM_VALS: [f32; 3] = [10.0, 50.0, 100.0];
 const CU_VALS: [f32; 4] = [0.7, 1.0, 1.5, 2.0];
 
+// ------------------------------------------------------------------------------- //
+// Scopo funzione   : Trova i punti del reticolo nazionale + vicini alla struttura //
+// Parametri formali: latid,longit=coordinate punto struttura                      //
+// Valore restituito: ag2008=parametri ag, f0, Tc per costruzione spettro 2008     //
+// Implementazione  : 03/09/2009 (CAP 6.0.2.20)                                    //
+// Autore           : Francesco Coppola                                            //
+// ------------------------------------------------------------------------------- //
 pub fn parametri_punti_dm2008(
     latid: f32,
     longit: f32,
