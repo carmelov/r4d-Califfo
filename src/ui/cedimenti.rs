@@ -24,6 +24,14 @@ impl Default for CedimentiDialog {
     fn default() -> Self {
         Self {
             numcomb: 0,
+            // Legge il valore di fi nella tabella dei dati di calcolo
+            // Legge il valore di Es2
+            // Legge il valore di Es
+            // Legge il valore di v
+            // ulteriore spessore fino allo strato duro, inizializzato a 6 * b1
+            // approfondimento del piano di posa
+            // legge il contenuto della casella
+            // Legge il contenuto della casella
             step_h_cm: 10.0, // 0.10 m = 10 cm (StepH.DoubleValue = 0.1D in m)
             incr_idx: 0,     // "5" %
             criterio: true,  // Qlito.Checked = true
@@ -432,6 +440,7 @@ pub fn show_cedimenti_dialog(
             ((project.gf.Lfond as f64) - 2.0 * my_val / n_val).max(0.0),
         )
     } else {
+        // definisce scala disegno
         (project.gf.Bfond as f64, project.gf.Lfond as f64)
     };
 

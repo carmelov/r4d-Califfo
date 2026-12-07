@@ -24,6 +24,8 @@ pub const GRAND_CONOSC_ITEMS: [&str; 14] = [
     "yd, wsat (peso secco volume, contenuto d'acqua in condizioni di saturazione)",
     "yd, n (peso secco volume, porosità)",
     "yd, e (peso secco volume, indice vuoti)",
+    // Prosegue quindi calcolando tutte le altre grandezze
+    // Comincia inserendo prima le formule
     "ysat, wsat (peso volume saturo, contenuto d'acqua in condizioni di saturazione)",
     "ysat, n (peso volume saturo, porosità)",
     "ysat, e (peso volume saturo, indice vuoti)",

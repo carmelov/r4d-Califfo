@@ -56,12 +56,16 @@ pub(crate) fn app_icon_tex(ctx: &egui::Context, name: &'static str, bytes: &'sta
     let mut map = lock.lock().ok()?;
     if let Some(t) = map.get(name) { return Some(t.id()); }
     let img = image::load_from_memory(bytes).ok()?.to_rgba8();
+    // Inizia impostando le caratteristiche della bitmap
+    // DISEGNO VISTA DALL'ALTO
+    // DISEGNO SEZIONE/STRATIGRAFIA
     let cimg = egui::ColorImage::from_rgba_unmultiplied([img.width() as usize, img.height() as usize], img.as_raw());
     let tex = ctx.load_texture(name, cimg, egui::TextureOptions::NEAREST);
     let id = tex.id();
     map.insert(name, tex);
     Some(id)
 }
+// INIZIO: Preso dalla funzione del cpp Timer1Timer
 pub(crate) fn menu_item_icon(ui: &mut egui::Ui, label: &str, name: &'static str, bytes: &'static [u8], enabled: bool) -> bool {
     let mut clicked = false;
     ui.add_enabled_ui(enabled, |ui| {
@@ -100,6 +104,13 @@ fn toolbar_icon_btn(ui: &mut egui::Ui, tip: &str, name: &'static str, bytes: &'s
     resp.on_hover_text(tip).clicked()
 }
 
+// Salva il calcolo manuale di G
+// salva i dati sismici
+// Salva punti di applicazione forza sezione poligonale generica
+// Salva vertici sezione poligonale generica
+// Salva criteri profondità per medie ponderate parametri geotecnici terreni stratificati
+// Salva i parametri M ed R di Normativa
+// Salva unità di misura
 pub(crate) fn it3(v: f64) -> String { format!("{:.3}", v).replace('.', ",") }
 
 pub struct CaliffoApp {

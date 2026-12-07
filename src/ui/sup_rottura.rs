@@ -1,6 +1,7 @@
 use eframe::egui::{self, Align2, Color32, FontId, Painter, Pos2, Rect, Sense, Shape, Stroke, Vec2};
 use crate::models::{CaliffoProject, UnitaMisura};
 
+// Determina massimo ingombro x ed y della superficie di rottura per definire scala disegno
 pub const TERZAGHI: i32 = 0;
 pub const MEYERHOF: i32 = 1;
 pub const BRINCH61: i32 = 2;
@@ -38,6 +39,7 @@ impl SuperficieRottura {
     pub fn from_project(project: &CaliffoProject, eq_fi_rad: f64, eq_c_int: f64) -> Self {
         let teoria = project.gf.teoria;
         let (eta, beta) = match teoria {
+            // Imposta gli angoli base fondazione ed estradosso terre se la teoria li gestisce
             TERZAGHI | MEYERHOF | RICHARDS | GREEK => (0.0, 0.0),
             BRINCH61 | BRINCH70 | VESIC | ROCCIA | CUSTOM => (
                 (project.gf.alfab as f64).to_radians(),
@@ -69,9 +71,16 @@ impl SuperficieRottura {
 
 fn fmt_len(val_cm: f64, u: &UnitaMisura) -> String {
     if u.descr.is_empty() || u.fattU <= 0.0 {
+        // Massima profondità superficie
+        // Lunghezza lato 0-5
+        // Superficie totale
+        // Superficie triangolo passivo
+        // Lunghezza tratto 0-5
+        // Lunghezza tratto 4-5
         format!("{:.2} m", val_cm * 0.01)
     } else {
         let d = u.digit.max(0) as usize;
+        // Lunghezza totale
         format!("{:.*} {}", d, val_cm * (u.fattU as f64), u.descr)
     }
 }
@@ -201,6 +210,7 @@ fn triangolo_attivo(
     flag: i32,
 ) {
     let b = b_cm as f32;
+    // Lunghezza tratto 1-2
     let l = (b_cm / (2.0 * alfa.cos() * teta.cos())) as f32;
     let tan_a = alfa.tan() as f32;
     let cos_ta = (teta - alfa).cos() as f32;
@@ -255,8 +265,10 @@ fn triangolo_passivo(
     teta1: f64,
 ) -> DatiTriangolo {
     let l1 = l1_cm as f32;
+    // Disegna il triangolo passivo
     let cos_t1 = teta1.cos() as f32;
     let sin_t1 = teta1.sin() as f32;
+    // Pixel di origine di tutto il disegno
     let tan_b = beta.tan() as f32;
     let tan_t1 = teta1.tan() as f32;
     let denom = (tan_b + tan_t1).max(1e-5);
@@ -320,21 +332,26 @@ pub fn disegna_superficie_rottura(painter: &Painter, rect: Rect, data: &Superfic
     let b_fond = data.b_fond;
     let h_fond = data.h_fond;
 
+    // Definisce scala del disegno
     let (xmax, ymax) = match data.theory {
         TERZAGHI => {
             let k = fi.tan();
             let r0 = b_fond / (2.0 * fi.cos());
             let l1 = r0 * ((3.0 * pi / 4.0 - fi / 2.0) * k).exp();
+            // Determina punto di massima profondità
             (2.0 * l1 / (pi / 4.0 - fi / 2.0).cos(), r0 * ((pi / 2.0) * k).exp() * (pi / 2.0 + fi).sin())
         }
         MEYERHOF => {
             let teta = pi / 4.0 + fi / 2.0;
             let k = fi.tan();
+            // Superficie spirale
+            // Lunghezza lato 2-3-4
             let r0 = b_fond / (2.0 * teta.cos() * (teta * k).exp());
             let beta0 = (h_fond / (r0 * (pi * k).exp()).abs().max(1e-6)).atan();
             let ni = 0.5 * (pi / 4.0 - fi / 2.0);
             let ym = r0 * ((pi / 2.0 + fi) * k).exp() * (pi / 2.0 + fi).sin();
             let xm = if h_fond < r0 * (3.0 * pi / 2.0 * k).exp() {
+                // Disegna triangolo passivo
                 let x = r0 * ((pi + beta0 - ni) * k).exp() * (pi + beta0 - ni).cos();
                 let y = r0 * ((pi + beta0 - ni) * k).exp() * (pi + beta0 - ni).sin();
                 -x + (h_fond + y) / (pi / 2.0 - fi + beta0 - ni).tan().max(1e-5)
@@ -402,6 +419,7 @@ pub fn disegna_superficie_rottura(painter: &Painter, rect: Rect, data: &Superfic
         Pos2::new(left_wall_x, bottom - 1.0),
     ];
     painter.add(Shape::Path(egui::epaint::PathShape {
+        // Piazza il triangolo piano di campagna
         points: terrain_pts,
         closed: true,
         fill: Color32::from_rgb(255, 218, 185),
@@ -459,8 +477,10 @@ pub fn disegna_superficie_rottura(painter: &Painter, rect: Rect, data: &Superfic
     match data.theory {
         TERZAGHI => {
             let teta = fi;
+            // Disegna il triangolo attivo
             triangolo_attivo(painter, sd, x0, y0, b_fond, teta, eta, 0);
             l_12 = b_fond / (2.0 * teta.cos());
+            // Superficie triangolo attivo
             a_att = b_fond * b_fond * teta.tan() / 4.0;
 
             let k = fi.tan();
@@ -472,6 +492,7 @@ pub fn disegna_superficie_rottura(painter: &Painter, rect: Rect, data: &Superfic
             l_05 = 2.0 * tr.ltp * (pi / 4.0 + fi / 2.0).sin();
             a_pas = tr.stp;
 
+            // Disegna spirale logaritmica
             let step = (3.0 * pi / 4.0 + fi / 2.0 - teta) / 15.0;
             let mut pts = Vec::with_capacity(17);
             for idx in 0..=15 {
@@ -581,6 +602,7 @@ pub fn disegna_superficie_rottura(painter: &Painter, rect: Rect, data: &Superfic
 
             let mut delta = 0.2_f64;
             while delta <= 0.9_f64 {
+                // Anche rette radiali
                 let r0i = delta * b_fond / (2.0 * teta.cos() * (teta * k).exp());
                 let mut p_prev = Pos2::new(
                     x0 - sd * ((r0i * (teta * k).exp() * teta.cos()) as f32),

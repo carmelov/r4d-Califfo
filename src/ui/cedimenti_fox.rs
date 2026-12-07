@@ -16,6 +16,7 @@ pub struct SezioneReagente {
 
 #[derive(Debug, Clone)]
 pub struct CedimentiFoxDialog {
+    // Legge la combinazione da considerare
     pub numcomb: usize,
     pub ocr: f64,
     pub fi: f64,  // in gradi
@@ -268,11 +269,13 @@ fn draw_fox_pianta(
 ) {
     let largh = 212.0_f32;
     let alt = 154.0_f32;
+    // Legge l'opzione dell'area e disegna lo schema
     let (resp, p) = ui.allocate_painter(Vec2::new(largh, alt), Sense::hover());
     let ox = resp.rect.left();
     let oy = resp.rect.top();
 
     let black = Color32::BLACK;
+    // disegna fondazione reagente
     let maroon = Color32::from_rgb(128, 0, 0);
     let silver = Color32::from_rgb(192, 192, 192);
     let pink_reag = Color32::from_rgb(240, 206, 200);
@@ -359,6 +362,9 @@ fn draw_fox_pianta(
     p.text(Pos2::new(cx + 3.0 - lf * 0.5 * scala_dis, cy - 12.0), Align2::LEFT_TOP, "B", font.clone(), black);
     p.text(Pos2::new(cx + 3.0, cy + bf * 0.5 * scala_dis - 15.0), Align2::LEFT_TOP, "L", font.clone(), black);
     p.text(Pos2::new(cx - 10.0, oy + 2.0), Align2::LEFT_TOP, "Y", font.clone(), black);
+    // Indica con X ed Y gli assi cartesiani
+    // Scrive L
+    // Scrive B
     p.text(Pos2::new(ox + largh - 15.0, cy + 2.0), Align2::LEFT_TOP, "X", font, black);
 
     // Assi tratteggiati
@@ -666,6 +672,7 @@ pub fn show_cedimenti_fox_dialog(
                         ui.vertical(|ui| {
                             ui.add_space(86.0);
                             bold_label(ui, "Cedimento (mm):");
+                            // Scrive il risultato nella finestra
                             ro_box(ui, 102.0, box_peach, format!("{:.2}", deform * 10.0), true);
                             ui.add_space(10.0);
                             if ui.add_sized([102.0, 24.0], egui::Button::new(&crate::ui::language::tr("Chiudi"))).clicked() {

@@ -14,6 +14,7 @@ impl CaliffoApp {
             .inner_margin(6.0)
             .show(ui, |ui| {
                 ui.set_width(652.0);
+                // Titoli teorie di base
                 ui.label(egui::RichText::new(&self.translator.tr("Teoria statica di base")).strong());
 
                 egui::Grid::new("teorie_grid")
@@ -73,6 +74,7 @@ impl CaliffoApp {
                             }
                         });
                     ui.add_space(28.0);
+                    // FINESTRA DELLE LIMITAZIONI TEORIE //
                     if ui.add_sized([92.0, 22.0], egui::Button::new(&self.translator.tr("Limitazioni"))).on_hover_text("Visualizza formula completa e limitazioni della teoria selezionata").clicked() {
                         self.show_simbologia_window = true;
                     }
@@ -96,6 +98,7 @@ impl CaliffoApp {
                         ui.horizontal(|ui| {
                             ui.label(&self.translator.tr("Oltre alla teoria di base includi l'effetto cinematico con:"));
                             ui.add_space(24.0);
+                            // Stampa i dati sismici se ci sono
                             if ui.add_sized([88.0, 20.0], egui::Button::new(&self.translator.tr("Dati sismici"))).on_hover_text("Calcola khk, khi e kv secondo NTC 2018 dal reticolo INGV").clicked() {
                                 self.sisma_dialog = SismaDM2008Dialog::from_sis(&self.project.gf.sis);
                                 self.show_sisma_window = true;
@@ -124,6 +127,7 @@ impl CaliffoApp {
                             ui.end_row();
                         });
                         let mut glob = self.project.gf.sisma == 2;
+                        // Attenzione B=base vera della fondazione
                         if ui.checkbox(&mut glob, &self.translator.tr("In alternativa applica Teorie globali (effetti inerziali e cinematici)")).changed() {
                             self.project.gf.sisma = if glob { 2 } else { 1 };
                             self.project.gf.trsisma = 0;
@@ -195,6 +199,8 @@ impl CaliffoApp {
             .inner_margin(6.0)
             .show(ui, |ui| {
                 ui.set_min_size(egui::vec2(314.0, 86.0));
+                // Dimensioni fondazione
+                // Geometria fondazione
                 ui.label(egui::RichText::new(&self.translator.tr("Geometria fondazione-terreno")).strong());
                 egui::Grid::new("geom_grid")
                     .num_columns(4)
@@ -242,6 +248,7 @@ impl CaliffoApp {
 
                         ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                             ui.set_width(98.0);
+                            // Linee di sottolineatura finale
                             ui.add_enabled(has_ab, egui::Label::new("Incl. base [a] (deg):")).on_hover_text("Inclinazione della base della fondazione sull'orizzontale");
                         });
                         let mut ab_txt = format!("{:.1}", self.project.gf.alfab);
@@ -256,6 +263,7 @@ impl CaliffoApp {
                         // Riga 3: Incl. pendio [b] | Perm [q0]
                         ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                             ui.set_width(94.0);
+                            // ex FormMouseMove del cpp
                             ui.add_enabled(has_ap, egui::Label::new("Incl. pendio [b] (deg):")).on_hover_text("Inclinazione del piano campagna / estradosso terre");
                         });
                         let mut ap_txt = format!("{:.1}", self.project.gf.alfap);
@@ -290,6 +298,7 @@ impl CaliffoApp {
             .show(ui, |ui| {
                 ui.set_width(302.0);
                 ui.set_min_size(egui::vec2(302.0, 86.0));
+                // Risultati
                 ui.label(egui::RichText::new("Operazioni sui risultati").strong());
                 ui.add_space(18.0);
                 ui.horizontal(|ui| {
@@ -308,6 +317,7 @@ impl CaliffoApp {
         let (fs, ds, digs) = self.get_u(3);
         let (fv, dv, digv) = self.get_u(4);
 
+        // Tabella con parametri geotecnici terreno
         ui.label(egui::RichText::new(&self.translator.tr("Parametri caratteristici terreno (premi INVIO per confermare i dati)")).small());
         let col_w_str = 56.0_f32;
         let col_w = 72.0_f32;
@@ -325,6 +335,12 @@ impl CaliffoApp {
             hdr(ui, &format!("ysat ({})", dv), "Peso dell'unità di volume saturo (sotto falda)", col_w);
             hdr(ui, "fi (deg)", "Angolo di resistenza al taglio caratteristico φ'k", col_w);
             hdr(ui, &format!("c' ({})", ds), "Coesione efficace caratteristica c'k (condizioni drenate)", col_w);
+            // Fattori generali Ay
+            // Eventuali fattori per sisma ey
+            // Eventuali fattori di punzonamento py
+            // Fattori generali Aq
+            // Eventuali fattori per sisma eq
+            // Eventuali fattori di punzonamento pq
             hdr(ui, &format!("cu ({})", ds), "Coesione non drenata caratteristica cuk (condizioni non drenate)", col_w);
             hdr(ui, &format!("Hstr ({})", dl), "Spessore dello strato", col_w);
             hdr(ui, &format!("Eed ({})", ds), "Modulo edometrico del terreno", col_w);
@@ -344,6 +360,8 @@ impl CaliffoApp {
                 let attach_soil_ctx = |resp: egui::Response, row_idx: usize, act: &mut Option<(usize, usize)>| {
                     let resp = resp.on_hover_text("Click con altro pulsante del mouse per menù contestuale");
                     resp.context_menu(|ui| {
+                        // FINESTRA DEI CARICHI //
+                        // FinPrinc->GroupBox8->Text=buffer; // Perché modificato direttamente in CombattivaChange()
                         if menu_item_icon(ui, "Azzera intera tabella", "CaliffoPrinc__Azzeratabella1.Image.png", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Azzeratabella1.Image.png"), true) { *act = Some((0, row_idx)); ui.close_menu(); }
                         if menu_item_icon(ui, "Inserisce strato prima del cursore", "CaliffoPrinc__Inseriscerigaprimadelcursore1.Image.png", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Inseriscerigaprimadelcursore1.Image.png"), true) { *act = Some((1, row_idx)); ui.close_menu(); }
                         if menu_item_icon(ui, "Copia strato sopra il cursore", "CaliffoPrinc__Copiarigasoprailcursore1.Image.png", include_bytes!("../../assets/csharp_icons/CaliffoPrinc__Copiarigasoprailcursore1.Image.png"), row_idx > 0) { *act = Some((2, row_idx)); ui.close_menu(); }
@@ -421,6 +439,7 @@ impl CaliffoApp {
                 match op {
                     0 => {
                         for k in 0..5 {
+                            // se vi è un dato, va considerato strato
                             s.gamman[k] = 0.0; s.gammas[k] = 0.0; s.fi[k] = 0.0;
                             s.C[k] = 0.0; s.cu[k] = 0.0; s.h[k] = 0.0; s.Eed[k] = 0.0; s.Dr[k] = 0.0;
                         }
@@ -549,6 +568,7 @@ impl CaliffoApp {
 
         let b_str = format!("{:.*}", digl, (self.project.gf.Bfond as f64) * fl).replace('.', ",");
         let d_str = format!("{:.*}", digl, (self.project.gf.Hfond as f64) * fl).replace('.', ",");
+        // Stampa caratteristiche di calcolo geotecniche del terreno
         ui.label(egui::RichText::new(format!("Parametri di calcolo dello strato equivalente (prof. 2.00·B+D={}+{} {})", b_str, d_str, dl)).small());
 
         egui::Grid::new("strato_eq_grid").num_columns(9).spacing([2.0, 2.0]).show(ui, |ui| {
@@ -586,8 +606,11 @@ impl CaliffoApp {
             ui.label(&self.translator.tr("(dal piano di campagna)"));
         });
         if ui.checkbox(&mut self.project.gf.drenata, &self.translator.tr("Calcola carico ultimo in Condizioni non drenate")).changed() { self.dirty = true; }
+        // Fattori di forma Sy
+        // Fattore di forma Sq
         let punz_en = !self.project.gf.drenata && self.project.gf.teoria != constants::ROCCIA;
         ui.add_enabled_ui(punz_en, |ui| {
+            // Punzonamento
             if ui.checkbox(&mut self.project.gf.punz, &self.translator.tr("Considera punzonamento con il criterio di:")).changed() { self.dirty = true; }
             ui.add_enabled_ui(self.project.gf.punz, |ui| {
                 ui.horizontal(|ui| {

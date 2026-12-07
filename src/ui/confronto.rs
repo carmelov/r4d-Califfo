@@ -8,9 +8,12 @@ use crate::models::{CaliffoProject, Sollecitazioni, UnitaMisura};
 
 #[derive(Debug, Clone)]
 pub struct ConfrontoDialog {
+    // Legge la combinazione da considerare
     pub numcomb: usize,
     pub tab_index: usize, // 0 = Teorie generali, 1 = Sub teorie con Ny
     pub qlim: [[f64; 22]; 9],
+    // Disegna diagramma a barre delle varie teorie
+    // Definisce la scala di rappresentazione
     pub qlim_maxd: f64,
     pub qlim_mind: f64,
     pub qlim_medd: f64,
@@ -91,6 +94,8 @@ impl ConfrontoDialog {
 
         // 1. Calcolo del carico limite in condizioni DRENATE (teorie 0..=8 -> TER..GRE)
         let mut gf_dren = project.gf.clone();
+        // Memorizza provvisoriamente gf.drenata per resettarlo alla fine
+        // Esegue le stesse operazioni ma per la condizione NON drenata //
         gf_dren.drenata = false;
         gf_dren.ennegamma = STANDARD;
 
@@ -98,6 +103,10 @@ impl ConfrontoDialog {
         self.qlim_mind = 1000000.0;
         let mut qlim_somm = 0.0;
 
+        // Scrive legenda ed imposta colore grafico
+        // imposta colore grafico
+        // E poi quindi le non drenate
+        // Prima le drenate
         for teoria in 0..=8usize {
             let teoria_cod = if teoria == 8 { GREEK } else { teoria as i32 };
             let inp = riempi_input(&gf_dren, soll, self.numcomb, teoria_cod, &project.m, &mut warnings);
@@ -172,6 +181,7 @@ impl ConfrontoDialog {
                 self.calcolo_valido = false;
                 return;
             }
+            // Disegna le linee verticali del diagramma
             for subteoria in 0..=21usize {
                 inp.ennegamma = subteoria as i32;
                 let mut q = Qlim(&inp, &ctx).qult;
@@ -201,6 +211,7 @@ fn draw_tab_page_1(ui: &mut egui::Ui, state: &ConfrontoDialog, unita: &[UnitaMis
     let r = resp.rect;
     let ox = r.left();
     let oy = r.top();
+    // Disegna linee di massimo-minimo-media condizioni NON DRENATE
     let maroon = Color32::from_rgb(128, 0, 0);
     let font = FontId::proportional(10.5);
     let (fs, ds, digs) = get_unit(unita, 3);
@@ -215,6 +226,7 @@ fn draw_tab_page_1(ui: &mut egui::Ui, state: &ConfrontoDialog, unita: &[UnitaMis
     for (i, &s) in sigle.iter().enumerate() {
         p.text(Pos2::new(ox + 40.0 + 60.0 * (i as f32), oy + 197.0), Align2::LEFT_TOP, s, font.clone(), maroon);
     }
+    // Inserisce i dati massimo-minimo-media nelle caselle
     p.text(Pos2::new(ox + 8.0, oy + 2.0), Align2::LEFT_TOP, format!("qlim ({})", ds), font.clone(), maroon);
 
     if !state.calcolo_valido {
@@ -455,6 +467,7 @@ pub fn show_confronto_dialog(
 
             // groupBox1: Valori statistici per condizioni drenate
             let (qmax_d, qmin_d, qmed_d, sqm_d) = if state.tab_index == 0 {
+                // Comincia a considerare i dati di input per il calcolo del carico limite in condizioni DRENATE
                 (state.qlim_maxd, state.qlim_mind, state.qlim_medd, state.sqm)
             } else {
                 (state.qlim_max_sub, state.qlim_min_sub, state.qlim_med_sub, state.sqm_sub)

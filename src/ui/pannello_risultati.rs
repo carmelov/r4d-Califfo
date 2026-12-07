@@ -23,6 +23,7 @@ impl CaliffoApp {
                     _ => "Statica",
                 };
                 let max_c = if self.project.gf.sisma == 2 { 1 } else { 10 };
+                // Verifica minima a scorrimento
                 let labels: Vec<String> = (0..max_c).map(|i| format!("Combinazione {} - {}", i + 1, comb_type)).collect();
                 if self.current_comb >= max_c { self.current_comb = 0; }
 
@@ -86,6 +87,7 @@ impl CaliffoApp {
                                     let bg = if vis[j] { califfo_colors::CELL_GREEN } else { califfo_colors::CELL_EMPTY };
                                     let txt = if vis[j] { it3(vals[j]) } else { String::new() };
                                     let tip = crate::ui::output_tooltip::output_tab_tooltip(
+                                        // Salva ffvesic - fattori di forma con dim. efficaci=0 dim. reali=1
                                         r_idx, j, &self.project.gf, self.ffvesic, self.calc_ctx.mEC7, self.prof,
                                     );
                                     let resp = egui::Frame::none().fill(bg).inner_margin(1.5).show(&mut c[j + 1], |ui| {
@@ -173,7 +175,10 @@ impl CaliffoApp {
                 let txt_rs = if fs_s.is_infinite() { "infinito".into() } else { it3(fs_s) };
 
                 ui.horizontal(|ui| {
+                    // Per aggiornare le 2 label "Resistenza a scorrimento" con lingua ed unità di misura
+                    // Descrizione per scorrimento
                     ui.label(egui::RichText::new(format!("Resistenza a scorrimento ({}):", df)).small());
+                    // Azzera tutti i termini di output del calcolo
                     egui::Frame::none().fill(califfo_colors::BOX_ARANCIONE).inner_margin(2.0).show(ui, |ui| { ui.add_sized([86.0, 18.0], egui::Label::new(egui::RichText::new(self.fmt_u(self.rscorr_result, 1)).size(12.5))); }).response.interact(egui::Sense::hover()).on_hover_text("Rscorr=N·tan(fi)+alfa·c·B'·L'");
                     ui.label(egui::RichText::new("R:").small());
                     egui::Frame::none().fill(box_rs).inner_margin(2.0).show(ui, |ui| { ui.add_sized([62.0, 18.0], egui::Label::new(egui::RichText::new(txt_rs).strong().size(12.5))); }).response.interact(egui::Sense::hover()).on_hover_text("Rapporto Rscorr/V - V=radq(Vx²+Vy²)");

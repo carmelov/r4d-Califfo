@@ -6,8 +6,29 @@ impl CaliffoApp {
     }
 
     pub fn new() -> Self {
+        // Apre il file e se esiste carica in memoria tutte le stringhe in esso contenute
+        // Crea un StreamWriter da FileStream
         let mut proj = CaliffoProject::default();
+        // Comincia a scrivere i risultati nelle apposite caselle
+        // Imposta la casella delle unità di volume
+        // Imposta la casella delle unità di tensione
+        // Imposta la casella delle unità di momento
+        // Imposta la casella delle unità di forza
+        // Imposta la casella delle unità di lunghezza
+        // Imposta il fattore delle unità di volume
+        // Imposta il fattore delle unità di tensione
+        // Imposta il fattore delle unità di momento
+        // Imposta il fattore delle unità di forza
+        // Aggiusta i fattori di conversione delle unità di misura se non sono proprio
+        // corretti, per problemi di precisione numerica
+        // Comincia con il fattore delle unità di lunghezza
+        // Carica unità di misura
         if proj.unita[0].descr.is_empty() || proj.unita[0].fattU <= 0.0 {
+            // Ed infine il carico limite
+            // Scrive dimensioni 'centrate' della fondazione
+            // B' ed L'
+            // E stampa i relativi dati
+            // Inizializza le unità di misura in modo che se non esiste il file di configurazione....
             proj.unita[0] = crate::models::UnitaMisura { fattU: 0.01, descr: "m".into(), digit: 2 };
             proj.unita[1] = crate::models::UnitaMisura { fattU: 0.01, descr: "kN".into(), digit: 2 };
             proj.unita[2] = crate::models::UnitaMisura { fattU: 0.0001, descr: "kN·m".into(), digit: 2 };
@@ -15,7 +36,9 @@ impl CaliffoApp {
             proj.unita[4] = crate::models::UnitaMisura { fattU: 10000.0, descr: "kN/m³".into(), digit: 2 };
         }
         let unita_state = UnitaMisuraState::from_unita(&proj.unita);
+        // Disegna l'ipotetica superficie di rottura sotto la fondazione
         let sel_th = proj.gf.teoria as usize;
+        // Carica i parametri di normativa
         proj.m[0].mtanfi = 1.00;
         proj.m[1].mtanfi = 1.25;
         proj.m[0].mcpk = 1.00;
@@ -54,35 +77,53 @@ impl CaliffoApp {
             show_stampa_window: false,
             show_avvisi_window: false,
             show_simbologia_window: false,
+            // Prima azzera l'intera tabella
             avvisi_dialog: AvvisiDialog::default(),
+            // FINESTRA DI STAMPA //
             stampa_dialog: StampaDialog::default(), status_msg: String::new(),
+            // Salva solltrsisma - non soll trasv=1 - considera soll trasv=0
+            // Salva profBH - fattori di profondità in Brinch Hansen con dim vere=1 dim efficaci 0
+            // Salva prof - fattori di profondità si=1 no=0
             prof: false, ffvesic: false, solltrsisma: false, active_canvas_tab: 0,
             surface_of_failure: None,
             unita_dialog_state: unita_state,
             soll_dialog_state: SollecitazioniDialogState::default(),
             show_parametri_window: false,
+            // Riempie tabella con parametri M
             parametri_dialog: ParametriDialog::default(),
             show_magagna_parametri: false,
             confronto_dialog: ConfrontoDialog::default(),
             show_confronto_window: false,
             show_preferenze_window: false,
             utente_dialog: UtenteDialog::default(),
+            // Visualizza i dati dello strato equivalente in tabella
+            // Prepara i dati per calcolare Ir e Ir_crit
+            // Per prima cosa determinare inp.multb
             profmultb: false,
             calc_ctx: CalcContext::default(),
             show_cedimenti_window: false,
+            // Riempie la casella di scelta delle combinazioni
             cedimenti_dialog: CedimentiDialog::default(),
             show_fox_window: false,
             fox_dialog: CedimentiFoxDialog::default(),
             show_bowles_window: false,
+            // Inserisce le dimensioni scelte nelle label
+            // Inizializza B ed L
             bowles_dialog: CedimentiBowlesDialog::default(),
             show_sisma_window: false,
+            // FINESTRA DATI SISMICI //
             sisma_dialog: SismaDM2008Dialog::default(),
             show_generica_window: false, 
             generica_dialog: GenericaDialog::default(),
             show_funzione_ny_window: false,
             show_manuale_g_window: false,
             show_param_terreno_window: false,
+            // Unità di misura
+            // Valori iniziali di calcolo
+            // Descrizione grandezze
+            // Intestazioni tabella
             param_terreno_dialog: ParamTerrenoDialog::default(),
+            // Se è attivo il segno di spunta inserisce i valori precedentemente manipolati
             manuale_g_dialog: ManualeGDialog::default(),
             funzione_ny_dialog: FunzioneNyDialog::default(),
             ny_points: crate::ui::funzione_ny::default_terzaghi_ny(),
@@ -92,6 +133,7 @@ impl CaliffoApp {
             help_dialog: crate::ui::help::HelpDialog::default(),
             show_dati_fond_window: false,
             dati_fond_dialog: crate::ui::dati_fond::DatiFondDialog::default(),
+            // Linguautente1Click nei files in cpp era chiamato Colri1Click
             language_dialog: LanguageDialog::default(),
             translator: Translator::default(),
             ui_zoom: 1.0,
@@ -115,10 +157,19 @@ impl CaliffoApp {
 
     pub(crate) fn fmt_u(&self, val_int: f64, idx: usize) -> String {
         let (f, _, d) = self.get_u(idx);
+        // Stampa dati relativi al punto in alto a destra
+        // Stampa dati relativi al punto in basso a destra
+        // Stampa dati relativi al punto in alto a sinistra
+        // Stampa dati relativi al punto in basso a sinistra
+        // Fattori generali Ac
+        // Eventuali fattori di punzonamento pc
+        // Seleziona il file corretto in funzione della lingua scelta dall'Utente
+        // Memorizza sul file di impostazioni CLF-param.clx le unità scelte
         format!("{:.*}", d, val_int * f).replace('.', ",")
     }
 
     pub(super) fn ruota_fondazione_90(&mut self) {
+        // definisce scala disegno
         std::mem::swap(&mut self.project.gf.Bfond, &mut self.project.gf.Lfond);
         for k in 0..self.project.soll_st.N.len() {
             std::mem::swap(&mut self.project.soll_st.Mx[k], &mut self.project.soll_st.My[k]);
@@ -173,6 +224,7 @@ impl CaliffoApp {
         calc_ctx.ffvesic = self.ffvesic;
         calc_ctx.solltrsisma = self.solltrsisma;
 
+        // Inizializza tutte le variabili che non dipendono da una combinazione specifica
         let soll_ref = if self.project.gf.sisma == 1 { &self.project.soll_si }
         else if self.project.gf.sisma == 2 { &self.project.soll_sg }
         else { &self.project.soll_st };
@@ -189,8 +241,12 @@ impl CaliffoApp {
         self.eq_Dr = inp.Dr;
         self.eq_sigma = inp.sigma;
 
+        // Comincia a determinare i vari coefficienti e li scrive in tabella
+        // Se teoria Brinch Hansen fa delle scelte
+        // Fattore di forma sc
         self.nc_val = math_engine::Nc(inp.fi, inp.teoria);
         self.nq_val = math_engine::Nq(inp.fi, inp.teoria);
+        // Intanto memorizza TAG con il formato del file
         self.ny_val = math_engine::Ny(inp.fi, inp.teoria, self.project.gf.ennegamma, &calc_ctx).value;
 
         self.sc_val = math_engine::Sc(inp.Bv, inp.Lv, inp.Be, inp.Le, inp.D, inp.C, inp.fi, inp.Vx, inp.Vy, inp.N, inp.teoria, &calc_ctx);
@@ -219,11 +275,15 @@ impl CaliffoApp {
 
         let qlim_res = math_engine::Qlim(&inp, &calc_ctx);
         let mut qlim = qlim_res.qult;
+        // Stampa qultimo
         if inp.teoria == constants::ROCCIA { qlim *= (self.project.gf.rdq as f64).powi(2); }
         self.qult_result = qlim;
         self.pc_val = qlim_res.pc; self.pq_val = qlim_res.pq; self.py_val = qlim_res.py;
         self.ec_val = qlim_res.ec; self.eq_val = qlim_res.eq; self.ey_val = qlim_res.ey;
 
+        // RIGA DI VERIFICHE A SCORRIMENTO
+        // Eventuali fattori per sisma ec
+        // Determina fi del terreno sotto la fondazione (eventualmente stratificato)
         self.rscorr_result = math_engine::calcola_rscorrimento(&inp, inp.sisma, 1.0, 1.0, 1.25, 0.8, 0.0, false);
         self.inp_N = inp.N; self.inp_Vx = inp.Vx; self.inp_Vy = inp.Vy;
         self.inp_Be = inp.Be; self.inp_Le = inp.Le;
@@ -233,6 +293,11 @@ impl CaliffoApp {
         let (mut bs_fs, mut bs_idx, mut bs_r) = (f64::INFINITY, 0, self.rscorr_result);
         for k in 0..n_comb {
             let mut dw = Vec::new();
+            // Controlla per tutte le sollecitazioni alla ricerca del fattore di sicurezza minore a scorrimento
+            // Qui c'era il bersaglio del goto (inviluppi) <<<===
+            // Controlla per tutte le sollecitazioni alla ricerca del fattore di sicurezza minore per carico limite
+            // inviluppi
+            // Inserisce nella struttura inp tutti i dati di input per il calcolo di qult
             let ik = math_engine::riempi_input(&self.project.gf, soll_ref, k, self.project.gf.teoria, &self.project.m, &mut dw);
             if ik.Be * ik.Le > 0.0 {
                 let mut qk = math_engine::Qlim(&ik, &calc_ctx).qult;
@@ -255,6 +320,21 @@ impl CaliffoApp {
             self.warnings.push("La profondità della falda è maggiore di D+2*B".into());
         }
         if self.project.gf.teoria == 0 && (inp.Mx + inp.My + inp.Vx + inp.Vy) != 0.0 {
+            // Fattori di inclinazione dei carichi
+            // Definisce l'ingombro in larghezza del disegno fondazione+sup rottura
+            // Fattori inclinazione estradosso delle terre gy
+            // Fattori inclinazione base fondazione by
+            // Fattore di inclinazione dei carichi iy
+            // Fattori di profondità Dy
+            // Fattori inclinazione estradosso delle terre gq
+            // Fattori inclinazione base fondazione bq
+            // Fattore di inclinazione dei carichi iq
+            // Fattore di profondità Dq
+            // Fattori inclinazione estradosso delle terre gc
+            // Fattore inclinazione base fondazione bc
+            // Fattore di inclinazione dei carichi ic
+            // Fattore di profondità Dc
+            // Per evitare l'intervento di Cattura_input() prima di inizializzare tutti i dati
             self.warnings.push("Terzaghi: la teoria scelta non gestisce momenti e tagli".into());
         }
         self.dirty = false;
@@ -269,6 +349,7 @@ impl CaliffoApp {
         let soll_src = match mode {
             1 => &self.project.soll_si,
             2 => &self.project.soll_sg,
+            // Determina il numero sollecitazioni globali
             3 => &self.project.soll_sle,
             _ => &self.project.soll_st,
         };
@@ -295,12 +376,14 @@ impl CaliffoApp {
                     1 => self.project.soll_si = self.soll_dialog_state.soll,
                     2 => self.project.soll_sg = self.soll_dialog_state.soll,
                     3 => self.project.soll_sle = self.soll_dialog_state.soll,
+                    // Considera le combinazioni statiche o sismiche
                     _ => self.project.soll_st = self.soll_dialog_state.soll,
                 }
                 self.current_comb = 0;
                 self.show_carichi_window = false;
                 self.dirty = true;
             }
+            // Disabilita la possibilità di modificare la cella, in modo che sembri ReadOnly
             SollecitazioniDialogResult::Cancel => {
                 self.show_carichi_window = false;
             }

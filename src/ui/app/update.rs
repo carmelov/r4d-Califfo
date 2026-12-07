@@ -52,6 +52,17 @@ impl eframe::App for CaliffoApp {
                     }
                     if menu_item_icon(ui, &self.translator.tr("Salva con nome..."), "Salvaconnome1.Image", include_bytes!("../../../assets/csharp_icons/CaliffoPrinc__Salvaconnome1.Image.png"), true) { ui.close_menu(); self.save_dialog(); }
                     ui.separator();
+                    // Inserisci l'intestazione di pagina di default
+                    // Stampa kh
+                    // Linea di sottolineatura sotto i titoli tabella
+                    // Linea di sottolineatura sotto i titoli
+                    // Linea di sottolineatura sotto il titolo
+                    // Linee di sottolineatura finali
+                    // Linee di sottolineatura sotto i titoli
+                    // Stampa legenda delle grandezze
+                    // Riga intestazione tabella
+                    // Linea di sottolineatura finale
+                    // Determina kh
                     if menu_item_icon(ui, &self.translator.tr("Stampa"), "Stampa1.Image", include_bytes!("../../../assets/csharp_icons/CaliffoPrinc__Stampa1.Image.png"), true) {
                         self.stampa_dialog = StampaDialog::from_project(&self.project);
                         self.show_stampa_window = true;
@@ -94,6 +105,7 @@ impl eframe::App for CaliffoApp {
                 });
                 ui.menu_button(&self.translator.tr("Cedimenti"), |ui| {
                     if menu_item_icon(ui, &self.translator.tr("Cedimento edometrico (terreni coesivi)"), "Cedimentoedometricoterrenicoerenti1.Image", include_bytes!("../../../assets/csharp_icons/CaliffoPrinc__Cedimentoedometricoterrenicoerenti1.Image.png"), true) {
+                        // Legge la combinazione da considerare
                         self.cedimenti_dialog.numcomb = 0;
                         self.show_cedimenti_window = true;
                         ui.close_menu();
@@ -146,6 +158,7 @@ impl eframe::App for CaliffoApp {
                         self.show_manuale_g_window = true;
                         ui.close_menu();
                     }
+                    // TerrenoTabTooltip (ex TerrenoTabMouseMove del cpp)
                     if menu_item_icon(ui, &self.translator.tr("Parametri fisici terreno"), "ParamFis", include_bytes!("../../../assets/csharp_icons/CaliffoPrinc__Parametrifisiciterreno1.Image.png"), true) {
                         self.param_terreno_dialog = ParamTerrenoDialog::from_project(&self.project);
                         self.show_param_terreno_window = true;
@@ -189,6 +202,8 @@ impl eframe::App for CaliffoApp {
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 2.0;
                 let _sz = egui::vec2(26.0, 24.0);
+                // Icone sotto il menù
+                // FINESTRA PRINCIPALE //
                 if toolbar_icon_btn(ui, "Nuovo file", "radioButton1.Image", include_bytes!("../../../assets/csharp_icons/CaliffoPrinc__radioButton1.Image.png")) { *self = Self::new(); }
                 if toolbar_icon_btn(ui, "Apri file", "radioButton2.Image", include_bytes!("../../../assets/csharp_icons/CaliffoPrinc__radioButton2.Image.png")) { self.open_dialog(); }
                 if toolbar_icon_btn(ui, "Salva file", "SpSalva.Image", include_bytes!("../../../assets/csharp_icons/CaliffoPrinc__SpSalva.Image.png")) {
@@ -339,6 +354,7 @@ impl eframe::App for CaliffoApp {
                 .collapsible(false)
                 .resizable(false)
                 .show(ctx, |ui| {
+                    // Stampa i dati che non si modificano ad ogni combinazione
                     ui.label("Nessuno dei parametri può essere nullo\nI parametri che erano nulli sono stati posti pari ad 1.0\nControlla nuovamente ed inserisci i valori corretti");
                     if ui.button("OK").clicked() {
                         self.show_magagna_parametri = false;
@@ -473,6 +489,7 @@ impl eframe::App for CaliffoApp {
 
                 if self.show_simbologia_window {
             let mut open = self.show_simbologia_window;
+            // Stampa dati preferenze e piccola simbologia
             crate::ui::simbologia::show_simbologia_dialog(ctx, &mut open, self.project.gf.teoria);
             self.show_simbologia_window = open;
         }
@@ -496,6 +513,7 @@ impl eframe::App for CaliffoApp {
                             .unwrap_or(self.current_file.as_str())
                     };
                     let rtf = crate::ui::stampa::genera_tabulato_rtf(&self.project, &self.stampa_dialog, &self.calc_ctx, nome_clf);
+                    // Setta la dimensione della pagina della sezione
                     match self.stampa_dialog.formato {
                         FormatoStampa::Docx => {
                             if let Some(path) = rfd::FileDialog::new().set_file_name("Relazione_Califfo.doc").save_file() {

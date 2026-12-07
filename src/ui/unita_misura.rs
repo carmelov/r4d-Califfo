@@ -64,6 +64,10 @@ const OPZ_VOLUME: [(&str, f32, &str); 7] = [
 
 impl UnitaMisuraState {
     pub fn from_unita(unita: &[UnitaMisura; 5]) -> Self {
+        // Imposta la casella delle unità di volume
+        // Imposta la casella delle unità di tensione
+        // Imposta la casella delle unità di momento
+        // Imposta la casella delle unità di forza
         let f0 = unita[0].fattU;
         let idx_lungh = if (f0 - 10.0).abs() < 1e-3 { 0 }
             else if (f0 - 1.0).abs() < 1e-3 { 1 }

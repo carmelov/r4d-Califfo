@@ -9,6 +9,7 @@ use crate::ui::cedimenti_fox::determina_sezione_reagente;
 
 #[derive(Debug, Clone)]
 pub struct CedimentiBowlesDialog {
+    // Legge la combinazione da considerare
     pub numcomb: usize,
     // Strato 1 (con Eed ed Es mediati sotto appoggio fondazione)
     pub ocr: f64,
@@ -19,6 +20,10 @@ pub struct CedimentiBowlesDialog {
     pub eed: f64, // unità interne
     pub es: f64,  // unità interne
     pub h1: f64,  // unità interne (spessore sotto la fondazione)
+    // da discorso con reversi: calcolare fi medio degli strati fra fondazione
+    // e strato 2 con la formula 2.10 del manuale non limitandola a 2*B, ma
+    // estendendo gli strati all'intera altezza dello strato compressibile
+    // (5*B o fino allo strato "duro")
     pub h_str_c: f64, // unità interne (altezza strato compressibile)
     // Strato 2 (strato ipotizzato "duro")
     pub ocr2: f64,
@@ -175,6 +180,10 @@ impl CedimentiBowlesDialog {
             &mut warnings,
         );
 
+        // se Es dello strato duro è almeno 10 volte l'Es dello strato adiacente
+        // essendo Es proporzionale ad Eed, la disuguaglianza vale anche per Eed:
+        // se Eed dello strato duro è almeno 10 volte l'Eed dello strato adiacente
+        // trova la profondità dello strato ove si trova inserita la fondazione
         let nstrati = (str.nstrati.max(1) as usize).min(NMAXSTR);
         let mut h_da_pc = 0.0;
         let mut k_raggiunto = 0usize;
@@ -285,6 +294,7 @@ fn draw_bowles_pianta(
 ) {
     let largh = 212.0_f32;
     let alt = 154.0_f32;
+    // Legge l'opzione dell'area e disegna lo schema
     let (resp, p) = ui.allocate_painter(Vec2::new(largh, alt), Sense::hover());
     let ox = resp.rect.left();
     let oy = resp.rect.top();
@@ -363,6 +373,9 @@ fn draw_bowles_pianta(
     p.text(Pos2::new(cx + 3.0 - lf * 0.5 * scala_dis, cy - 12.0), Align2::LEFT_TOP, "B", font.clone(), black);
     p.text(Pos2::new(cx + 3.0, cy + bf * 0.5 * scala_dis - 15.0), Align2::LEFT_TOP, "L", font.clone(), black);
     p.text(Pos2::new(cx - 10.0, oy + 2.0), Align2::LEFT_TOP, "Y", font.clone(), black);
+    // Indica con X ed Y gli assi cartesiani
+    // Scrive L
+    // Scrive B
     p.text(Pos2::new(ox + largh - 15.0, cy + 2.0), Align2::LEFT_TOP, "X", font, black);
 
     let mut x = ox;
@@ -759,6 +772,7 @@ pub fn show_cedimenti_bowles_dialog(
                             ro_box(ui, 102.0, box_peach, format!("{:.2}", deforms * 10.0));
                             ui.add_space(4.0);
                             ui.add(egui::Label::new("al punto di applicazione del carico:").wrap());
+                            // Scrive il risultato nella finestra
                             ro_box(ui, 102.0, box_peach, format!("{:.2}", deformc * 10.0));
                             ui.add_space(6.0);
                             if ui.add_sized([102.0, 24.0], egui::Button::new(&crate::ui::language::tr("Chiudi"))).clicked() {
@@ -777,6 +791,9 @@ pub fn show_cedimenti_bowles_dialog(
             .resizable(false)
             .default_width(450.0)
             .show(ctx, |ui| {
+                // Come discusso sul forum del bar ingegneria, conviene usare altro modo:
+                // si calcola quale somma del contributo dei rettangoli originabili
+                // nel centro di pressione se interno alla sezione
                 ui.add(egui::Label::new("Il metodo di Bowles (1987) valuta il cedimento elastico immediato allo spigolo di un'area rettangolare flessibile caricata uniformemente su uno strato compressibile di spessore finito H mediante i fattori di forma Is e di profondità If di Steinbrenner / Fox.\n\nPer il cedimento in un punto generico (centro di pressione) la fondazione viene suddivisa nei quattro rettangoli aventi vertice in comune nel punto considerato.").wrap());
                 ui.add_space(6.0);
                 if ui.button("OK").clicked() {

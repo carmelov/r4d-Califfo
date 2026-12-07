@@ -13,6 +13,10 @@ use crate::models::*;
 use crate::constants::*;
 
 impl CaliffoProject {
+    // Implementazione  : 10/10/1995
+    // Autore           : Francesco Coppola
+    // Ultima modifica  : 21/01/1996
+    // Autore           : Francesco Coppola
     /// Helper per parsare float gestendo il "bug storico" della virgola iniziale
     /// nelle vecchie versioni del programma (manG)
     fn parse_f32(line: &str, fix_comma_bug: bool) -> io::Result<f32> {
@@ -56,6 +60,7 @@ impl CaliffoProject {
         Ok(Self::parse_i32(line)? != 0)
     }
 
+    // Qui le routines se occorre salvare con il nome corretto e scegliendo se stampante, PDF o Word    <<<<========
     /// Verifica che ci siano abbastanza righe, altrimenti errore EOF esplicito
     fn check_range(lines: &[String], idx: usize, msg: &str) -> io::Result<()> {
         if idx >= lines.len() {
@@ -65,15 +70,19 @@ impl CaliffoProject {
         }
     }
 
+    // se ci sono punti di applicazione di forze determina sollecitazioni complessive
     /// Legge un blocco di sollecitazioni GLOBALE (statiche/sismiche/SLE/SismaGlobale)
     /// Struttura: numsoll, poi per ogni comb: n,mx,my,vx,vy, poi approccio
     fn leggi_sollecitazioni(lines: &[String], idx: &mut usize) -> io::Result<Sollecitazioni> {
         let mut soll = Sollecitazioni::default();
         Self::check_range(lines, *idx, "numsoll")?;
+        // Stampa tabella riassuntiva con minimo fattore di sicurezza
         soll.numsoll = Self::parse_i32(&lines[*idx])?;
         *idx += 1;
 
         for k in 0..soll.numsoll as usize {
+            // Azzera prima tutti i carichi in tabella
+            // Compatta la struttura dati in modo da non avere righe con tutti 0
             if k < NMAXCOMB {
                 for campo in 0..5 {
                     Self::check_range(lines, *idx, "valore sollecitazione")?;
@@ -189,6 +198,7 @@ impl CaliffoProject {
         project.gf.alfab = Self::parse_f32(&lines[idx], false)?; idx += 1;
         project.gf.q0 = Self::parse_f32(&lines[idx], false)?; idx += 1;
 
+        // Linea di sottolineatura sotto titoli tabella
         // 3. Stratigrafia (5 strati fissi nel file)
         for k in 0..NMAXSTR {
             project.gf.str.gamman[k] = Self::parse_f32(&lines[idx], false)?; idx += 1;
@@ -201,6 +211,7 @@ impl CaliffoProject {
             project.gf.str.Dr[k] = Self::parse_f32(&lines[idx], false)?; idx += 1;
         }
 
+        // Per prima cosa definisce scala di rappresentazione
         project.gf.str.nstrati = Self::parse_i32(&lines[idx])?; idx += 1;
         project.gf.pfalda = Self::parse_f32(&lines[idx], false)?; idx += 1;
         project.gf.drenata = Self::parse_bool_float(&lines[idx])?; idx += 1;
@@ -239,20 +250,37 @@ impl CaliffoProject {
                 project.gf.xpf[k] = Self::parse_f32(&lines[idx], false)?; idx += 1;
                 project.gf.ypf[k] = Self::parse_f32(&lines[idx], false)?; idx += 1;
 
+                // Con i relativi carichi statici
                 // Carichi statici per punto (SENZA approccio!)
                 project.soll_stpf[k] = Self::leggi_sollecitazioni_pf(&lines, &mut idx)?;
+                // i carichi sismici
                 // Carichi sismici per punto (SENZA approccio!)
                 project.soll_sipf[k] = Self::leggi_sollecitazioni_pf(&lines, &mut idx)?;
                 // Carichi SLE per punto (da inc >= 2, SENZA approccio!)
                 if inc >= 2 {
+                    // ed i carichi SLE
+                    // Ed i carichi SLE
                     project.soll_slepf[k] = Self::leggi_sollecitazioni_pf(&lines, &mut idx)?;
                 }
             }
         }
 
+        // Carica i dati sismici
         // 10. Dati sismici sito
         project.gf.sis.latid = Self::parse_f32(&lines[idx], false)?; idx += 1;
+        // Calcola parametri sismici di base
+        // Controlla se il punto caricato è posizionato in alto a destra rispetto al punto struttura
+        // Controlla se il punto caricato è posizionato in basso a destra rispetto al punto struttura
+        // Controlla se il punto caricato è posizionato in alto a sinistra rispetto al punto struttura
+        // Controlla se il punto caricato è posizionato in basso a sinistra rispetto al punto struttura
+        // Carica l'intera riga del file dei punti
+        // Valore restituito: ag2008=parametri ag, f0, Tc per costruzione spettro 2008     //
+        // Implementazione  : 03/09/2009 (CAP 6.0.2.20)                                    //
+        // Autore           : Francesco Coppola                                            //
         project.gf.sis.longit = Self::parse_f32(&lines[idx], false)?; idx += 1;
+        // determina Beta
+        // Determina Ss
+        // Azzera tutti i dati sismici
         project.gf.sis.cat_terre = Self::parse_i32(&lines[idx])?; idx += 1;
         project.gf.sis.slu = Self::parse_i32(&lines[idx])?; idx += 1;
         project.gf.sis.vn = Self::parse_f32(&lines[idx], false)?; idx += 1;
@@ -272,6 +300,8 @@ impl CaliffoProject {
 
         // 11. Calcolo Manuale G (con il fix del bug della virgola!)
         project.gf.manG.fi = Self::parse_f32(&lines[idx], false)?; idx += 1;
+        // Le prossime istruzioni per togliere la virgola prima del vero numero, in quanto le vecchie versioni del programma avevano questo errore
+        // Azzera i dati manuali calcolo G
         project.gf.manG.Eed = Self::parse_f32(&lines[idx], true)?; idx += 1;
         project.gf.manG.OCR = Self::parse_f32(&lines[idx], true)?; idx += 1;
         project.gf.manG.alfa = Self::parse_f32(&lines[idx], true)?; idx += 1;

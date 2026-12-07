@@ -7,6 +7,7 @@ use crate::ui::app::CaliffoApp;
 impl CaliffoApp {
     pub(crate) fn section_canvas(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
+            // Titoli linguette finestra grafica
             if ui.selectable_label(self.active_canvas_tab == 0, &self.translator.tr("Sezione/Stratigrafia")).clicked() {
                 self.active_canvas_tab = 0;
             }
@@ -66,6 +67,8 @@ impl CaliffoApp {
             let r_str = egui::Rect::from_min_size(egui::pos2(left + 6.0, cur_y), egui::vec2(right - left - 12.0, sh));
             painter.rect_filled(r_str, 0.0, egui::Color32::from_rgb(shade.0, shade.1, shade.2));
             painter.rect_stroke(r_str, 0.0, egui::Stroke::new(1.0_f32, brown));
+            // TerzaghiMouseUp(null, null); // richiamata dentro PunzMouseUp
+            // Per ridisegnare la sezione
             painter.text(egui::pos2(left + 10.0, cur_y + sh - 2.0), egui::Align2::LEFT_BOTTOM, format!("{}", i + 1), egui::FontId::proportional(11.0), black);
             cur_y += sh;
         }
@@ -132,6 +135,7 @@ impl CaliffoApp {
         if pfalda_m > 0.0 && pfalda_m < total_h {
             let fy = y_pc + pfalda_m * scale;
             painter.line_segment([egui::pos2(left + 6.0, fy), egui::pos2(right - 6.0, fy)], egui::Stroke::new(1.5_f32, egui::Color32::from_rgb(0, 140, 220)));
+            // Profondità falda e metodo drenato/non drenato di calcolo
             painter.text(egui::pos2(right - 10.0, fy - 4.0), egui::Align2::RIGHT_BOTTOM, format!("Quota falda: -{:.*}", digl, (self.project.gf.pfalda as f64) * fl), egui::FontId::proportional(10.5), egui::Color32::from_rgb(0, 100, 200));
         }
 
@@ -279,6 +283,7 @@ impl CaliffoApp {
         painter.line_segment([egui::pos2(xb, rect_t), egui::pos2(xb, rect_b)], q_pen);
         dash_v(&painter, xb, rect_t); dash_v(&painter, xb, rect_b);
         let g_b = painter.layout_no_wrap(format!("{:.*}", digl, (self.project.gf.Bfond as f64) * fl), f11.clone(), black);
+        // Disegna blocco di fondazione
         let mut ts_b = egui::epaint::TextShape::new(egui::pos2(xb - 8.0 - g_b.rect.height() / 2.0, cy + g_b.rect.width() / 2.0), g_b, black);
         ts_b.angle = -std::f32::consts::FRAC_PI_2;
         painter.add(egui::Shape::Text(ts_b));
@@ -299,6 +304,7 @@ impl CaliffoApp {
         for s in 0..24 {
             let t1 = ys - (s as f32) / 24.0 * (ys - ye);
             let t2 = ys - ((s + 1) as f32) / 24.0 * (ys - ye);
+            // Ruota le sollecitazioni come la fondazione equivalente
             painter.line_segment([egui::pos2(cx + ya * t1.cos(), y_cy + yb_r * t1.sin()), egui::pos2(cx + ya * t2.cos(), y_cy + yb_r * t2.sin())], g_pen);
         }
         let draw_arrow_v = |p: &egui::Painter, tip: egui::Pos2, v1: egui::Vec2, v2: egui::Vec2, deg: f32| {

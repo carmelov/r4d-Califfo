@@ -340,9 +340,11 @@ pub fn show_funzione_ny_dialog(
                         ymin = ymin.min(y);
                         ymax = ymax.max(y);
                     }
+                    // Determina scala metrica in direzione X ed Y
                     let scx = if !pts.is_empty() && (xmax - xmin).abs() > 1e-6 { 442.0 / (xmax - xmin) } else { 1.0 };
                     let scy = if !pts.is_empty() && (ymax - ymin).abs() > 1e-6 { 248.0 / (ymax - ymin) } else { 1.0 };
 
+                    // Disegna griglia orizzontale
                     let stepy = if !pts.is_empty() { ((ymax - ymin) / 8.0).floor().max(1.0) } else { 10.0 };
                     let grid_pen = Stroke::new(1.0_f32, Color32::from_rgb(192, 192, 192));
                     for k in 1..=8 {
@@ -353,6 +355,7 @@ pub fn show_funzione_ny_dialog(
                         }
                     }
 
+                    // Disegna griglia verticale
                     let stepx = if !pts.is_empty() { ((xmax - xmin) / 20.0).floor() + 1.0 } else { 5.0 };
                     pc.text(Pos2::new(x0 - 4.0, y0 + 2.0), Align2::LEFT_TOP, "0°", FontId::proportional(9.5), Color32::BLACK);
                     for k in 1..=16 {

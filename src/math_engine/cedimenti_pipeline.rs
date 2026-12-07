@@ -87,6 +87,8 @@ pub fn CedimentoBowles(B: f64, L: f64, H: f64, qpress: f64, Es: f64, v: f64, Hfo
     qpress * B * (1.0 - v * v) / Es * isteinbrenner * ifox
 }
 
+// Controllo per scorrimento, così iq=0.0
+// Controlla lo scorrimento
 // ==========================================================================
 // INSERISCI_MAGAGNA - Sistema di avvisi (traduzione da GlobalMembers.cs)
 // ==========================================================================
@@ -101,6 +103,7 @@ pub fn CedimentoBowles(B: f64, L: f64, H: f64, qpress: f64, Es: f64, v: f64, Hfo
 /// Autore           : Francesco Coppola
 /// ---------------------------------------------------------------------------
 pub fn inserisci_magagna(codice: i32, warnings: &mut Vec<String>) {
+    // Testo quota
     // Controlla se il codice è già presente (evita duplicati, come nel C#)
     let prefix = format!("codice {}:", codice);
     if warnings.iter().any(|w| w.starts_with(&prefix)) {
@@ -158,6 +161,8 @@ pub fn stratigrafia_vera(str: &Strati, drenata: bool, pfalda: f64) -> Strati {
     let mut ip = 0i32;
     let mut hstrato = 0.0f64;
     
+    // Se strato è uguale a str.nstrati, vuol dire che si è andati in profondità oltre l'input.
+    // La parte di terreno che serve nel calcolo avrà caratteristiche pari all'ultimo strato di terreno inserito dall'utente
     // Per prima cosa ricostruisce gli strati tenendo conto della falda
     for k in 0..str.nstrati as usize {
         if hstrato + str.h[k] as f64 <= pfalda {
@@ -482,6 +487,7 @@ pub fn determina_gammafi(
     inp
 }
 
+// Quindi determina sovrappressione
 //---------------------------------------------------------------------------
 // ---------------------------------------------------------------------------
 // Scopo funzione   : Calcola la pressione litostatica a profondità z
@@ -535,6 +541,9 @@ pub fn pressione_z(
             1 => m[1].My as f64,
             _ => m[0].My as f64,
         };
+        // Individuazione EedMedioPesato
+        // Individuazione fiMedioPesato
+        // Per prima cosa controlla in quale strato di terreno si è alla quota z
         sigma += (z - hstrato) * str_v.gamman[str_v.nstrati as usize - 1] as f64 / my;
         inserisci_magagna(15, warnings);
     }
@@ -551,6 +560,14 @@ pub fn pressione_z(
 // Autore           : Francesco Coppola
 // ---------------------------------------------------------------------------
 pub fn riempi_input(
+    // Scopo funzione   : Inverte il senso di input del singolo poligono orario
+    //                    in antiorario e viceversa
+    // Parametri formali: polic il poligono da invertire
+    // Valore restituito: il poligono invertito
+    // Implementazione  : Luglio 2011
+    // Autore           : Zax2010
+    // Ultima modifica  : Ottobre 2012
+    // Autore           : Zax2010
     gf: &Geometria,
     soll: &Sollecitazioni,
     numsoll: usize,
@@ -593,6 +610,7 @@ pub fn riempi_input(
         _ => {}
     }
     
+    // Per prima cosa determinare inp.multb
     // Per prima cosa determinare inp.multB
     inp.multB = definisci_prof(&gf.str, 2.0, false, gf.Bfond as f64, gf.Hfond as f64);
     

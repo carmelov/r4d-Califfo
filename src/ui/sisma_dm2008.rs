@@ -291,6 +291,7 @@ impl SismaDM2008Dialog {
         if vn > 2475.0 { vn = 2475.0; }
         self.vn_ritorno = vn;
 
+        // calcola parametri sismici di base
         let (aft, pbs, pas, pbd, pad) = parametri_punti_dm2008(self.latid, self.longit, vn);
         self.aft = aft;
         self.pbs = pbs;
@@ -341,6 +342,7 @@ impl SismaDM2008Dialog {
         if self.no_beta {
             beta = 1.0;
         }
+        // Determina khk
         self.khk = ss * st * beta * ag_g;
         self.kv = if self.azz_kv { 0.0 } else { 0.5 * ss * st * ag_g };
         self.teta = 180.0 * (self.khk / (1.0 - self.kv).max(1e-6)).atan() / std::f32::consts::PI;
@@ -427,6 +429,7 @@ pub fn show_sisma_dm2008_dialog(
                         let r = Rect::from_center_size(Pos2::new(cx, cy), Vec2::new(60.0, 20.0));
                         p.rect_filled(r, 0.0, cornsilk);
                         p.rect_stroke(r, 0.0, border);
+                        // Infine scrive il valore di teta
                         p.text(r.center(), Align2::CENTER_CENTER, format!("{}", id), FontId::proportional(11.5), Color32::BLACK);
                     };
                     draw_id_box(x_left, oy + 20.0, state.pas.ID);
@@ -475,6 +478,7 @@ pub fn show_sisma_dm2008_dialog(
 
             // Stato limite con azioni sismiche
             let sl_items = [
+                // Stabilisce periodo di ritorno dell'azione sismica
                 "SLO: Stato Limite di Operatività",
                 "SLD: Stato Limite di Danno",
                 "SLV: Stato Limite di salvaguardia Vita",

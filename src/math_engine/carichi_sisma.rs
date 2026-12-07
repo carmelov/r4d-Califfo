@@ -606,6 +606,7 @@ pub fn Psic(Bv: f64, Lv: f64, fi: f64, C: f64, sigma: f64, Eed: f64, dr: f64, te
                 let rig = Ir(fi, C, sigma, Eed, ctx);
                 let rig_crit = Ir_crit(Bv, Lv, fi);
                 if rig < rig_crit {
+                    // Determina 40 punti superiori lungo il cerchio
                     let alfa = (0.6 * Bv / Lv - 4.4) * fi.tan() + (3.07 * fi.sin() * (2.0 * rig).log10()) / (1.0 + fi.sin());
                     alfa.exp()
                 } else {

@@ -118,6 +118,28 @@ pub fn show_generica_dialog(
             if ui.input(|i| i.key_pressed(egui::Key::F6)) { state.grid = !state.grid; }
             if ui.input(|i| i.key_pressed(egui::Key::F8)) { state.ortho = !state.ortho; }
             if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                // Comando COPIA TREFOLI (O LINEE GUIDA) SELEZIONATI - PuntoKeyDown
+                // Comando INSERISCE FORZE SU LINEA - PuntoKeyDown
+                // Comando MUOVI VERTICI SELEZIONATI - PuntoKeyDown
+                // Comando SCALA CONTORNO - PuntoKeyDown
+                // Comando SPECCHIA CONTORNO - PuntoKeyDown
+                // Comando RUOTA CONTORNI - PuntoKeyDown
+                // Comando INSERISCI VERTICI CONTORNO - PuntoKeyDown
+                // Poi modifica punto origine sistema per fare zoom correttamente
+                // Dapprima calcola le coordinate vere del punto in cui si trova il mouse
+                // Comandi COPIA FORZE SELEZIONATE - MouseMove
+                // Comando FORZE SU UNA LINEA - MouseMove
+                // Comando INSERISCI FORZE - MouseMove
+                // Comando DISTANZA - MouseMove
+                // Comando MUOVI VERTICI SELEZIONATI - MouseMove
+                // Comando SCALA CONTORNI - MouseMove
+                // Comando SPECCHIA CONTORNI - MouseMove
+                // Comando RUOTA CONTORNI - MouseMove
+                // Comando AGGIUNGI VERTICE CONTORNO - MouseMove
+                // Comando INSERISCI SEZIONE RICORRENTE - MouseMove
+                // Comando INSERISCI VERTICI - MouseMove
+                // Preme il tasto CANC e cancella quanto selezionato
+                // Disegna l'ellisse centrale d'inerzia della sezione
                 if state.ctrlform != 0 {
                     state.ctrlform = 0;
                     state.nn = 0;
@@ -142,6 +164,18 @@ pub fn show_generica_dialog(
                             ui.horizontal(|ui| {
                                 ui.spacing_mut().item_spacing.x = 3.0;
                                 if csharp_icon_btn(ui, state.ctrlform == 4, "Inserisce sezione generica per vertici", "SpInsertVert", include_bytes!("../../../assets/generica/SpInsertVert.Image.png")).clicked() {
+                                    // Inserisce i dati nella struttura UNDO
+                                    // dapprima prepara la struttura UNDO
+                                    // Inizializza l'undo
+                                    // Dapprima inserisce i dati "vecchi" nella struttura undo e cancella i vecchi dati
+                                    // Comando AGGIUNGE VERTICE AL CONTORNO - PuntoKeyDown
+                                    // Imposta struttura UNDO
+                                    // Dapprima imposta la funzione di UNDO
+                                    // Dapprima inserisce i dati per la struttura UNDO
+                                    // Prepara per l'UNDO
+                                    // Per prima cosa modifica la struttura UNDO
+                                    // Prepara per la struttura di UNDO
+                                    // Attiva la struttura UNDO
                                     state.riordina_undo();
                                     state.un[0].tipo = 2;
                                     state.un[0].numero = state.gf.numv.max(0) as usize;
@@ -163,6 +197,7 @@ pub fn show_generica_dialog(
                                     state.ins_dist_vis = false;
                                     state.ins_punto_label = format!("Forza {}:", state.gf.numpf + 1);
                                 }
+                                // Comandi relativi ai contorni
                                 if csharp_icon_btn(ui, state.ctrlform == 22, "Inserisce punti forza su una linea", "SpInsertForzeLinea", include_bytes!("../../../assets/generica/SpInsertForzeLinea.Image.png")).clicked() {
                                     state.ctrlform = 22;
                                     state.nn = 0;
@@ -230,8 +265,11 @@ pub fn show_generica_dialog(
                             ui.horizontal(|ui| {
                                 ui.spacing_mut().item_spacing.x = 3.0;
                                 if csharp_icon_btn(ui, false, "Cancella vertici e/o forze", "SpCanc", include_bytes!("../../../assets/generica/SpCanc.Image.png")).clicked() { state.sub_dlg = SubDialogGenerica::Cancella; }
+                                // Inserire centro di rotazione
                                 if csharp_icon_btn(ui, state.ctrlform == 12, "Ruota contorni/forze", "SpRuota", include_bytes!("../../../assets/generica/SpRuota.Image.png")).clicked() { state.ctrlform = 12; state.ins_punto_vis = true; state.ins_punto_label = "Centro rotaz:".to_string(); }
+                                // Inserire primo punto asse di simmetria
                                 if csharp_icon_btn(ui, state.ctrlform == 13, "Specchia contorni/forze", "SpSpecchia", include_bytes!("../../../assets/generica/SpSpecchia.Image.png")).clicked() { state.ctrlform = 13; state.nn = 0; state.ins_punto_vis = true; state.ins_punto_label = "Asse 1 punto:".to_string(); }
+                                // Inserire centro della scalatura
                                 if csharp_icon_btn(ui, state.ctrlform == 14, "Scala contorni/forze", "SpScala", include_bytes!("../../../assets/generica/SpScala.Image.png")).clicked() { state.ctrlform = 14; state.ins_punto_vis = true; state.ins_punto_label = "Punto base:".to_string(); }
                                 if csharp_icon_btn(ui, false, "Porta la sezione al punto (0;0)", "SpOrigine", include_bytes!("../../../assets/generica/SpOrigine.Image.png")).clicked() { state.porta_all_origine(); state.zoom_estensione(435.0, 342.0); }
                             });
@@ -240,6 +278,7 @@ pub fn show_generica_dialog(
 
                     ui.add_space(3.0);
 
+                    // Determina inizialmente le coordinate del baricentro sezione omogenea
                     // panel3: Area, Baricentro, Ja-Jb, Inclinazione assi locali, Beff - Leff
                     let incl_rad = if state.geo.area > 0.0 {
                         state.geo.alfa - std::f32::consts::FRAC_PI_2
@@ -286,6 +325,7 @@ pub fn show_generica_dialog(
                                                 state.ricalcola_geometria();
                                             } else if state.ctrlform == 21 {
                                                 let np = (state.gf.numpf.max(0) as usize).min(NMAXFRZ - 1);
+                                                // Comando INSERISCI FORZE - PuntoKeyDown
                                                 if !state.controlla_presenza_forza(state.xp, state.yp) {
                                                     state.gf.xpf[np] = state.xp;
                                                     state.gf.ypf[np] = state.yp;
@@ -326,6 +366,7 @@ pub fn show_generica_dialog(
                     ui.set_width(435.0);
                     let lfg = 435.0_f32;
                     let hfg = 342.0_f32;
+                    // Crea la limitazione ad una clip delimitata da una regione
                     let (resp, p) = ui.allocate_painter(Vec2::new(lfg, hfg), Sense::click_and_drag());
                     let ox = resp.rect.left();
                     let oy = resp.rect.top();
@@ -342,6 +383,8 @@ pub fn show_generica_dialog(
                     if state.grid {
                         let grid_col = Color32::from_rgb(225, 225, 225);
                         let mut xw = 10.0 * ((-state.xg * state.magn) / 10.0).floor();
+                        // Poi disegna le linee in orizzontale
+                        // Prima disegna le linee in verticale
                         let xfin = (lfg - state.xg) * state.magn;
                         while xw < xfin {
                             let sx = ox + state.xg + xw / state.magn;
@@ -362,6 +405,7 @@ pub fn show_generica_dialog(
                         let pts: Vec<Pos2> = (0..nv).map(|k| to_scr(state.gf.x[k], state.gf.y[k])).collect();
                         if nv >= 3 {
                             pc.add(Shape::Path(egui::epaint::PathShape {
+                                // Disegna i contorni che costituiscono la sezione
                                 points: pts,
                                 closed: true,
                                 fill: Color32::from_rgb(220, 254, 180),
@@ -421,6 +465,8 @@ pub fn show_generica_dialog(
                         pc.line_segment([Pos2::new(pf.x, pf.y - 5.0), Pos2::new(pf.x, pf.y + 5.0)], Stroke::new(1.0_f32, Color32::BLACK));
                         pc.circle_filled(pf, 3.0, if state.selezpf[k] { Color32::RED } else { Color32::BLACK });
                         if state.numv_vis {
+                            // Azzera prima tutti i carichi in tabella
+                            // Rende visibili le informazioni sulla finestra libera
                             pc.text(Pos2::new(pf.x - 6.0, pf.y - 12.0), Align2::RIGHT_TOP, format!("f{}", k + 1), FontId::proportional(9.5), Color32::BLUE);
                         }
                     }
@@ -502,6 +548,7 @@ pub fn show_generica_dialog(
                                     state.gf.numpf += 1;
                                     state.ins_punto_label = format!("Forza {}:", state.gf.numpf + 1);
                                 }
+                            // Controlla se la stringa ha soltanto la X (in tal caso non contiene il carattere "," oppure il carattere "<")
                             } else if (5..=9).contains(&state.ctrlform) {
                                 state.xp = wx_c;
                                 state.yp = wy_c;
@@ -562,12 +609,14 @@ pub fn show_generica_dialog(
                             let idx_f = state.selezpf.iter().position(|&b| b).unwrap_or(0);
                             ui.separator();
                             if ui.button("Inserisci combinazioni di carico statiche (SLU)").clicked() {
+                                // Con i relativi carichi statici
                                 state.soll_pf_dlg.soll = state.soll_stpf[idx_f];
                                 state.soll_pf_dlg.mode = 0;
                                 state.sub_dlg = SubDialogGenerica::Carichi { tipo: 0, npf: idx_f };
                                 ui.close_menu();
                             }
                             if ui.button("Inserisci combinazioni di carico sismiche (SLV/SLD)").clicked() {
+                                // ed i carichi sismici
                                 state.soll_pf_dlg.soll = state.soll_sipf[idx_f];
                                 state.soll_pf_dlg.mode = 1;
                                 state.sub_dlg = SubDialogGenerica::Carichi { tipo: 1, npf: idx_f };
@@ -606,6 +655,7 @@ pub fn show_generica_dialog(
                             state.nn = 0;
                         }
 
+                        // Sezione generale menù
                         if csharp_icon_btn(ui, false, "Zoom precedente", "SpZoomPrec", include_bytes!("../../../assets/generica/SpZoomPrec.Image.png")).clicked() && state.zp[0].magn > 0.0 {
                             state.xg = state.zp[0].xg;
                             state.yg = state.zp[0].yg;
@@ -637,7 +687,9 @@ pub fn show_generica_dialog(
                         ui.separator();
 
                         if csharp_icon_btn(ui, false, "Seleziona tutto", "SpSelez", include_bytes!("../../../assets/generica/SpSelez.Image.png")).clicked() {
+                            // Subito deseleziona il vertice
                             for k in 0..(state.gf.numv.max(0) as usize).min(100) { state.selez[k] = true; }
+                            // ed i punti di applicazione forza selezionati
                             for k in 0..(state.gf.numpf.max(0) as usize).min(NMAXFRZ) { state.selezpf[k] = true; }
                         }
 
@@ -668,12 +720,28 @@ pub fn show_generica_dialog(
                         state.ricalcola_geometria();
                         state.ctrlform = 0; state.ins_punto_vis = false; state.sub_dlg = SubDialogGenerica::None;
                     }
+                    // DISATTIVA QUALSIASI COMANDO
+                    // Comando COPIA FORZE SELEZIONATE - MouseDown
+                    // Comando INSERISCI FORZE SU LINEA - MouseDown
+                    // Comando INSERISCI FORZA - MouseDown
+                    // Comando CALCOLA DISTANZA - MouseDown
+                    // Comando MUOVE VERTICI SELEZIONATI - MouseDown
+                    // Comando SCALA CONTORNI - MouseDown
+                    // Comando SPECCHIA CONTORNI - MouseDown
+                    // Comando RUOTA CONTORNI - MouseDown
+                    // Comando AGGIUNGI VERTICE AL CONTORNO - MouseDown
+                    // Comando INSERISCI SEZIONE PREDEFINITA - MouseDown
+                    // Comando INSERISCI CONTORNO - MouseDown
+                    // Comando ZOOM FINESTRA - MouseDown
+                    // Click quando ctrlform = 1 chiude la finestra e seleziona i vertici all'interno
+                    // Se si preme la rotellina si attiva il pan
                     if ui.button(&crate::ui::language::tr("Annulla")).clicked() { state.ctrlform = 0; state.ins_punto_vis = false; state.sub_dlg = SubDialogGenerica::None; }
                 });
             });
         }
         SubDialogGenerica::SezCirc => {
             egui::Window::new("Sezione circolare").collapsible(false).resizable(false).show(ctx, |ui| {
+                // Inizializza le giuste unità di misura
                 ui.horizontal(|ui| { ui.label(format!("Raggio ({}):", dl)); ui.add(egui::DragValue::new(&mut state.sub_raggio).speed(1.0)); });
                 ui.horizontal(|ui| {
                     if ui.button("OK").clicked() {
@@ -704,6 +772,10 @@ pub fn show_generica_dialog(
                             state.gf.numv = 0; state.gf.x = [0.0; 100]; state.gf.y = [0.0; 100]; state.selez = [false; 100];
                         }
                         if state.sub_modo_entita == 1 || state.sub_modo_entita == 2 {
+                            // Infine cancella il contorno selezionato azzerando i dati
+                            // Evidenzia punti di applicazione forze
+                            // Se il click è su un punto di applicazione forza lo seleziona/deseleziona
+                            // UNDO già impostato nella funzione principale
                             state.gf.numpf = 0; state.gf.xpf = [0.0; NMAXFRZ]; state.gf.ypf = [0.0; NMAXFRZ]; state.selezpf = [false; NMAXFRZ];
                         }
                         state.ricalcola_geometria();
@@ -715,6 +787,9 @@ pub fn show_generica_dialog(
         }
         SubDialogGenerica::InsDelta { i, ip1 } => {
             egui::Window::new("Modifica spigolo").collapsible(false).resizable(false).show(ctx, |ui| {
+                // Scopo funzione : visualizza parte della sezione ingrandendola
+                // Implementazione: 26/01/2008 CAP 7.0.0.0
+                // Autore         : Francesco Coppola
                 ui.horizontal(|ui| { ui.label("DeltaX (cm):"); ui.add(egui::DragValue::new(&mut state.sub_dx).speed(1.0)); });
                 ui.horizontal(|ui| { ui.label("DeltaY (cm):"); ui.add(egui::DragValue::new(&mut state.sub_dy).speed(1.0)); });
                 ui.horizontal(|ui| {
@@ -762,6 +837,7 @@ pub fn show_generica_dialog(
             );
             if !open_c {
                 match tipo {
+                    // Compatta la struttura dati in modo da non avere righe con tutti 0
                     0 => state.soll_stpf[npf] = state.soll_pf_dlg.soll,
                     1 => state.soll_sipf[npf] = state.soll_pf_dlg.soll,
                     _ => state.soll_slepf[npf] = state.soll_pf_dlg.soll,

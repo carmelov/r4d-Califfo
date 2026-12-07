@@ -89,6 +89,7 @@ impl GenericaDialog {
         let rad = (diff * diff + jxy * jxy).sqrt();
         let ia = (avg + rad).max(0.0);
         let ib = (avg - rad).max(0.0);
+        // Calcola angolo tra i lati
         let alfa = if diff.abs() < 1e-12 && jxy.abs() < 1e-12 {
             0.0
         } else {
@@ -153,6 +154,9 @@ impl GenericaDialog {
         }
         let dx = (lfg - 24.0).max(10.0);
         let dy = (hfg - 24.0).max(10.0);
+        // Quindi sposta tutti i vertici, i trefoli, le armature
+        // Controlla che il mouse sia vicino alla retta
+        // Individua le massime e minime coordinate del rettangolo del lato
         self.magn = if (xmax - xmin) / dx > (ymax - ymin) / dy {
             (xmax - xmin) / dx
         } else {
@@ -255,7 +259,16 @@ impl GenericaDialog {
         }
     }
 
+    // finalx e finaly sono in coordinate video, perché altrimenti non si cancella bene la linea elastica
+    // origx, origy, finalx, finaly sono in coord video per zoom_wind
+    // Determina l'azimuth dell'asse di specchiatura
+    // Comando ZOOM FINESTRA - MouseMove
+    // Comando PAN - MouseMove
+    // Comando FINESTRA SELEZIONE ENTITA' - MouseMove
+    // Se invece il Click è su altra regione dello schermo attiva finestra di selezione
+    // Disegna i vertici dell'asse quando è attivo il comando "Specchia"
     pub fn specchiatura(&mut self, origx: f32, origy: f32, finalx: f32, finaly: f32) {
+        // Disegna i vertici estremi quando è attivo il comando "Inserisci forze su una linea"
         let x1 = (origx - self.xg) * self.magn;
         let y1 = (self.yg - origy) * self.magn;
         let x2 = (finalx - self.xg) * self.magn;
@@ -263,6 +276,7 @@ impl GenericaDialog {
         let azm = azimuth_segmento(x1, y1, x2, y2);
 
         for k in 0..(self.gf.numv.max(0) as usize).min(100) {
+            // Poi esegue l'operazione geometrica della specchiatura per i poligoni
             let mut azm1 = azimuth_segmento(x1, y1, self.gf.x[k], self.gf.y[k]);
             if azm1 < azm {
                 azm1 += 2.0 * std::f32::consts::PI;
@@ -273,6 +287,7 @@ impl GenericaDialog {
             self.gf.y[k] = y1 + dist * azmb.cos();
         }
         for k in 0..(self.gf.numpf.max(0) as usize).min(NMAXFRZ) {
+            // e per i punti di applicazione delle forze
             let mut azm1 = azimuth_segmento(x1, y1, self.gf.xpf[k], self.gf.ypf[k]);
             if azm1 < azm {
                 azm1 += 2.0 * std::f32::consts::PI;

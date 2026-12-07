@@ -19,6 +19,7 @@ pub enum DatiFondResult {
 /// Stato della finestra DatiFondDialog ("Dati per calcolo sollecitazioni")
 #[derive(Debug, Clone)]
 pub struct DatiFondDialog {
+    // Qui le routines se occorre salvare con il nome corretto e scegliendo se stampante, PDF o Word    <<<<========
     /// Peso specifico materiale fondazione (nell'unità di misura corrente unita[4])
     pub peso_f_txt: String,
     /// Spessore fondazione (nell'unità di misura corrente unita[0])
@@ -35,6 +36,8 @@ impl Default for DatiFondDialog {
             peso_f_txt: "0.000".to_string(),
             spess_txt: "0.000".to_string(),
             show_stampa_fisici: false,
+            // Linea di sottolineatura sotto titoli tabella
+            // Inserisci l'intestazione di pagina di default
             stampa_fisici: StampaFisiciDialog::with_title("Stampa dati fondazione generica e forze"),
             last_export_msg: String::new(),
         }
@@ -61,6 +64,7 @@ impl DatiFondDialog {
     pub fn calcola_sollecitazioni_globali(
         &self,
         project: &CaliffoProject,
+        // Calcola le caratteristiche geometriche della sezione
         geo_id: &CarattGeoIdeali,
     ) -> (Sollecitazioni, Sollecitazioni, Sollecitazioni) {
         let f0 = (project.unita[0].fattU as f64).max(1e-12);
@@ -74,8 +78,20 @@ impl DatiFondDialog {
 
         let numpf = (project.gf.numpf.max(0) as usize).min(project.soll_stpf.len());
         for k in 0..numpf {
+            // Determina le combinazioni globali statiche
+            // Riga finale
+            // Per prima cosa riga della tabella delle combinazioni statiche
+            // Stampa contemporaneamente tabella statica e sismica
             soll_st.numsoll = soll_st.numsoll.max(project.soll_stpf[k].numsoll);
+            // Ruota le combinazioni sismiche come la fondazione equivalente
+            // Determina le combinazioni globali sismiche
+            // Poi riga della tabella delle combinazioni sismiche
+            // Intestazione della tabella delle combinazioni sismiche
             soll_si.numsoll = soll_si.numsoll.max(project.soll_sipf[k].numsoll);
+            // Ruota le combinazioni di esercizio come la fondazione equivalente
+            // Determina le combinazioni globali di esercizio
+            // Quindi stampa tabella di esercizio
+            // Stampa combinazioni di carico statiche e sismiche per singolo punto di forza
             soll_sle.numsoll = soll_sle.numsoll.max(project.soll_slepf[k].numsoll);
         }
 
@@ -121,6 +137,7 @@ impl DatiFondDialog {
         componi(&mut soll_si, &project.soll_sipf);
         componi(&mut soll_sle, &project.soll_slepf);
 
+        // Ruota le combinazioni statiche come la fondazione equivalente
         // Ruota le combinazioni secondo gli assi principali della fondazione (alfa - pi/2)
         let ang = (geo_id.alfa as f64) - std::f64::consts::FRAC_PI_2;
         let (s, c) = ang.sin_cos();
@@ -141,6 +158,9 @@ impl DatiFondDialog {
         ruota(&mut soll_si);
         ruota(&mut soll_sle);
 
+        // E per finire stampa le sollecitazioni globali ruotate secondo gli assi principali della fondazione
+        // Continua con la stampa della tabella delle composizioni di tutte le singole combinazioni
+        // Determina il numero sollecitazioni globali
         (soll_st, soll_si, soll_sle)
     }
 
@@ -224,6 +244,7 @@ pub fn show_dati_fond_dialog(
                 .show(ui, |ui| {
                     ui.set_min_width(305.0);
                     ui.label(
+                        // Stampa punti di applicazione forze
                         egui::RichText::new("Con questo dato è possibile determinare il peso complessivo della fondazione. Inoltre, visto che i carichi dei punti di applicazione forza sono applicati all'estradosso della fondazione è possibile incrementare i momenti flettenti all'intradosso della fondazione considerando anche il 'trasporto' dei tagli.")
                             .small()
                             .color(maroon),
@@ -263,6 +284,9 @@ pub fn show_dati_fond_dialog(
                     if !state.stampa_fisici.didasc.trim().is_empty() {
                         out.push_str(&format!("{}\n\n", state.stampa_fisici.didasc.trim()));
                     }
+                    // Stampa la tabella delle caratteristiche geometriche della sezione
+                    // INIZIA STAMPA NUMERICA
+                    // Stampa geometria poligoni
                     out.push_str("=== TABELLA COORDINATE POLIGONO FONDAZIONE ===\n");
                     let u0 = &project.unita[0];
                     let d0 = u0.digit.max(0) as usize;
