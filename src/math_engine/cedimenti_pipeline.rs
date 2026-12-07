@@ -15,6 +15,18 @@ use std::f64::consts::PI;
 // FUNZIONI DI CEDIMENTO
 // ==========================================
 
+// -------------------------------------------------------------------------------------
+// Scopo funzione   : Calcola i cedimenti elastici immediati con il metodo di Fox (1948)
+//                    Terreno idealizzato come semispazio elastico indefinito
+// Parametri formali: B,L dimensioni (efficaci) fondazione
+//                    D profondità di imposta fondazione , q=pressione litostatica a D
+//                    E modulo di Young terreno, v coefficiente Poisson
+// Implementazione  : 22/07/2014
+// Autore           : Giuseppe De Mauro
+// Ultima modifica  : 22/07/2014
+// Motivazione      : Tradotta da VBA in C
+// Autore           : Francesco Coppola
+// -------------------------------------------------------------------------------------
 pub fn Fox(B: f64, L: f64, D: f64, q: f64, E: f64, v: f64) -> f64 {
     let r4 = (B * B + L * L).sqrt();
     let Y1 = B * ((r4 + L) / B).ln() + L * ((r4 + B) / L).ln() - (r4.powi(3) - B.powi(3) - L.powi(3)) / (3.0 * B * L);
@@ -59,6 +71,7 @@ pub fn Steinbrenner(B: f64, L: f64, H: f64, v: f64) -> f64 {
     F1 + (1.0 - 2.0 * v) / (1.0 - v) * F2
 }
 
+//---------------------------------------------------------------------------
 pub fn CedimentoBowles(B: f64, L: f64, H: f64, qpress: f64, Es: f64, v: f64, Hfond: f64) -> f64 {
     let cedim_fox_piano_posa = Fox(B, L, Hfond, qpress, Es, v);
     let cedim_fox_piano_campagna = Fox(B, L, 0.0, qpress, Es, v);
@@ -200,6 +213,7 @@ pub fn stratigrafia_vera(str: &Strati, drenata: bool, pfalda: f64) -> Strati {
     str_v
 }
 
+//---------------------------------------------------------------------------
 // ---------------------------------------------------------------------------
 // Scopo funzione   : Determina B,L,D per la fondazione in base ai carichi
 // Parametri formali: inp = input parziale (con teoria, sisma, trsisma già impostati)
@@ -331,6 +345,7 @@ pub fn definisci_prof(
     varmultB / Bfond
 }
 
+//---------------------------------------------------------------------------
 // ---------------------------------------------------------------------------
 // Scopo funzione   : Determina fi del terreno sotto la fondazione (eventualmente stratificato)
 //                    Calcola lo strato equivalente per profondità prof_infl
@@ -467,6 +482,7 @@ pub fn determina_gammafi(
     inp
 }
 
+//---------------------------------------------------------------------------
 // ---------------------------------------------------------------------------
 // Scopo funzione   : Calcola la pressione litostatica a profondità z
 // Parametri formali: z = profondità, sigma0 = sovraccarico, drenata = flag

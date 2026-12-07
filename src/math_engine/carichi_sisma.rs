@@ -7,6 +7,7 @@ use std::f64::consts::PI;
 // FATTORI DI INCLINAZIONE CARICHI: Ic, Iq, Iy
 // ==========================================
 
+// Fattore correttivo di inclinazione dei carichi
 pub fn Ic(Bv: f64, Lv: f64, Be: f64, Le: f64, C: f64, fi: f64, Vx: f64, Vy: f64, N: f64, teoria: i32, ctx: &CalcContext) -> f64 {
     let V = (Vx * Vx + Vy * Vy).sqrt();
 
@@ -136,6 +137,7 @@ pub fn Ic(Bv: f64, Lv: f64, Be: f64, Le: f64, C: f64, fi: f64, Vx: f64, Vy: f64,
     }
 }
 
+// Fattore correttivo di inclinazione dei carichi
 pub fn Iq(Bv: f64, Lv: f64, Be: f64, Le: f64, C: f64, fi: f64, Vx: f64, Vy: f64, N: f64, teoria: i32, ctx: &CalcContext) -> f64 {
     let V = (Vx * Vx + Vy * Vy).sqrt();
 
@@ -292,6 +294,7 @@ pub fn Iq(Bv: f64, Lv: f64, Be: f64, Le: f64, C: f64, fi: f64, Vx: f64, Vy: f64,
     }
 }
 
+// Fattore correttivo di inclinazione dei carichi
 pub fn Iy(Bv: f64, Lv: f64, Be: f64, Le: f64, C: f64, fi: f64, Vx: f64, Vy: f64, N: f64, eta: f64, teoria: i32, ctx: &CalcContext) -> f64 {
     let V = (Vx * Vx + Vy * Vy).sqrt();
 
@@ -460,6 +463,7 @@ pub fn Iy(Bv: f64, Lv: f64, Be: f64, Le: f64, C: f64, fi: f64, Vx: f64, Vy: f64,
 // FATTORI SISMICI: Ec, Eq, Ey
 // ==========================================
 
+// Fattore correttivo per sisma
 pub fn Ec(Bv: f64, Be: f64, D: f64, gamma: f64, fi: f64, C: f64, kh: f64, kv: f64, khi: f64, N: f64, Mx: f64, teoria: i32, sisma: i32, trsisma: i32) -> f64 {
     if sisma == 0 || fi == 0.0 {
         return 1.0;
@@ -494,6 +498,7 @@ pub fn Ec(Bv: f64, Be: f64, D: f64, gamma: f64, fi: f64, C: f64, kh: f64, kv: f6
     }
 }
 
+// Fattore correttivo per sisma
 pub fn Eq(Bv: f64, fi: f64, kh: f64, kv: f64, khi: f64, N: f64, Mx: f64, teoria: i32, sisma: i32, trsisma: i32) -> f64 {
     if sisma == 0 || fi == 0.0 {
         return 1.0;
@@ -529,6 +534,7 @@ pub fn Eq(Bv: f64, fi: f64, kh: f64, kv: f64, khi: f64, N: f64, Mx: f64, teoria:
     }
 }
 
+// Fattore correttivo per sisma
 pub fn Ey(Bv: f64, fi: f64, kh: f64, kv: f64, khi: f64, N: f64, Mx: f64, teoria: i32, ennegamma: i32, sisma: i32, trsisma: i32, ctx: &CalcContext) -> f64 {
     if sisma == 0 || fi == 0.0 {
         return 1.0;
@@ -1002,6 +1008,7 @@ pub fn IyL(Be: f64, Le: f64, C: f64, fi: f64, Vx: f64, N: f64) -> f64 {
 // ==========================================
 
 
+//---------------------------------------------------------------------------
 // ---- Qlim() (ramo B1/Brinch70 + assemblaggio finale, righe ~2096-2120) ----
 pub fn Qlim(qinp: &QLimiteInput, ctx: &CalcContext) -> QlimOutput {
     let b1: f64;
