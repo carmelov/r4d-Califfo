@@ -2,7 +2,7 @@ use eframe::egui;
 use std::sync::mpsc::{self, Receiver};
 use std::thread;
 
-pub const CURRENT_VERSION: &str = "1.8.6.0";
+pub const CURRENT_VERSION: &str = "1.8.7";
 const REPO_OWNER: &str = "carmelov";
 const REPO_NAME: &str = "r4d-Califfo";
 

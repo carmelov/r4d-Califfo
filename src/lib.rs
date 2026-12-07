@@ -87,7 +87,7 @@ mod tests {
         inp.C = 20.0;
         inp.N = 1000.0;
 
-        let qlim_val = math_engine::Qlim(&inp, &ctx);
+        let qlim_val = math_engine::Qlim(&inp, &ctx).qult;
         assert!(qlim_val > 0.0, "Qlim Terzaghi: {}", qlim_val);
     }
 
@@ -150,7 +150,7 @@ mod tests {
         inp.Mx = 0.0;
         inp.My = 0.0;
 
-        let qlim_val = math_engine::Qlim(&inp, &ctx);
+        let qlim_val = math_engine::Qlim(&inp, &ctx).qult;
     
         // qult atteso: 888.48 kPa = 8.8848 daN/cm²
         let qult_ref = 8.8848;
@@ -190,7 +190,7 @@ mod tests {
         
         // Calcola Qlim con il motore Rust
         let ctx = math_engine::CalcContext::default();
-        let qlim = math_engine::Qlim(&inp, &ctx);
+        let qlim = math_engine::Qlim(&inp, &ctx).qult;
         
         // Valori di riferimento da CALIFFO 1.8.6.0 C# per Val-TRZ_1a_DR.clf
         // (fondazione nastriforme, Terzaghi, drenata, fi=25°, c=0.2 daN/cm², γ=0.0018 daN/cm³)
@@ -202,7 +202,7 @@ mod tests {
         println!("Teoria: Terzaghi (drenata)");
         println!("Bfond={} cm, Lfond={} cm, Hfond={} cm", project.gf.Bfond, project.gf.Lfond, project.gf.Hfond);
         println!("gamman[0]={} daN/cm³, fi[0]={}°, c[0]={} daN/cm²", 
-                project.gf.str.gamman[0], project.gf.str.fi[0], project.gf.str.c[0]);
+                project.gf.str.gamman[0], project.gf.str.fi[0], project.gf.str.C[0]);
         println!("qult calcolato (Rust): {} daN/cm²", qlim);
         println!("qult atteso (C#):      {} daN/cm²", qult_ref);
         println!("Differenza:            {} daN/cm²", (qlim - qult_ref).abs());
