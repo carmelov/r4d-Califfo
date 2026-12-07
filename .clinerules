@@ -1,9 +1,9 @@
 # r4d-Califfo — Rust & egui Project Rules for Cline
 
 ## 0. Context Window & Large File Discipline (CRITICAL)
-- NEVER read, list, search, or modify anything inside the `"A-Da Fare"` folder or any `*.Designer.cs` file.
+- NEVER read, list, search, or modify anything inside `"A-DaFare"`, `"per sito"`, or any `*.Designer.cs` file.
 - NEVER read `src/ui/help_data.rs` (155 KB static data) unless explicitly instructed to edit a specific line range.
-- NEVER call `read_file` on any file larger than 400 lines (such as `src/ui/app.rs`) without specifying `start_line` and `end_line`.
+- NEVER call `read_file` on any file larger than 400 lines without specifying `start_line` and `end_line`.
 - Always read large files in chunks of max 300–400 lines at a time, or use `search_files` / `list_code_definition_names` first to locate specific functions and line numbers.
 - NEVER read or search inside `target/`, `Cargo.lock`, binary files, or scratch folders/files (e.g., `scambio.txt`).
 - NEVER run `cargo build` or `cargo run` to verify compilation; they waste time and flood the context window.
@@ -12,9 +12,9 @@
 
 ## 1. Geotechnical Formulas & Theoretical Fidelity (NON-NEGOTIABLE)
 - NEVER invent, approximate, or search the internet for geotechnical/engineering formulas, coefficients, or calculation methods.
-- All mathematical and geotechnical logic MUST strictly adhere to the original C# implementation and the official theoretical manual distributed with the project: `Califfo - Manuale teorico 2020.03.28.PDF`.
-- Whenever touching calculation routines (e.g., `math_engine.rs`, bearing capacity, settlements, failure surfaces), verify results against the reference test cases in the `"Esempi validazione"` folder, following `Manuale di validazione 2015.02.12 + segnalibri.pdf`.
-- Preserve 100% compatibility with existing input/output file formats (`.clf` and related project files) and report exports (PDF / DOCX).
+- All mathematical and geotechnical logic MUST strictly adhere to the original C# implementation (`/Users/carmeloviavattene/development/CS4D/Califfo`) and the official theoretical manual distributed with the project: `Califfo - Manuale teorico 2020.03.28.PDF`.
+- Whenever touching calculation routines (`src/math_engine/` — bearing capacity, settlements, failure surfaces), verify results with `cargo test` and against the reference test cases in `"Esempi validazione"`, following `Manuale di validazione 2015.02.12 + segnalibri.pdf`.
+- Preserve 100% compatibility with existing input/output file formats (`.clf` and related project files) and report exports (DOC / PDF / Printer on both macOS and Windows).
 
 ## 2. Fidelity to Original C# UI, Drawings & Legacy Attribution
 - Replicate the look, feel, workflow, dialogs, and visual conventions of the original Visual C# version as closely as possible.
@@ -26,17 +26,17 @@
 
 ## 3. Code Commenting Style
 - Always comment new or refactored Rust code thoroughly, preserving the clear, explanatory Italian/technical commenting style of the original `.cs` source files.
-- Document physical meaning of variables, units of measurement (e.g., kN, m, kPa, degrees), manual references, and geometric steps inside drawing/calculation functions.
+- When syncing or adding comments from `.cs` files, place historical C# comments **above** any existing Rust comments without deleting or overwriting existing comments.
+- Document physical meaning of variables, units of measurement (e.g., cm, kN, daN, daN/cm², degrees), manual references, and geometric steps inside drawing/calculation functions.
 
 ## 4. Cargo & Dependency Management
 - Check `Cargo.toml` BEFORE writing code to verify exact versions of `egui`, `eframe`, and installed crates. Do NOT guess APIs from other `egui` versions.
 - Do NOT add new dependencies to `Cargo.toml` without asking first.
 
 ## 5. egui Immediate-Mode & Rust Architecture
-- Respect `egui`'s immediate-mode paradigm: UI layout and rendering run every frame inside `eframe::App::update`.
-- NEVER perform blocking I/O, file dialogs, PDF/DOCX generation, or heavy calculations inside `update()`; offload them to background threads and communicate via channels, calling `ctx.request_repaint()` when done.
+- Respect `egui`'s immediate-mode paradigm: UI layout and rendering run every frame inside `eframe::App::update` (`src/ui/app/update.rs`).
+- Keep UI modules modular and focused (`src/ui/app/`, `src/ui/generica/`, `src/ui/*.rs`) so individual files remain compact and easy to navigate.
+- Preserve existing cross-platform (`#[cfg(target_os = "macos")]` / `#[cfg(target_os = "windows")]`) file dialog and printing patterns without unnecessary architectural rewrites.
 - Keep widget IDs deterministic (`ui.push_id(...)` or `egui::Id::new(...)`) inside loops or dynamic dialogs to avoid state collisions.
-- Separate application state (`struct AppState`) from UI panels and dialogs (`fn show(&mut self, ui: &mut egui::Ui)`).
-- Keep UI modules small and focused (e.g., `src/ui/dialogs/...`, `src/ui/drawing/...`) so every file stays under ~300–400 lines.
 - Plan borrow scopes carefully before passing `&mut self` into nested `egui` closures to avoid `E0499` double mutable borrows.
-- Avoid `.unwrap()` and `.expect()` in UI handlers; handle errors gracefully and show clear feedback to the user.
+- Avoid `.unwrap()` and `.expect()` in UI handlers; handle errors gracefully and show clear feedback in `status_msg`.
