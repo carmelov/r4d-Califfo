@@ -10,7 +10,7 @@ impl eframe::App for CaliffoApp {
                 .and_then(|s| s.to_str())
                 .unwrap_or(self.current_file.as_str())
         };
-        ctx.send_viewport_cmd(egui::ViewportCommand::Title(format!("CALIFFO 1.8.8 - [{}]", nome_finestra)));
+        ctx.send_viewport_cmd(egui::ViewportCommand::Title(format!("CALIFFO 1.8.9 - [{}]", nome_finestra)));
 
         self.updater.poll();
         ctx.set_zoom_factor(self.ui_zoom);
@@ -571,54 +571,34 @@ impl eframe::App for CaliffoApp {
                                 }
                                 #[cfg(target_os = "windows")]
                                 {
-                                    let tmp_dir = std::env::temp_dir();
-                                    let tmp_rtf = tmp_dir.join("califfo_report.rtf");
-                                    let _ = std::fs::write(&tmp_rtf, &rtf);
-                                    let rtf_esc = tmp_rtf.to_string_lossy().replace("'", "''");
-                                    let pdf_esc = path.to_string_lossy().replace("'", "''");
-
-                                    // 1) Prova conversione tramite Microsoft Word COM (wdFormatPDF = 17)
-                                    let ps_script = format!(
-                                        "$ErrorActionPreference = 'Stop';                                          $w = New-Object -ComObject Word.Application;                                          $w.Visible = $false;                                          $d = $w.Documents.Open('{}', $false, $true);                                          $d.SaveAs([ref]'{}', [ref]17);                                          $d.Close($false);                                          $w.Quit()",
-                                        rtf_esc, pdf_esc
-                                    );
-                                    let ok_word = std::process::Command::new("powershell")
-                                        .args(["-NoProfile", "-WindowStyle", "Hidden", "-Command", &ps_script])
-                                        .status()
-                                        .map(|s| s.success())
-                                        .unwrap_or(false)
-                                        && path.exists();
-
-                                    // 2) Fallback: LibreOffice headless
-                                    let ok_lo = if !ok_word {
-                                        let lo_ok = std::process::Command::new("soffice")
-                                            .args(["--headless", "--convert-to", "pdf", "--outdir", tmp_dir.to_str().unwrap_or("."), tmp_rtf.to_str().unwrap_or("")])
-                                            .status()
-                                            .map(|s| s.success())
-                                            .unwrap_or(false);
-                                        let gen_pdf = tmp_dir.join("califfo_report.pdf");
-                                        if lo_ok && gen_pdf.exists() {
-                                            std::fs::copy(&gen_pdf, &path).is_ok()
-                                        } else {
-                                            false
+                                    use std::os::windows::process::CommandExt;
+                                    let tmp_html = std::env::temp_dir().join("califfo_report.html");
+                                    let _ = std::fs::write(&tmp_html, crate::ui::stampa::rtf_to_html_stampa(&rtf));
+                                    let html_url = format!("file:///{}", tmp_html.to_string_lossy().replace('\\', "/"));
+                                    let pf = std::env::var("ProgramFiles").unwrap_or_else(|_| r"C:\Program Files".into());
+                                    let pf86 = std::env::var("ProgramFiles(x86)").unwrap_or_else(|_| r"C:\Program Files (x86)".into());
+                                    let loc = std::env::var("LOCALAPPDATA").unwrap_or_default();
+                                    let browsers = [
+                                        format!(r"{}\Microsoft\Edge\Application\msedge.exe", pf86),
+                                        format!(r"{}\Microsoft\Edge\Application\msedge.exe", pf),
+                                        format!(r"{}\Microsoft\Edge\Application\msedge.exe", loc),
+                                        format!(r"{}\Google\Chrome\Application\chrome.exe", pf),
+                                        format!(r"{}\Google\Chrome\Application\chrome.exe", pf86),
+                                    ];
+                                    let _ = std::fs::remove_file(&path);
+                                    let mut ok_pdf = false;
+                                    for br in &browsers {
+                                        if std::path::Path::new(br).exists() {
+                                            let st = std::process::Command::new(br).creation_flags(0x08000000)
+                                                .args(["--headless", "--disable-gpu", "--no-pdf-header-footer", &format!("--print-to-pdf={}", path.to_string_lossy()), &html_url])
+                                                .status().map(|s| s.success()).unwrap_or(false);
+                                            if st && path.exists() { ok_pdf = true; break; }
                                         }
+                                    }
+                                    if ok_pdf {
+                                        let _ = std::process::Command::new("cmd").creation_flags(0x08000000).args(["/C", "start", "", path.to_str().unwrap_or("")]).spawn();
                                     } else {
-                                        true
-                                    };
-
-                                    if ok_lo && path.exists() {
-                                        let _ = std::process::Command::new("cmd")
-                                            .args(["/C", "start", "", path.to_str().unwrap_or("")])
-                                            .spawn();
-                                        self.status_msg = format!("PDF generato: {}", path.display());
-                                    } else {
-                                        // 3) Fallback finale: salva come .doc se ne' Word ne' LibreOffice sono installati
-                                        let fallback_doc = path.with_extension("doc");
-                                        let _ = std::fs::write(&fallback_doc, &rtf);
-                                        let _ = std::process::Command::new("cmd")
-                                            .args(["/C", "start", "", fallback_doc.to_str().unwrap_or("")])
-                                            .spawn();
-                                        self.status_msg = "PDF diretto non disponibile (richiede Word o LibreOffice): aperto come .doc".to_string();
+                                        let _ = std::process::Command::new("cmd").creation_flags(0x08000000).args(["/C", "start", "", tmp_html.to_str().unwrap_or("")]).spawn();
                                     }
                                 }
                             }
@@ -627,22 +607,16 @@ impl eframe::App for CaliffoApp {
                             let tmp_rtf = std::env::temp_dir().join("califfo_print.rtf");
                             let _ = std::fs::write(&tmp_rtf, &rtf);
                             #[cfg(target_os = "macos")]
-                            {
-                                let _ = std::process::Command::new("open").args(["-a", "Preview", tmp_rtf.to_str().unwrap_or("")]).spawn();
-                            }
+                            { let _ = std::process::Command::new("open").args(["-a", "Preview", tmp_rtf.to_str().unwrap_or("")]).spawn(); }
                             #[cfg(target_os = "windows")]
                             {
-                                let rtf_esc = tmp_rtf.to_string_lossy().replace("'", "''");
-                                let ps_print = format!("Start-Process -FilePath '{}' -Verb Print", rtf_esc);
-                                let printed = std::process::Command::new("powershell")
-                                    .args(["-NoProfile", "-WindowStyle", "Hidden", "-Command", &ps_print])
-                                    .status()
-                                    .map(|s| s.success())
-                                    .unwrap_or(false);
-                                if !printed {
-                                    let _ = std::process::Command::new("cmd")
-                                        .args(["/C", "start", "", tmp_rtf.to_str().unwrap_or("")])
-                                        .spawn();
+                                use std::os::windows::process::CommandExt;
+                                let ok_w = std::process::Command::new("write.exe").creation_flags(0x08000000).args(["/p", tmp_rtf.to_str().unwrap_or("")]).status().map(|s| s.success()).unwrap_or(false);
+                                if !ok_w {
+                                    let tmp_html = std::env::temp_dir().join("califfo_print.html");
+                                    let html = crate::ui::stampa::rtf_to_html_stampa(&rtf).replace("</body>", "<script>window.onload=function(){window.print();};</script></body>");
+                                    let _ = std::fs::write(&tmp_html, &html);
+                                    let _ = std::process::Command::new("cmd").creation_flags(0x08000000).args(["/C", "start", "", tmp_html.to_str().unwrap_or("")]).spawn();
                                 }
                             }
                         }
@@ -690,7 +664,7 @@ impl eframe::App for CaliffoApp {
 
         if self.show_info_window {
             let mut open = self.show_info_window;
-            crate::ui::info::show_info_dialog(ctx, &mut open, "1.8.8", "Dicembre 2026");
+            crate::ui::info::show_info_dialog(ctx, &mut open, "1.8.9", "Dicembre 2026");
             self.show_info_window = open;
         }
 

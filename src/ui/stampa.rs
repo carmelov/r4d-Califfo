@@ -260,7 +260,7 @@ pub fn genera_tabulato_rtf(
     nome_file: &str,
 ) -> String {
     let eng = opts.lingua == LinguaTabulato::Inglese;
-    let mut doc = RtfDoc::new("CALIFFO 1.8.8", nome_file);
+    let mut doc = RtfDoc::new("CALIFFO 1.8.9", nome_file);
 
     let (u0_f, u0_d, u0_dig) = (project.unita[0].fattU as f64, &project.unita[0].descr, project.unita[0].digit.max(0) as usize);
     let (u1_f, u1_d, u1_dig) = (project.unita[1].fattU as f64, &project.unita[1].descr, project.unita[1].digit.max(0) as usize);
@@ -895,4 +895,63 @@ fn render_pianta_rtf(project: &CaliffoProject, inp: &QLimiteInput) -> String {
     c.draw_text(w - 36, cy + 24, "Vy=Vb", green);
     c.draw_text(w - 14, cy + 3, "X", green);
     c.to_rtf_pict()
+}
+
+pub fn rtf_to_html_stampa(rtf: &str) -> String {
+    let map_sym = |c: char| match c {
+        'f' | 'j' => 'φ', 'g' => 'γ', 'd' => 'δ', 'b' => 'β',
+        'y' => 'ψ', 'p' => 'π', 'D' => 'Δ', 's' => 'σ', 't' => 'τ',
+        'a' => 'α', 'e' => 'ε', 'l' => 'λ', 'm' => 'μ', 'r' => 'ρ',
+        'w' => 'ω', 'S' => 'Σ', 'W' => 'Ω', other => other,
+    };
+    let hesc = |s: &str| s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
+
+    let body_start = rtf.find("\\pard\\plain").unwrap_or(0);
+    let body = rtf[body_start..].trim_end_matches("\\par}");
+
+    let mut html_body = String::new();
+    for raw_line in body.lines() {
+        if raw_line.contains("\\brdrb\\brdrs") {
+            html_body.push_str("<hr style='border:none;border-top:1px solid #888;margin:5px 0'>\n");
+            continue;
+        }
+        let is_title = raw_line.contains("\\cbpat1\\f1");
+        let is_page = raw_line.contains("\\page");
+        let mut line = raw_line.to_string();
+        if line.starts_with("\\pard\\plain") {
+            if let Some(sp) = line.find(' ') { line = line[sp + 1..].to_string(); }
+        }
+        line = line.replace("\\par\\page\\pard\\plain\\f0\\fs16 ", "")
+            .replace("\\cf3\\par", "").replace("\\par", "")
+            .replace("\\tab ", "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;");
+
+        let mut out = String::new();
+        let mut k = 0;
+        while k < line.len() {
+            let rem = &line[k..];
+            if let Some((tag_open, tag_close, off, sym)) = [
+                ("{\\b\\sub ", "</b></sub>", 8, false),
+                ("{\\b ", "</b>", 4, false),
+                ("{\\sub ", "</sub>", 6, false),
+                ("{\\super ", "</sup>", 8, false),
+                ("{\\f2\\sub ", "</sub>", 9, true),
+                ("{\\f2\\super ", "</sup>", 11, true),
+                ("{\\f2 ", "", 5, true),
+            ].iter().find_map(|&(p, cl, o, s)| rem.starts_with(p).then_some((p.replace("{\\b\\sub ", "<b><sub>").replace("{\\b ", "<b>").replace("{\\sub ", "<sub>").replace("{\\super ", "<sup>").replace("{\\f2\\sub ", "<sub>").replace("{\\f2\\super ", "<sup>").replace("{\\f2 ", ""), cl, o, s))) {
+                if let Some(end) = rem[off..].find('}') {
+                    let inner: String = if sym { rem[off..off + end].chars().map(map_sym).collect() } else { rem[off..off + end].to_string() };
+                    out.push_str(&format!("{}{}{}", tag_open, hesc(&inner), tag_close));
+                    k += off + end + 1;
+                    continue;
+                }
+            }
+            let ch = rem.chars().next().unwrap();
+            out.push_str(&hesc(&ch.to_string()));
+            k += ch.len_utf8();
+        }
+        if is_page { html_body.push_str("<div style='page-break-before:always'></div>\n"); }
+        else if is_title { html_body.push_str(&format!("<div style='background:#808080;color:#fff;font-weight:bold;padding:3px 6px;margin:8px 0 4px 0;-webkit-print-color-adjust:exact;print-color-adjust:exact'>{}</div>\n", out)); }
+        else { html_body.push_str(&format!("<div style='white-space:pre-wrap;margin:1px 0'>{}</div>\n", out)); }
+    }
+    format!("<!DOCTYPE html><html><head><meta charset='utf-8'><style>@page{{size:A4 portrait;margin:16mm 15mm}}body{{font-family:Arial,sans-serif;font-size:8.5pt;line-height:1.32}}</style></head><body>{}</body></html>", html_body)
 }
