@@ -13,16 +13,15 @@ def run(cmd):
 
 def get_current_version():
     txt = open("src/updater.rs", encoding="utf-8").read()
-    m = re.search(r'CURRENT_VERSION:\s*&str\s*=\s*"(\d+\.\d+\.\d+\.\d+)"', txt)
+    m = re.search(r'CURRENT_VERSION:\s*&str\s*=\s*"(\d+\.\d+\.\d+)"', txt)
     if not m:
         raise RuntimeError("Impossibile trovare CURRENT_VERSION in src/updater.rs")
     return m.group(1)
 
 def bump_version(ver):
-    parts = [int(x) for x in ver.split(".")]
-    # Incrementa il terzo numero: es. 1.8.1.0 -> 1.8.2.0
+    parts = [int(x) for x in ver.split(".")][:3]
+    # Incrementa il terzo numero: es. 1.8.6 -> 1.8.7
     parts[2] += 1
-    parts[3] = 0
     return ".".join(str(x) for x in parts)
 
 def update_files(old_ver, new_ver):
