@@ -1,6 +1,7 @@
 # r4d-Califfo — Rust & egui Project Rules for Cline
 
 ## 0. Context Window & Large File Discipline (CRITICAL)
+- NEVER read, list, search, or modify anything inside the `"A-Da Fare"` folder or any `*.Designer.cs` file.
 - NEVER read `src/ui/help_data.rs` (155 KB static data) unless explicitly instructed to edit a specific line range.
 - NEVER call `read_file` on any file larger than 400 lines (such as `src/ui/app.rs`) without specifying `start_line` and `end_line`.
 - Always read large files in chunks of max 300–400 lines at a time, or use `search_files` / `list_code_definition_names` first to locate specific functions and line numbers.
