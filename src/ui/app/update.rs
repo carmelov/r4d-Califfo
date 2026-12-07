@@ -255,8 +255,7 @@ impl eframe::App for CaliffoApp {
                 let lbl_tr = if !self.calc_ctx.solltrsisma { "Vx, My sisma (teorie globali): SI" } else { "Vx, My sisma (teorie globali): NO" };
                 box_st(ui, lbl_d); box_st(ui, lbl_s); box_st(ui, lbl_tr);
                 box_st(ui, if self.project.gf.manG.manual { "Mod. taglio G utente" } else { "Mod. taglio G automatico" });
-                if !self.current_file.is_empty() { ui.label(egui::RichText::new(format!("[{}]", self.current_file)).small()); }
-                else if !self.status_msg.is_empty() { ui.label(egui::RichText::new(&self.status_msg).small().color(califfo_colors::FORMULA_NAVY)); }
+                // Disegna prima lo Zoom a destra così resta sempre visibile anche con percorsi file molto lunghi
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     for &(z, lbl) in &[(1.30_f32, "130%"), (1.15_f32, "115%"), (1.0_f32, "100%")] {
                         let sel = (self.ui_zoom - z).abs() < 0.01;
@@ -265,6 +264,30 @@ impl eframe::App for CaliffoApp {
                         }
                     }
                     ui.label(egui::RichText::new("Zoom:").small());
+
+                    // Fascia centrale a larghezza vincolata con scorrimento orizzontale e tooltip completo
+                    let avail = (ui.available_width() - 8.0).max(40.0);
+                    ui.allocate_ui_with_layout(
+                        egui::vec2(avail, ui.available_height()),
+                        egui::Layout::left_to_right(egui::Align::Center),
+
+                        |ui| {
+                            egui::ScrollArea::horizontal()
+                                .id_salt("status_path_scroll")
+                                .max_width(avail)
+                                .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::VisibleWhenNeeded)
+                                .show(ui, |ui| {
+                                    if !self.current_file.is_empty() {
+                                        let path_txt = format!("[{}]", self.current_file);
+                                        ui.add(egui::Label::new(egui::RichText::new(&path_txt).small()).extend())
+                                            .on_hover_text(&self.current_file);
+                                    } else if !self.status_msg.is_empty() {
+                                        ui.add(egui::Label::new(egui::RichText::new(&self.status_msg).small().color(califfo_colors::FORMULA_NAVY)).extend())
+                                            .on_hover_text(&self.status_msg);
+                                    }
+                                });
+                        },
+                    );
                 });
             });
         });
