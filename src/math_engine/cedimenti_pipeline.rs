@@ -72,9 +72,19 @@ pub fn Steinbrenner(B: f64, L: f64, H: f64, v: f64) -> f64 {
 }
 
 //---------------------------------------------------------------------------
-pub fn CedimentoBowles(B: f64, L: f64, H: f64, qpress: f64, Es: f64, v: f64, Hfond: f64) -> f64 {
-    let cedim_fox_piano_posa = Fox(B, L, Hfond, qpress, Es, v);
-    let cedim_fox_piano_campagna = Fox(B, L, 0.0, qpress, Es, v);
+pub fn CedimentoBowlesConIf(
+    B_sub: f64,
+    L_sub: f64,
+    B_tot: f64,
+    L_tot: f64,
+    H: f64,
+    qpress: f64,
+    Es: f64,
+    v: f64,
+    Hfond: f64,
+) -> f64 {
+    let cedim_fox_piano_posa = Fox(B_tot, L_tot, Hfond, qpress, Es, v);
+    let cedim_fox_piano_campagna = Fox(B_tot, L_tot, 0.0, qpress, Es, v);
     let cedim_fox_piano_campagna = if cedim_fox_piano_campagna == 0.0 {
         1.0
     } else {
@@ -82,9 +92,13 @@ pub fn CedimentoBowles(B: f64, L: f64, H: f64, qpress: f64, Es: f64, v: f64, Hfo
     };
 
     let ifox = cedim_fox_piano_posa / cedim_fox_piano_campagna;
-    let isteinbrenner = Steinbrenner(B, L, H, v);
+    let isteinbrenner = Steinbrenner(B_sub, L_sub, H, v);
 
-    qpress * B * (1.0 - v * v) / Es * isteinbrenner * ifox
+    qpress * B_sub * (1.0 - v * v) / Es * isteinbrenner * ifox
+}
+
+pub fn CedimentoBowles(B: f64, L: f64, H: f64, qpress: f64, Es: f64, v: f64, Hfond: f64) -> f64 {
+    CedimentoBowlesConIf(B, L, B, L, H, qpress, Es, v, Hfond)
 }
 
 // Controllo per scorrimento, così iq=0.0

@@ -3,7 +3,7 @@
 
 use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, Sense, Shape, Stroke, Vec2};
 use crate::constants::*;
-use crate::math_engine::{determina_gammafi, pressione_z, CedimentoBowles};
+use crate::math_engine::{determina_gammafi, pressione_z, CedimentoBowles, CedimentoBowlesConIf};
 use crate::models::{CaliffoProject, QLimiteInput, UnitaMisura};
 use crate::ui::cedimenti_fox::determina_sezione_reagente;
 
@@ -458,10 +458,10 @@ pub fn show_cedimenti_bowles_dialog(
         let b1 = state.b1;
         let l1 = state.l1;
         let dc = if ecc_x.abs() <= l1 * 0.5 && ecc_y.abs() <= b1 * 0.5 {
-            CedimentoBowles(b1 * 0.5 - ecc_y, l1 * 0.5 - ecc_x, h_str_c, qpress, state.es, state.v, project.gf.Hfond as f64)
-                + CedimentoBowles(b1 * 0.5 + ecc_y, l1 * 0.5 - ecc_x, h_str_c, qpress, state.es, state.v, project.gf.Hfond as f64)
-                + CedimentoBowles(b1 * 0.5 + ecc_y, l1 * 0.5 + ecc_x, h_str_c, qpress, state.es, state.v, project.gf.Hfond as f64)
-                + CedimentoBowles(b1 * 0.5 - ecc_y, l1 * 0.5 + ecc_x, h_str_c, qpress, state.es, state.v, project.gf.Hfond as f64)
+            CedimentoBowlesConIf(b1 * 0.5 - ecc_y, l1 * 0.5 - ecc_x, b1, l1, h_str_c, qpress, state.es, state.v, project.gf.Hfond as f64)
+                + CedimentoBowlesConIf(b1 * 0.5 + ecc_y, l1 * 0.5 - ecc_x, b1, l1, h_str_c, qpress, state.es, state.v, project.gf.Hfond as f64)
+                + CedimentoBowlesConIf(b1 * 0.5 + ecc_y, l1 * 0.5 + ecc_x, b1, l1, h_str_c, qpress, state.es, state.v, project.gf.Hfond as f64)
+                + CedimentoBowlesConIf(b1 * 0.5 - ecc_y, l1 * 0.5 + ecc_x, b1, l1, h_str_c, qpress, state.es, state.v, project.gf.Hfond as f64)
         } else if ecc_x.abs() > l1 * 0.5 && ecc_y.abs() <= b1 * 0.5 {
             if ecc_x < 0.0 {
                 CedimentoBowles(b1 * 0.5 - ecc_y, l1 * 0.5 - ecc_x, h_str_c, qpress, state.es, state.v, project.gf.Hfond as f64)

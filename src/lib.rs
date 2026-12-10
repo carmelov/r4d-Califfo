@@ -6,6 +6,7 @@
 pub mod ui;
 pub mod constants;
 pub mod models;
+pub mod updater;
 pub mod clf_io;
 pub mod math_engine;
 
@@ -96,7 +97,7 @@ mod tests {
     fn test_validazione_csharp_terzaghi_25gradi() {
         use std::f64::consts::PI;
     
-        // Valori di riferimento da CALIFFO 1.8.12.0 C# per Val-TRZ_1a_DR.clf
+        // Valori di riferimento da CALIFFO 1.9.0.0 C# per Val-TRZ_1a_DR.clf
         let fi = 25.0 * PI / 180.0;
         let nc_ref = 25.135;
         let nq_ref = 12.720;
@@ -192,7 +193,7 @@ mod tests {
         let ctx = math_engine::CalcContext::default();
         let qlim = math_engine::Qlim(&inp, &ctx).qult;
         
-        // Valori di riferimento da CALIFFO 1.8.12.0 C# per Val-TRZ_1a_DR.clf
+        // Valori di riferimento da CALIFFO 1.9.0.0 C# per Val-TRZ_1a_DR.clf
         // (fondazione nastriforme, Terzaghi, drenata, fi=25°, c=0.2 daN/cm², γ=0.0018 daN/cm³)
         // qult atteso: 888.48 kPa = 8.8848 daN/cm² (unità interne C#)
         let qult_ref = 8.8848;
@@ -236,5 +237,23 @@ mod tests {
         assert!((ny_res.value - 10.280).abs() < 0.001, "Ny: {} vs 10.280", ny_res.value);
     }
 
+
+    #[test]
+    fn test_validazione_bowles_das_sobhan_ex11_1() {
+        // Das & Sobhan (2018), Example 11.1 (pp. 395-396):
+        // B = 1.0 m = 100 cm, L = 1.0 m = 100 cm, Df = 1.0 m = 100 cm
+        // H = 5.0 m = 500 cm, q = 200 kPa = 2.0 daN/cm^2, Es = 8400 kPa = 84.0 daN/cm^2, v = 0.3
+        let (b, l, df, h) = (100.0, 100.0, 100.0, 500.0);
+        let (q, es, v) = (2.0, 84.0, 0.3);
+
+        // Centro: somma di 4 quadranti B/2 x L/2 = 50 x 50 cm
+        let wc_flex_cm = 4.0 * math_engine::CedimentoBowlesConIf(b * 0.5, l * 0.5, b, l, h, q, es, v, df);
+        let wc_rig_cm = 0.93 * wc_flex_cm;
+        // Spigolo: 1 rettangolo B x L = 100 x 100 cm
+        let wv_flex_cm = math_engine::CedimentoBowles(b, l, h, q, es, v, df);
+
+        assert!((wc_flex_cm * 10.0 - 14.278).abs() < 0.02, "wc_flex mm: {}", wc_flex_cm * 10.0);
+        assert!((wc_rig_cm * 10.0 - 13.279).abs() < 0.02, "wc_rig mm: {}", wc_rig_cm * 10.0);
+        assert!((wv_flex_cm * 10.0 - 6.402).abs() < 0.02, "wv_flex mm: {}", wv_flex_cm * 10.0);
+    }
 }
-pub mod updater;
