@@ -65,7 +65,7 @@ pub fn Steinbrenner(B: f64, L: f64, H: f64, v: f64) -> f64 {
         - (m + (m * m + n * n + 1.0).sqrt()).ln();
     let A2 = m / (n * (m * m + n * n + 1.0).sqrt());
 
-    let F1 = ((A0 + A1) / PI) as i32 as f64;
+    let F1 = (A0 + A1) / PI;
     let F2 = n / (2.0 * PI) * A2.atan();
 
     F1 + (1.0 - 2.0 * v) / (1.0 - v) * F2
