@@ -21,6 +21,7 @@ pub struct StampaDialog {
     pub dettaglio: bool,
     pub no_stp_scorr: bool,
     pub stp_stat_sism: bool,
+    pub sup_rottura_rigate: bool,
     pub lingua: LinguaTabulato,
     pub didasc: String,
     pub has_soll: bool,
@@ -38,6 +39,7 @@ impl Default for StampaDialog {
             dettaglio: false,
             no_stp_scorr: false,
             stp_stat_sism: false,
+            sup_rottura_rigate: false,
             lingua: LinguaTabulato::Italiano,
             didasc: String::new(),
             has_soll: false,
@@ -81,7 +83,7 @@ pub fn show_stampa_dialog(ctx: &egui::Context, open: &mut bool, state: &mut Stam
         .open(open)
         .resizable(false)
         .collapsible(false)
-        .fixed_size([407.0, 266.0])
+        .fixed_size([407.0, 288.0])
         .show(ctx, |ui| {
             let vis = ui.visuals_mut();
             vis.widgets.inactive.weak_bg_fill = Color32::from_rgb(242, 242, 242);
@@ -131,6 +133,7 @@ pub fn show_stampa_dialog(ctx: &egui::Context, open: &mut bool, state: &mut Stam
                     ui.label(egui::RichText::new(&crate::ui::language::tr("Opzioni")).small());
                     ui.checkbox(&mut state.no_stp_scorr, "Non stampare verifiche scorrimento");
                     ui.add_enabled(state.has_sisma, egui::Checkbox::new(&mut state.stp_stat_sism, &crate::ui::language::tr("Stampa insieme verifiche STATICHE e SISMICHE")));
+                    ui.checkbox(&mut state.sup_rottura_rigate, &crate::ui::language::tr("Mostra superfici di rottura rigate"));
                     ui.horizontal(|ui| {
                         ui.label("Lingua tabulato:");
                         ui.add_space(10.0);
@@ -260,7 +263,7 @@ pub fn genera_tabulato_rtf(
     nome_file: &str,
 ) -> String {
     let eng = opts.lingua == LinguaTabulato::Inglese;
-    let mut doc = RtfDoc::new("CALIFFO 1.8.9", nome_file);
+    let mut doc = RtfDoc::new("CALIFFO 1.8.10", nome_file);
 
     let (u0_f, u0_d, u0_dig) = (project.unita[0].fattU as f64, &project.unita[0].descr, project.unita[0].digit.max(0) as usize);
     let (u1_f, u1_d, u1_dig) = (project.unita[1].fattU as f64, &project.unita[1].descr, project.unita[1].digit.max(0) as usize);
@@ -321,7 +324,7 @@ pub fn genera_tabulato_rtf(
         doc.line1();
 
         doc.titolo(if eng { " Stratigraphy of soil" } else { " Stratigrafia del terreno" });
-        doc.buf.push_str(&format!("\\pard\\plain\\qc {}\\par\n", render_stratigrafia_rtf(project)));
+        doc.buf.push_str(&format!("\\pard\\plain\\qc {}\\par\n", render_stratigrafia_rtf(project, opts.sup_rottura_rigate)));
         doc.para_style("\\fs12\\tqr\\tx567\\tqr\\tx1134\\tqr\\tx1701\\tqr\\tx2266\\tqr\\tx2835\\tqr\\tx3399\\tqr\\tx3969\\tqr\\tx4535");
         doc.txt("N.\ty"); doc.sub("nat"); doc.txt("\ty"); doc.sub("sat"); doc.txt("\t"); doc.sym("j");
         doc.txt("\tc'\tc"); doc.sub("u"); doc.txt("\tH"); doc.sub("str"); doc.txt("\tE"); doc.sub("ed"); doc.txt("\tD"); doc.sub("r");
@@ -753,7 +756,7 @@ impl RtfCanvas {
     }
 }
 
-fn render_stratigrafia_rtf(project: &CaliffoProject) -> String {
+fn render_stratigrafia_rtf(project: &CaliffoProject, sup_rigate: bool) -> String {
     let (w, h) = (356_i32, 215_i32);
     let mut c = RtfCanvas::new(w as u32, h as u32);
     let (fl, _, digl) = (project.unita[0].fattU as f64, &project.unita[0].descr, project.unita[0].digit.max(0) as usize);
@@ -801,25 +804,68 @@ fn render_stratigrafia_rtf(project: &CaliffoProject) -> String {
     let psi_p = (std::f64::consts::FRAC_PI_4 - fi / 2.0) as f32;
     let tip_x = fcx;
     let tip_y = base_y + ((b_px as f32 / 2.0) * psi_a.tan()).round() as i32;
-    c.line(fx, base_y, tip_x, tip_y, gray, 1);
-    c.line(tip_x, tip_y, fx + b_px, base_y, gray, 1);
     let k_tan = fi.tan() as f32;
     let r0 = ((b_px as f32) / (2.0 * psi_a.cos())).max(2.0);
     let theta_tot = (std::f32::consts::PI - psi_a - psi_p).max(0.2);
+
+    let mut poly: Vec<(i32, i32)> = Vec::with_capacity(22);
+    poly.push((fx, base_y));
+    poly.push((tip_x, tip_y));
     let mut prev = (tip_x, tip_y);
     for s in 1..=16 {
         let ang = ((s as f32) / 16.0) * theta_tot;
         let r = r0 * (ang * k_tan).exp();
         let phi_ang = psi_a + ang;
         let pt = ((fx + b_px) - (r * phi_ang.cos()).round() as i32, base_y + (r * phi_ang.sin()).round() as i32);
-        c.line(prev.0, prev.1, pt.0, pt.1, gray, 1);
+        poly.push(pt);
         prev = pt;
     }
     let dy_out = (prev.1 - base_y).max(0) as f32;
     let dx_out = (dy_out / psi_p.tan().max(0.2)).round() as i32;
     let p_out_x = (prev.0 + dx_out).min(w - 14);
-    c.line(prev.0, prev.1, p_out_x, base_y, gray, 1);
-    c.line(fx + b_px, base_y, p_out_x, base_y, gray, 1);
+    poly.push((p_out_x, base_y));
+    poly.push((fx + b_px, base_y));
+
+    let surf_col = if sup_rigate { rgba(175, 35, 35, 255) } else { gray };
+    if sup_rigate {
+        // Campitura rigata diagonale (x + y = const) dentro il poligono della superficie di rottura
+        let min_x = poly.iter().map(|p| p.0).min().unwrap_or(fx);
+        let max_x = poly.iter().map(|p| p.0).max().unwrap_or(p_out_x);
+        let min_y = base_y;
+        let max_y = poly.iter().map(|p| p.1).max().unwrap_or(tip_y);
+        let step = 5_i32;
+        let mut s_diag = min_x + min_y;
+        while s_diag <= max_x + max_y {
+            let mut xs = Vec::new();
+            for idx_e in 0..poly.len() {
+                let (x1, y1) = poly[idx_e];
+                let (x2, y2) = poly[(idx_e + 1) % poly.len()];
+                let d1 = x1 + y1 - s_diag;
+                let d2 = x2 + y2 - s_diag;
+                if (d1 <= 0 && d2 > 0) || (d2 <= 0 && d1 > 0) {
+                    let t = (-d1 as f32) / ((d2 - d1) as f32);
+                    let xi = (x1 as f32 + t * ((x2 - x1) as f32)).round() as i32;
+                    xs.push(xi);
+                }
+            }
+            xs.sort_unstable();
+            let mut p_idx = 0;
+            while p_idx + 1 < xs.len() {
+                let xa = xs[p_idx];
+                let xb = xs[p_idx + 1];
+                if xb > xa {
+                    c.line(xa, s_diag - xa, xb, s_diag - xb, surf_col, 1);
+                }
+                p_idx += 2;
+            }
+            s_diag += step;
+        }
+    }
+    for idx_e in 0..poly.len() {
+        let p1 = poly[idx_e];
+        let p2 = poly[(idx_e + 1) % poly.len()];
+        c.line(p1.0, p1.1, p2.0, p2.1, surf_col, if sup_rigate { 2 } else { 1 });
+    }
 
     let yb = base_y + 15;
     c.line(fx, yb, fx + b_px, yb, black, 1);
@@ -906,11 +952,94 @@ pub fn rtf_to_html_stampa(rtf: &str) -> String {
     };
     let hesc = |s: &str| s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
 
-    let body_start = rtf.find("\\pard\\plain").unwrap_or(0);
-    let body = rtf[body_start..].trim_end_matches("\\par}");
+    fn hex_to_base64(hex: &str) -> String {
+        const B64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        let mut bytes = Vec::with_capacity(hex.len() / 2);
+        let mut hi: Option<u8> = None;
+        for b in hex.bytes() {
+            let v = match b {
+                b'0'..=b'9' => b - b'0',
+                b'a'..=b'f' => b - b'a' + 10,
+                b'A'..=b'F' => b - b'A' + 10,
+                _ => continue,
+            };
+            if let Some(h) = hi {
+                bytes.push((h << 4) | v);
+                hi = None;
+            } else {
+                hi = Some(v);
+            }
+        }
+        let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+        for chunk in bytes.chunks(3) {
+            let b0 = chunk[0] as usize;
+            let b1 = if chunk.len() > 1 { chunk[1] as usize } else { 0 };
+            let b2 = if chunk.len() > 2 { chunk[2] as usize } else { 0 };
+            out.push(B64[b0 >> 2] as char);
+            out.push(B64[((b0 & 0x03) << 4) | (b1 >> 4)] as char);
+            out.push(if chunk.len() > 1 { B64[((b1 & 0x0f) << 2) | (b2 >> 6)] as char } else { '=' });
+            out.push(if chunk.len() > 2 { B64[b2 & 0x3f] as char } else { '=' });
+        }
+        out
+    }
+
+    let mut header_txt = String::from("CALIFFO - Stampa generale -");
+    if let Some(hpos) = rtf.find("{\\header\\pard\\plain\\f0\\fs16 ") {
+        let rest = &rtf[hpos + 26..];
+        if let Some(end) = rest.find("\\par}") {
+            header_txt = rest[..end].to_string();
+        }
+    }
+
+    let body_start = if let Some(fpos) = rtf.find("NUMPAGES}}}}\\par}\n") {
+        fpos + "NUMPAGES}}}}\\par}\n".len()
+    } else {
+        rtf.find("\\pard\\plain").unwrap_or(0)
+    };
+    let mut body = rtf[body_start..].to_string();
+    if body.ends_with("\\par}") {
+        body.truncate(body.len() - 5);
+    }
+
+    let mut decoded = String::with_capacity(body.len());
+    let chars: Vec<char> = body.chars().collect();
+    let mut i = 0;
+    while i < chars.len() {
+        if chars[i] == '\\' && i + 1 < chars.len() && chars[i + 1] == 'u' {
+            let mut j = i + 2;
+            if j < chars.len() && chars[j] == '-' { j += 1; }
+            let st = j;
+            while j < chars.len() && chars[j].is_ascii_digit() { j += 1; }
+            if j > st && j < chars.len() && chars[j] == '?' {
+                if let Ok(code) = body[i + 2..j].parse::<i32>() {
+                    let u = if code < 0 { (code + 65536) as u32 } else { code as u32 };
+                    if let Some(ch) = char::from_u32(u) {
+                        decoded.push(ch);
+                        i = j + 1;
+                        continue;
+                    }
+                }
+            }
+        }
+        decoded.push(chars[i]);
+        i += 1;
+    }
 
     let mut html_body = String::new();
-    for raw_line in body.lines() {
+    for raw_line in decoded.lines() {
+        if raw_line.contains("\\pict\\pngblip") {
+            if let Some(ppos) = raw_line.find("\\pngblip") {
+                let after = &raw_line[ppos + 8..];
+                if let Some(sp) = after.find(' ') {
+                    let hex_part = after[sp + 1..].trim_end_matches("}\\par").trim_end_matches('}');
+                    let b64 = hex_to_base64(hex_part);
+                    if !b64.is_empty() {
+                        html_body.push_str(&format!("<div style='text-align:center;margin:6px 0'><img src='data:image/png;base64,{}' style='max-width:95%;height:auto'></div>\n", b64));
+                    }
+                }
+            }
+            continue;
+        }
         if raw_line.contains("\\brdrb\\brdrs") {
             html_body.push_str("<hr style='border:none;border-top:1px solid #888;margin:5px 0'>\n");
             continue;
@@ -923,7 +1052,7 @@ pub fn rtf_to_html_stampa(rtf: &str) -> String {
         }
         line = line.replace("\\par\\page\\pard\\plain\\f0\\fs16 ", "")
             .replace("\\cf3\\par", "").replace("\\par", "")
-            .replace("\\tab ", "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;");
+            .replace("\\tab ", "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;");
 
         let mut out = String::new();
         let mut k = 0;
@@ -953,5 +1082,5 @@ pub fn rtf_to_html_stampa(rtf: &str) -> String {
         else if is_title { html_body.push_str(&format!("<div style='background:#808080;color:#fff;font-weight:bold;padding:3px 6px;margin:8px 0 4px 0;-webkit-print-color-adjust:exact;print-color-adjust:exact'>{}</div>\n", out)); }
         else { html_body.push_str(&format!("<div style='white-space:pre-wrap;margin:1px 0'>{}</div>\n", out)); }
     }
-    format!("<!DOCTYPE html><html><head><meta charset='utf-8'><style>@page{{size:A4 portrait;margin:16mm 15mm}}body{{font-family:Arial,sans-serif;font-size:8.5pt;line-height:1.32}}</style></head><body>{}</body></html>", html_body)
+    format!("<!DOCTYPE html><html><head><meta charset='utf-8'><style>@page{{size:A4 portrait;margin:16mm 15mm}}body{{font-family:Arial,sans-serif;font-size:8.5pt;line-height:1.32}}.hdr{{font-size:8pt;color:#444;border-bottom:1px solid #999;padding-bottom:3px;margin-bottom:8px}}</style></head><body><div class='hdr'>{}</div>{}</body></html>", hesc(&header_txt), html_body)
 }
