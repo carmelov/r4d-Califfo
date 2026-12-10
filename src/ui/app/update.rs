@@ -10,7 +10,7 @@ impl eframe::App for CaliffoApp {
                 .and_then(|s| s.to_str())
                 .unwrap_or(self.current_file.as_str())
         };
-        ctx.send_viewport_cmd(egui::ViewportCommand::Title(format!("CALIFFO 1.8.10 - [{}]", nome_finestra)));
+        ctx.send_viewport_cmd(egui::ViewportCommand::Title(format!("CALIFFO 1.8.11 - [{}]", nome_finestra)));
 
         self.updater.poll();
         ctx.set_zoom_factor(self.ui_zoom);
@@ -120,6 +120,12 @@ impl eframe::App for CaliffoApp {
                         self.bowles_dialog.numcomb = 0;
                         self.bowles_dialog.carica_valori_default(&self.project);
                         self.show_bowles_window = true;
+                        ui.close_menu();
+                    }
+                    if menu_item_noicon(ui, &self.translator.tr("Cedimento elastico (formula di Mayne & Poulos)"), true) {
+                        self.mayne_poulos_dialog.numcomb = 0;
+                        self.mayne_poulos_dialog.carica_valori_default(&self.project);
+                        self.show_mayne_poulos_window = true;
                         ui.close_menu();
                     }
                 });
@@ -425,6 +431,11 @@ impl eframe::App for CaliffoApp {
             crate::ui::cedimenti_bowles::show_cedimenti_bowles_dialog(ctx, &mut open, &mut self.bowles_dialog, &self.project);
             self.show_bowles_window = open;
         }
+        if self.show_mayne_poulos_window {
+            let mut open = self.show_mayne_poulos_window;
+            crate::ui::cedimenti_mayne_poulos::show_cedimenti_mayne_poulos_dialog(ctx, &mut open, &mut self.mayne_poulos_dialog, &self.project);
+            self.show_mayne_poulos_window = open;
+        }
 
         if self.show_sisma_window {
             let mut open = self.show_sisma_window;
@@ -664,7 +675,7 @@ impl eframe::App for CaliffoApp {
 
         if self.show_info_window {
             let mut open = self.show_info_window;
-            crate::ui::info::show_info_dialog(ctx, &mut open, "1.8.10", "Dicembre 2026");
+            crate::ui::info::show_info_dialog(ctx, &mut open, "1.8.11", "Dicembre 2026");
             self.show_info_window = open;
         }
 

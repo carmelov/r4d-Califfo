@@ -13,6 +13,7 @@ use crate::math_engine::CalcContext;
 use crate::ui::cedimenti::CedimentiDialog;
 use crate::ui::cedimenti_fox::CedimentiFoxDialog;
 use crate::ui::cedimenti_bowles::CedimentiBowlesDialog;
+use crate::ui::cedimenti_mayne_poulos::CedimentiMaynePoulosDialog;
 use crate::ui::sisma_dm2008::{SismaDM2008Dialog, SismaDM2008Result};
 use crate::ui::generica::{GenericaDialog, GenericaDialogResult};
 use crate::ui::funzione_ny::{FunzioneNyDialog, FunzioneNyResult};
@@ -174,6 +175,8 @@ pub struct CaliffoApp {
     pub fox_dialog: CedimentiFoxDialog,
     pub show_bowles_window: bool,
     pub bowles_dialog: CedimentiBowlesDialog,
+    pub show_mayne_poulos_window: bool,
+    pub mayne_poulos_dialog: CedimentiMaynePoulosDialog,
     pub show_sisma_window: bool,
     pub sisma_dialog: SismaDM2008Dialog,
     pub show_generica_window: bool, 

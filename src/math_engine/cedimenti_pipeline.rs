@@ -924,3 +924,123 @@ pub struct QlimOutput {
     pub eq: f64,
     pub ey: f64,
 }
+
+// ==========================================================================
+// Cedimento elastico con metodo di Mayne & Poulos (1999)
+// Rif.: Mayne P.W. & Poulos H.G. (1999), "Approximate Displacement Influence
+// Factors for Elastic Shallow Foundations", ASCE J. Geotech. Geoenviron. Eng.,
+// Vol. 125, No. 6, pp. 453-460.
+// ==========================================================================
+
+/// Risultato dettagliato del calcolo dei cedimenti secondo Mayne & Poulos (1999)
+#[derive(Debug, Clone, Copy, Default)]
+pub struct MaynePoulosOutput {
+    /// Cedimento elastico verticale w (in cm)
+    pub w: f64,
+    /// Diametro equivalente della fondazione d_eq = sqrt(4 * B * L / pi) (in cm)
+    pub d_eq: f64,
+    /// Fattore di influenza di Gibson I_G (eterogeneita' E(z) = E0 + k*z e spessore finito H)
+    pub i_g: f64,
+    /// Fattore di rigidezza della fondazione I_F
+    pub i_f: f64,
+    /// Fattore di approfondimento (embedment) I_E
+    pub i_e: f64,
+    /// Fattore di rigidezza relativa K_F (0 = flessibile, inf = rigida)
+    pub k_f: f64,
+}
+
+/// Calcola il cedimento elastico con la formula di Mayne & Poulos (1999):
+///   w = (q_net * d_eq * I_G * I_F * I_E / E0) * (1 - v^2)
+///
+/// Parametri (unita' interne CALIFFO: cm, daN/cm^2, daN/cm^3):
+/// - `b`, `l`: dimensioni dell'impronta reagente (cm)
+/// - `d`: profondita' del piano di posa (cm)
+/// - `q_net`: pressione netta agente alla base della fondazione (daN/cm^2)
+/// - `e0`: modulo elastico di Young al piano di posa z = 0 (daN/cm^2)
+/// - `k_grad`: gradiente lineare di incremento del modulo elastico con la profondita' dE/dz (daN/cm^3)
+/// - `v`: coefficiente di Poisson (adimensionale)
+/// - `h_strato`: spessore dello strato deformabile fino al banco rigido (cm); <= 0 indica semispazio infinito
+/// - `rigidezza_mode`: 0 = Flessibile (K_F = 0), 1 = Rigida (K_F = inf -> I_F = pi/4), 2 = Rigidezza finita (da `e_fond` e `t_fond`)
+/// - `e_fond`: modulo elastico del materiale della fondazione, es. calcestruzzo (daN/cm^2)
+/// - `t_fond`: spessore della fondazione (cm)
+#[allow(clippy::too_many_arguments)]
+pub fn MaynePoulos(
+    b: f64,
+    l: f64,
+    d: f64,
+    q_net: f64,
+    e0: f64,
+    k_grad: f64,
+    v: f64,
+    h_strato: f64,
+    rigidezza_mode: usize,
+    e_fond: f64,
+    t_fond: f64,
+) -> MaynePoulosOutput {
+    if b <= 0.0 || l <= 0.0 || e0 <= 0.0 {
+        return MaynePoulosOutput::default();
+    }
+
+    // Diametro equivalente d_eq = sqrt(4 * Area / pi)
+    let area = b * l;
+    let d_eq = (4.0 * area / PI).sqrt().max(1e-6);
+
+    // 1) Fattore di influenza di Gibson I_G (eterogeneita' E(z) = E0 + k*z e banco rigido a profondita' H)
+    let k_pos = k_grad.max(0.0);
+    let (ig_inf, beta_term) = if k_pos <= 1e-12 {
+        // Terreno omogeneo (beta -> inf)
+        (1.0, 1.0)
+    } else {
+        let beta = (e0 / (k_pos * d_eq)).max(1e-6);
+        let ig0 = 1.0 / (1.0 + 0.6 * beta.powf(-0.8));
+        let b_sub = 1.0 + 0.35 * beta.powf(-0.5);
+        (ig0, b_sub)
+    };
+
+    let i_g = if h_strato > 0.0 {
+        let h_ratio = (h_strato / d_eq).max(1e-6);
+        ig_inf * (1.0 - (-1.5 * h_ratio.powf(0.65) * beta_term).exp())
+    } else {
+        ig_inf
+    };
+
+    // 2) Fattore di rigidezza della fondazione I_F = pi/4 + 1 / (4.6 + 10 * K_F)
+    let e0_av = e0 + k_pos * (0.5 * d_eq);
+    let (k_f, i_f) = match rigidezza_mode {
+        0 => {
+            // Flessibile (K_F = 0 -> I_F = pi/4 + 1/4.6 ≈ 1.0028)
+            (0.0, PI / 4.0 + 1.0 / 4.6)
+        }
+        1 => {
+            // Perfettamente rigida (K_F -> inf -> I_F = pi/4 ≈ 0.7854)
+            (f64::INFINITY, PI / 4.0)
+        }
+        _ => {
+            // Rigidezza finita: K_F = (E_fond / E0_av) * (2 * t / d_eq)^3
+            let kf = if t_fond > 0.0 && e_fond > 0.0 && e0_av > 0.0 {
+                (e_fond / e0_av) * (2.0 * t_fond / d_eq).powi(3)
+            } else {
+                0.0
+            };
+            (kf, PI / 4.0 + 1.0 / (4.6 + 10.0 * kf))
+        }
+    };
+
+    // 3) Fattore di approfondimento (embedment) I_E
+    let i_e = if d > 0.0 {
+        let denom = 3.5 * (1.22 * v - 0.4).exp() * (d_eq / d + 1.6);
+        (1.0 - 1.0 / denom).clamp(0.1, 1.0)
+    } else {
+        1.0
+    };
+
+    let w = (q_net * d_eq * i_g * i_f * i_e / e0) * (1.0 - v * v);
+    MaynePoulosOutput {
+        w,
+        d_eq,
+        i_g,
+        i_f,
+        i_e,
+        k_f,
+    }
+}
