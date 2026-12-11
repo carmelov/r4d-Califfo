@@ -97,7 +97,7 @@ mod tests {
     fn test_validazione_csharp_terzaghi_25gradi() {
         use std::f64::consts::PI;
     
-        // Valori di riferimento da CALIFFO 2.1.0.0 C# per Val-TRZ_1a_DR.clf
+        // Valori di riferimento da CALIFFO 2.1.1.0 C# per Val-TRZ_1a_DR.clf
         let fi = 25.0 * PI / 180.0;
         let nc_ref = 25.135;
         let nq_ref = 12.720;
@@ -193,7 +193,7 @@ mod tests {
         let ctx = math_engine::CalcContext::default();
         let qlim = math_engine::Qlim(&inp, &ctx).qult;
         
-        // Valori di riferimento da CALIFFO 2.1.0.0 C# per Val-TRZ_1a_DR.clf
+        // Valori di riferimento da CALIFFO 2.1.1.0 C# per Val-TRZ_1a_DR.clf
         // (fondazione nastriforme, Terzaghi, drenata, fi=25°, c=0.2 daN/cm², γ=0.0018 daN/cm³)
         // qult atteso: 888.48 kPa = 8.8848 daN/cm² (unità interne C#)
         let qult_ref = 8.8848;
@@ -255,5 +255,21 @@ mod tests {
         assert!((wc_flex_cm * 10.0 - 14.278).abs() < 0.02, "wc_flex mm: {}", wc_flex_cm * 10.0);
         assert!((wc_rig_cm * 10.0 - 13.279).abs() < 0.02, "wc_rig mm: {}", wc_rig_cm * 10.0);
         assert!((wv_flex_cm * 10.0 - 6.402).abs() < 0.02, "wv_flex mm: {}", wv_flex_cm * 10.0);
+    }
+
+    #[test]
+    fn test_validazione_mayne_poulos_das_sobhan_ex11_2() {
+        // Das & Sobhan (2018), Example 11.2 (pp. 404-405):
+        // B = 1.0 m = 100 cm, L = 1.5 m = 150 cm, Df = 1.0 m = 100 cm, t = 0.23 m = 23 cm
+        // Ef = 15e6 kPa = 150000 daN/cm^2, q = 190 kPa = 1.90 daN/cm^2
+        // h = 2.0 m = 200 cm, v = 0.3, E0 = 9000 kPa = 90 daN/cm^2, k = 500 kPa/m = 0.05 daN/cm^3
+        let out = math_engine::MaynePoulos(
+            100.0, 150.0, 100.0, 1.90, 90.0, 0.05, 0.3, 200.0, 2, 150_000.0, 23.0,
+        );
+        assert!((out.d_eq - 138.20).abs() < 0.2, "d_eq cm: {}", out.d_eq);
+        assert!((out.i_g - 0.74).abs() < 0.02, "I_G: {}", out.i_g);
+        assert!((out.i_f - 0.787).abs() < 0.005, "I_F: {}", out.i_f);
+        assert!((out.i_e - 0.901).abs() < 0.005, "I_E: {}", out.i_e);
+        assert!((out.w * 10.0 - 14.07).abs() < 0.2, "Se mm: {}", out.w * 10.0);
     }
 }

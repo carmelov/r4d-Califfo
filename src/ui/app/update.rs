@@ -10,7 +10,7 @@ impl eframe::App for CaliffoApp {
                 .and_then(|s| s.to_str())
                 .unwrap_or(self.current_file.as_str())
         };
-        ctx.send_viewport_cmd(egui::ViewportCommand::Title(format!("CALIFFO 2.1.0 - [{}]", nome_finestra)));
+        ctx.send_viewport_cmd(egui::ViewportCommand::Title(format!("CALIFFO 2.1.1 - [{}]", nome_finestra)));
 
         self.updater.poll();
         ctx.set_zoom_factor(self.ui_zoom);
@@ -126,6 +126,13 @@ impl eframe::App for CaliffoApp {
                         self.mayne_poulos_dialog.numcomb = 0;
                         self.mayne_poulos_dialog.carica_valori_default(&self.project);
                         self.show_mayne_poulos_window = true;
+                        ui.close_menu();
+                    }
+                    ui.separator();
+                    if menu_item_noicon(ui, &self.translator.tr("Bulbo delle tensioni (Isobare Δσz)"), true) {
+                        self.bulbo_dialog.numcomb = 0;
+                        self.bulbo_dialog.aggiorna_dimensioni_reagenti(&self.project);
+                        self.show_bulbo_window = true;
                         ui.close_menu();
                     }
                 });
@@ -444,6 +451,11 @@ impl eframe::App for CaliffoApp {
             crate::ui::cedimenti_mayne_poulos::show_cedimenti_mayne_poulos_dialog(ctx, &mut open, &mut self.mayne_poulos_dialog, &self.project);
             self.show_mayne_poulos_window = open;
         }
+        if self.show_bulbo_window {
+            let mut open = self.show_bulbo_window;
+            crate::ui::bulbo_tensioni::show_bulbo_tensioni_dialog(ctx, &mut open, &mut self.bulbo_dialog, &self.project);
+            self.show_bulbo_window = open;
+        }
 
         if self.show_sisma_window {
             let mut open = self.show_sisma_window;
@@ -688,7 +700,7 @@ impl eframe::App for CaliffoApp {
 
         if self.show_info_window {
             let mut open = self.show_info_window;
-            crate::ui::info::show_info_dialog(ctx, &mut open, "2.1.0", "Dicembre 2026");
+            crate::ui::info::show_info_dialog(ctx, &mut open, "2.1.1", "Dicembre 2026");
             self.show_info_window = open;
         }
 

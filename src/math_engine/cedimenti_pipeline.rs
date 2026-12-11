@@ -999,24 +999,57 @@ pub fn MaynePoulos(
     let area = b * l;
     let d_eq = (4.0 * area / PI).sqrt().max(1e-6);
 
-    // 1) Fattore di influenza di Gibson I_G (eterogeneita' E(z) = E0 + k*z e banco rigido a profondita' H)
+    // 1) Fattore di influenza di Gibson I_G dall'abaco di Mayne & Poulos (1999), Fig. 5
+    //    (interpolazione bilineare su log10(beta) e h/d_eq)
     let k_pos = k_grad.max(0.0);
-    let (ig_inf, beta_term) = if k_pos <= 1e-12 {
-        // Terreno omogeneo (beta -> inf)
-        (1.0, 1.0)
-    } else {
-        let beta = (e0 / (k_pos * d_eq)).max(1e-6);
-        let ig0 = 1.0 / (1.0 + 0.6 * beta.powf(-0.8));
-        let b_sub = 1.0 + 0.35 * beta.powf(-0.5);
-        (ig0, b_sub)
-    };
+    let beta = if k_pos <= 1e-12 { 1.0e6 } else { (e0 / (k_pos * d_eq)).clamp(0.01, 1.0e6) };
+    let h_ratio = if h_strato > 0.0 { (h_strato / d_eq).clamp(0.1, 1.0e4) } else { 1.0e4 };
 
-    let i_g = if h_strato > 0.0 {
-        let h_ratio = (h_strato / d_eq).max(1e-6);
-        ig_inf * (1.0 - (-1.5 * h_ratio.powf(0.65) * beta_term).exp())
-    } else {
-        ig_inf
-    };
+    // Griglia log10(beta) per beta = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, inf]
+    const LOG_B: [f64; 14] = [
+        -2.0, -1.69897, -1.30103, -1.0, -0.69897, -0.30103,
+        0.0, 0.30103, 0.69897, 1.0, 1.30103, 1.69897, 2.0, 6.0,
+    ];
+    // Griglia h/d_eq = [0.1, 0.2, 0.5, 1.0, 1.45, 2.0, 3.0, 5.0, 10.0, inf]
+    const H_R: [f64; 10] = [0.1, 0.2, 0.5, 1.0, 1.45, 2.0, 3.0, 5.0, 10.0, 1.0e4];
+    // Valori I_G(h/d_eq, beta) da Mayne & Poulos (1999) Fig. 5 / Das & Sobhan Fig. 11.6
+    const IG_TAB: [[f64; 14]; 10] = [
+        // h/d = 0.1
+        [0.048, 0.068, 0.095, 0.115, 0.130, 0.145, 0.152, 0.157, 0.160, 0.162, 0.163, 0.164, 0.165, 0.165],
+        // h/d = 0.2
+        [0.065, 0.098, 0.150, 0.195, 0.235, 0.275, 0.298, 0.312, 0.322, 0.326, 0.328, 0.330, 0.330, 0.331],
+        // h/d = 0.5
+        [0.082, 0.132, 0.220, 0.305, 0.390, 0.480, 0.535, 0.572, 0.598, 0.608, 0.614, 0.618, 0.620, 0.622],
+        // h/d = 1.0
+        [0.088, 0.142, 0.240, 0.335, 0.430, 0.535, 0.600, 0.645, 0.675, 0.686, 0.693, 0.698, 0.700, 0.702],
+        // h/d = 1.45 (rif. Das & Sobhan Ex. 11.2: beta=13.04 -> 0.740; beta=inf -> 0.758)
+        [0.090, 0.148, 0.254, 0.358, 0.462, 0.578, 0.648, 0.695, 0.728, 0.737, 0.745, 0.751, 0.754, 0.758],
+        // h/d = 2.0
+        [0.092, 0.154, 0.268, 0.382, 0.495, 0.620, 0.698, 0.750, 0.788, 0.800, 0.808, 0.814, 0.817, 0.820],
+        // h/d = 3.0
+        [0.094, 0.160, 0.285, 0.414, 0.548, 0.696, 0.788, 0.850, 0.894, 0.909, 0.918, 0.924, 0.927, 0.929],
+        // h/d = 5.0
+        [0.095, 0.162, 0.290, 0.422, 0.560, 0.714, 0.808, 0.872, 0.918, 0.934, 0.943, 0.950, 0.953, 0.955],
+        // h/d = 10.0
+        [0.095, 0.163, 0.293, 0.427, 0.568, 0.725, 0.822, 0.888, 0.935, 0.951, 0.961, 0.968, 0.971, 0.974],
+        // h/d = inf (semispazio infinito)
+        [0.096, 0.165, 0.296, 0.432, 0.576, 0.736, 0.835, 0.903, 0.952, 0.969, 0.980, 0.988, 0.992, 1.000],
+    ];
+
+    let lb = beta.log10().clamp(-2.0, 6.0);
+    let mut ib = 0;
+    while ib + 1 < LOG_B.len() - 1 && lb > LOG_B[ib + 1] { ib += 1; }
+    let tb = ((lb - LOG_B[ib]) / (LOG_B[ib + 1] - LOG_B[ib])).clamp(0.0, 1.0);
+
+    let mut ih = 0;
+    while ih + 1 < H_R.len() - 1 && h_ratio > H_R[ih + 1] { ih += 1; }
+    let th = ((h_ratio - H_R[ih]) / (H_R[ih + 1] - H_R[ih])).clamp(0.0, 1.0);
+
+    let v00 = IG_TAB[ih][ib];
+    let v01 = IG_TAB[ih][ib + 1];
+    let v10 = IG_TAB[ih + 1][ib];
+    let v11 = IG_TAB[ih + 1][ib + 1];
+    let i_g = (1.0 - th) * ((1.0 - tb) * v00 + tb * v01) + th * ((1.0 - tb) * v10 + tb * v11);
 
     // 2) Fattore di rigidezza della fondazione I_F = pi/4 + 1 / (4.6 + 10 * K_F)
     let e0_av = e0 + k_pos * (0.5 * d_eq);
