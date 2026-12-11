@@ -71,7 +71,7 @@ pub fn Ic(Bv: f64, Lv: f64, Be: f64, Le: f64, C: f64, fi: f64, Vx: f64, Vy: f64,
                 iq - (1.0 - iq) / (Nq(fi, teoria) - 1.0)
             }
         }
-        EC7 => {
+        EC7 | EC7_2024 => {
             if fi == 0.0 {
                 if V == 0.0 {
                     1.0
@@ -197,7 +197,7 @@ pub fn Iq(Bv: f64, Lv: f64, Be: f64, Le: f64, C: f64, fi: f64, Vx: f64, Vy: f64,
                 1.0
             }
         }
-        EC7 => {
+        EC7 | EC7_2024 => {
             if fi == 0.0 {
                 1.0
             } else {
@@ -356,7 +356,7 @@ pub fn Iy(Bv: f64, Lv: f64, Be: f64, Le: f64, C: f64, fi: f64, Vx: f64, Vy: f64,
                 1.0
             }
         }
-        EC7 => {
+        EC7 | EC7_2024 => {
             if fi == 0.0 {
                 0.0
             } else {
@@ -754,7 +754,7 @@ pub fn Ac(inp: &QLimiteInput, ctx: &CalcContext) -> f64 {
         VESIC | BRINCH61 | ROCCIA | CUSTOM => {
             Sc(inp.Bv, inp.Lv, inp.Be, inp.Le, inp.D, inp.C, inp.fi, inp.Vx, inp.Vy, inp.N, inp.teoria, ctx) * Dc(inp.D, inp.Bv, inp.Lv, inp.Be, inp.fi, inp.teoria, ctx.prof, ctx) * Ic(inp.Bv, inp.Lv, inp.Be, inp.Le, inp.C, inp.fi, inp.Vx, inp.Vy, inp.N, inp.teoria, ctx) * Gc(inp.beta, inp.fi, inp.teoria) * Bc(inp.eta, inp.fi, inp.teoria) * psic * ec
         }
-        EC7 => {
+        EC7 | EC7_2024 => {
             Sc(inp.Bv, inp.Lv, inp.Be, inp.Le, inp.D, inp.C, inp.fi, inp.Vx, inp.Vy, inp.N, inp.teoria, ctx) * Ic(inp.Bv, inp.Lv, inp.Be, inp.Le, inp.C, inp.fi, inp.Vx, inp.Vy, inp.N, inp.teoria, ctx) * Bc(inp.eta, inp.fi, inp.teoria) * psic * ec
         }
         RICHARDS => 1.0 * psic * ec,
@@ -808,7 +808,7 @@ pub fn Aq(inp: &QLimiteInput, ctx: &CalcContext) -> f64 {
                 Sq(inp.Bv, inp.Lv, inp.Be, inp.Le, inp.D, inp.C, inp.fi, inp.Vx, inp.Vy, inp.N, inp.teoria, ctx) * Dq(inp.D, inp.Bv, inp.Lv, inp.Be, inp.fi, inp.teoria, ctx.prof, ctx) * Iq(inp.Bv, inp.Lv, inp.Be, inp.Le, inp.C, inp.fi, inp.Vx, inp.Vy, inp.N, inp.teoria, ctx) * Gq(inp.beta, inp.fi, inp.teoria) * Bq(inp.eta, inp.fi, inp.teoria) * psiq * eq
             }
         }
-        EC7 => {
+        EC7 | EC7_2024 => {
             if inp.fi == 0.0 {
                 1.0 * psiq * eq
             } else {
@@ -862,7 +862,7 @@ pub fn Ay(inp: &QLimiteInput, ctx: &CalcContext) -> f64 {
                 Sy(inp.Bv, inp.Lv, inp.Be, inp.Le, inp.C, inp.fi, inp.Vx, inp.Vy, inp.N, inp.eta, inp.teoria, ctx) * Dy(inp.D, inp.Bv, inp.Lv, inp.fi, inp.teoria, ctx.prof) * Iy(inp.Bv, inp.Lv, inp.Be, inp.Le, inp.C, inp.fi, inp.Vx, inp.Vy, inp.N, inp.eta, inp.teoria, ctx) * Gy(inp.beta, inp.fi, inp.teoria) * By(inp.eta, inp.fi, inp.teoria) * psiy * ey
             }
         }
-        EC7 => {
+        EC7 | EC7_2024 => {
             if inp.fi == 0.0 {
                 0.0
             } else {
@@ -887,7 +887,7 @@ pub fn A4(Be: f64, Le: f64, beta: f64, fi: f64, gamma: f64, teoria: i32) -> f64 
     let (Be, Le) = if Be > Le { (Le, Be) } else { (Be, Le) };
 
     match teoria {
-        TERZAGHI | MEYERHOF | BRINCH70 | EC7 | RICHARDS | ROCCIA | CUSTOM | GREEK => 0.0,
+        TERZAGHI | MEYERHOF | BRINCH70 | EC7 | EC7_2024 | RICHARDS | ROCCIA | CUSTOM | GREEK => 0.0,
         VESIC => {
             if beta > 0.0 && fi == 0.0 {
                 -gamma * Be * beta.sin()

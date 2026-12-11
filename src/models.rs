@@ -474,6 +474,9 @@ pub struct CaliffoProject {
     pub m: [ParametriM; 2],
     pub r: [ParametriR; 2],
     pub unita: [UnitaMisura; 5],
+    pub ny_terzaghi: Vec<(f32, f32)>,
+    pub ny_martin: Vec<(f32, f32)>,
+    pub ny_kumbhojkar: Vec<(f32, f32)>,
 }
 
 impl Default for CaliffoProject {
@@ -492,6 +495,9 @@ impl Default for CaliffoProject {
             m: std::array::from_fn(|_| ParametriM::default()),
             r: std::array::from_fn(|_| ParametriR::default()),
             unita: std::array::from_fn(|_| UnitaMisura::default()),
+            ny_terzaghi: Vec::new(),
+            ny_martin: Vec::new(),
+            ny_kumbhojkar: Vec::new(),
         }
     }
 }

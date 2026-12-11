@@ -10,7 +10,7 @@ impl eframe::App for CaliffoApp {
                 .and_then(|s| s.to_str())
                 .unwrap_or(self.current_file.as_str())
         };
-        ctx.send_viewport_cmd(egui::ViewportCommand::Title(format!("CALIFFO 1.9.0 - [{}]", nome_finestra)));
+        ctx.send_viewport_cmd(egui::ViewportCommand::Title(format!("CALIFFO 2.1.0 - [{}]", nome_finestra)));
 
         self.updater.poll();
         ctx.set_zoom_factor(self.ui_zoom);
@@ -155,7 +155,7 @@ impl eframe::App for CaliffoApp {
                         ui.close_menu();
                     }
                     if menu_item_icon(ui, &self.translator.tr("Funzione Ny di Terzaghi"), "FunzNy", include_bytes!("../../../assets/csharp_icons/CaliffoPrinc__FunzioneNydiTerzaghi1.Image.png"), true) {
-                        self.funzione_ny_dialog = FunzioneNyDialog::from_points(&self.ny_points);
+                        self.funzione_ny_dialog = FunzioneNyDialog::from_all_points(&self.ny_points, &self.project.ny_martin, &self.project.ny_kumbhojkar);
                         self.show_funzione_ny_window = true;
                         ui.close_menu();
                     }
@@ -305,7 +305,15 @@ impl eframe::App for CaliffoApp {
             .show(ctx, |ui| {
                 egui::ScrollArea::vertical().id_salt("right_scroll").auto_shrink([false, false]).show(ui, |ui| {
                     ui.push_id("section_panel", |ui| { self.section_canvas(ui); });
-                    ui.add_space(4.0);
+                    ui.add_space(3.0);
+                    ui.push_id("inline_avvisi_panel", |ui| {
+                        let live_avvisi = crate::ui::avvisi::AvvisiDialog::from_warnings(&self.warnings, true);
+                        if crate::ui::avvisi::show_avvisi_inline_panel(ui, &live_avvisi) {
+                            self.avvisi_dialog = live_avvisi;
+                            self.show_avvisi_window = true;
+                        }
+                    });
+                    ui.add_space(3.0);
                     ui.push_id("results_panel", |ui| { self.results_panel(ui); });
                 });
             });
@@ -508,7 +516,12 @@ impl eframe::App for CaliffoApp {
             let def_pts = crate::ui::funzione_ny::default_terzaghi_ny();
             match crate::ui::funzione_ny::show_funzione_ny_dialog(ctx, &mut open, &mut self.funzione_ny_dialog, &def_pts) {
                 FunzioneNyResult::Ok => {
-                    self.ny_points = self.funzione_ny_dialog.to_points();
+                    let (t_pts, m_pts, k_pts) = self.funzione_ny_dialog.to_all_points();
+                    self.ny_points = t_pts.clone();
+                    self.project.ny_terzaghi = t_pts;
+                    self.project.ny_martin = m_pts;
+                    self.project.ny_kumbhojkar = k_pts;
+                    self.sync_ny_tables_to_ctx();
                     self.show_funzione_ny_window = false;
                     self.dirty = true;
                 }
@@ -675,7 +688,7 @@ impl eframe::App for CaliffoApp {
 
         if self.show_info_window {
             let mut open = self.show_info_window;
-            crate::ui::info::show_info_dialog(ctx, &mut open, "1.9.0", "Dicembre 2026");
+            crate::ui::info::show_info_dialog(ctx, &mut open, "2.1.0", "Dicembre 2026");
             self.show_info_window = open;
         }
 

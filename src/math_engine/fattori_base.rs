@@ -33,7 +33,7 @@ pub fn Nc(fi: f64, teoria: i32) -> f64 {
     if fi > 0.0 {
         // Condizioni drenate
         match teoria {
-            TERZAGHI | MEYERHOF | BRINCH70 | VESIC | BRINCH61 | EC7 | RICHARDS | CUSTOM | GREEK => {
+            TERZAGHI | MEYERHOF | BRINCH70 | VESIC | BRINCH61 | EC7 | EC7_2024 | RICHARDS | CUSTOM | GREEK => {
                 (Nq(fi, teoria) - 1.0) / fi.tan()
             }
             ROCCIA => {
@@ -45,7 +45,7 @@ pub fn Nc(fi: f64, teoria: i32) -> f64 {
         // Condizioni non drenate
         match teoria {
             TERZAGHI => 1.5 * PI + 1.0,
-            MEYERHOF | BRINCH70 | VESIC | BRINCH61 | EC7 | CUSTOM | GREEK => {
+            MEYERHOF | BRINCH70 | VESIC | BRINCH61 | EC7 | EC7_2024 | CUSTOM | GREEK => {
                 PI + 2.0
             }
             RICHARDS => 6.0,
@@ -64,7 +64,7 @@ pub fn Nq(fi: f64, teoria: i32) -> f64 {
                 (2.0 * (0.75 * PI - fi / 2.0) * fi.tan()).exp()
                     / (2.0 * (PI / 4.0 + fi / 2.0).cos().powi(2))
             }
-            MEYERHOF | BRINCH70 | VESIC | BRINCH61 | EC7 | CUSTOM | GREEK => {
+            MEYERHOF | BRINCH70 | VESIC | BRINCH61 | EC7 | EC7_2024 | CUSTOM | GREEK => {
                 (PI * fi.tan()).exp() * Kp(fi)
             }
             RICHARDS => {
@@ -100,8 +100,8 @@ pub fn Ny(fi: f64, teoria: i32, subteoria: i32, ctx: &CalcContext) -> CalcResult
                 BRINCH70 => {
                     result.value = 1.5 * (Nq(fi, teoria) - 1.0) * fi.tan();
                 }
-                VESIC => {
-                    result.value = 2.0 * (Nq(fi, VESIC) + 1.0) * fi.tan();
+                VESIC | EC7_2024 => {
+                    result.value = 2.0 * (Nq(fi, teoria) + 1.0) * fi.tan();
                 }
                 EC7 | GREEK => {
                     result.value = 2.0 * (Nq(fi, teoria) - 1.0) * fi.tan();
@@ -203,6 +203,9 @@ pub fn Ny(fi: f64, teoria: i32, subteoria: i32, ctx: &CalcContext) -> CalcResult
                 SUBEC7 => {
                     result.value = 2.0 * (Nq(fi, EC7) - 1.0) * fi.tan();
                 }
+                SUBEC7_2024 => {
+                    result.value = 2.0 * (Nq(fi, EC7_2024) + 1.0) * fi.tan();
+                }
                 _ => {}
             }
         }
@@ -301,7 +304,7 @@ pub fn Sc(Bv: f64, Lv: f64, Be: f64, Le: f64, D: f64, C: f64, fi: f64, Vx: f64, 
                 1.0 + 0.2 * Kp(fi) * Be / Le
             }
         }
-        EC7 => {
+        EC7 | EC7_2024 => {
             if fi == 0.0 {
                 if Bv == Lv {
                     1.2
@@ -397,7 +400,7 @@ pub fn Sq(Bv: f64, Lv: f64, Be: f64, Le: f64, D: f64, C: f64, fi: f64, Vx: f64, 
                 1.0 + 0.1 * Be * Kp(fi) / Le
             }
         }
-        EC7 => {
+        EC7 | EC7_2024 => {
             if fi == 0.0 {
                 1.0
             } else {
@@ -491,7 +494,7 @@ pub fn Sy(Bv: f64, Lv: f64, Be: f64, Le: f64, C: f64, fi: f64, Vx: f64, Vy: f64,
                 1.0 + 0.1 * Be * Kp(fi) / Le
             }
         }
-        EC7 => {
+        EC7 | EC7_2024 => {
             if fi == 0.0 {
                 0.0
             } else {
@@ -761,7 +764,7 @@ pub fn Bq(eta: f64, fi: f64, teoria: i32) -> f64 {
     // NB: eta= inclinazione del piano di posa fondazione
     match teoria {
         TERZAGHI | MEYERHOF | RICHARDS | GREEK => 1.0,
-        BRINCH70 | VESIC | BRINCH61 | EC7 | ROCCIA | CUSTOM => {
+        BRINCH70 | VESIC | BRINCH61 | EC7 | EC7_2024 | ROCCIA | CUSTOM => {
             if fi == 0.0 {
                 1.0
             } else {
@@ -784,7 +787,7 @@ pub fn By(eta: f64, fi: f64, teoria: i32) -> f64 {
                 (-2.7 * eta * fi.tan()).exp()
             }
         }
-        VESIC | EC7 | ROCCIA | CUSTOM => {
+        VESIC | EC7 | EC7_2024 | ROCCIA | CUSTOM => {
             if fi == 0.0 {
                 0.0
             } else {
@@ -810,7 +813,7 @@ pub fn By(eta: f64, fi: f64, teoria: i32) -> f64 {
 // Fattore correttivo di inclinazione estradosso terreno
 pub fn Gc(beta: f64, fi: f64, teoria: i32) -> f64 {
     match teoria {
-        TERZAGHI | MEYERHOF | EC7 | RICHARDS | GREEK => 1.0,
+        TERZAGHI | MEYERHOF | EC7 | EC7_2024 | RICHARDS | GREEK => 1.0,
         BRINCH70 => {
             if fi == 0.0 {
                 2.0 * beta / (PI + 2.0)
@@ -851,7 +854,7 @@ pub fn Gc(beta: f64, fi: f64, teoria: i32) -> f64 {
 pub fn Gq(beta: f64, fi: f64, teoria: i32) -> f64 {
     // NB: beta= inclinazione dell'estradosso terreno
     match teoria {
-        TERZAGHI | MEYERHOF | EC7 | RICHARDS | GREEK => 1.0,
+        TERZAGHI | MEYERHOF | EC7 | EC7_2024 | RICHARDS | GREEK => 1.0,
         BRINCH70 | VESIC | BRINCH61 | ROCCIA | CUSTOM => {
             if fi == 0.0 {
                 1.0
@@ -867,7 +870,7 @@ pub fn Gq(beta: f64, fi: f64, teoria: i32) -> f64 {
 pub fn Gy(beta: f64, fi: f64, teoria: i32) -> f64 {
     // NB: beta= inclinazione dell'estradosso terreno
     match teoria {
-        TERZAGHI | MEYERHOF | EC7 | RICHARDS | GREEK => 1.0,
+        TERZAGHI | MEYERHOF | EC7 | EC7_2024 | RICHARDS | GREEK => 1.0,
         BRINCH70 | VESIC | BRINCH61 | ROCCIA | CUSTOM => {
             if fi == 0.0 {
                 0.0

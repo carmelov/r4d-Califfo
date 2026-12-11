@@ -252,6 +252,7 @@ fn stampa_ny_rtf(doc: &mut RtfDoc, ennegamma: i32, eng: bool) {
         SUBMEY => { doc.txt("=(N"); doc.sub("q"); doc.txt("-1)·tan(1.4·"); doc.sym("j"); doc.txt(") - Meyerhof (1963)"); }
         SUBBRC70 => { doc.txt("=1.5·(N"); doc.sub("q"); doc.txt("-1)·tan("); doc.sym("j"); doc.txt(") - Brinch Hansen (1970)"); }
         SUBVESIC => { doc.txt("=2·(N"); doc.sub("q"); doc.txt("+1)·tan("); doc.sym("j"); doc.txt(") - Vesic (1975)"); }
+        SUBEC7_2024 => { doc.txt("=2·(N"); doc.sub("q"); doc.txt("+1)·tan("); doc.sym("j"); doc.txt(") - EC7 (2024) [2a gen]"); }
         _ => { doc.txt("=2·(N"); doc.sub("q"); doc.txt("-1)·tan("); doc.sym("j"); doc.txt(") - EC7 (2004)"); }
     }
 }
@@ -263,7 +264,7 @@ pub fn genera_tabulato_rtf(
     nome_file: &str,
 ) -> String {
     let eng = opts.lingua == LinguaTabulato::Inglese;
-    let mut doc = RtfDoc::new("CALIFFO 1.9.0", nome_file);
+    let mut doc = RtfDoc::new("CALIFFO 2.1.0", nome_file);
 
     let (u0_f, u0_d, u0_dig) = (project.unita[0].fattU as f64, &project.unita[0].descr, project.unita[0].digit.max(0) as usize);
     let (u1_f, u1_d, u1_dig) = (project.unita[1].fattU as f64, &project.unita[1].descr, project.unita[1].digit.max(0) as usize);
@@ -280,7 +281,7 @@ pub fn genera_tabulato_rtf(
         doc.para_style("\\tx2551\\tqr\\tx5100\\tx5386\\tqr\\tx9071");
         let t_name = match project.gf.teoria {
             TERZAGHI => "TERZAGHI (1943)", MEYERHOF => "MEYERHOF (1963)", BRINCH70 => "BRINCH HANSEN (1970)",
-            VESIC => "VESIC (1975)", EC7 => "EC7-2004", RICHARDS => "RICHARDS (1993)",
+            VESIC => "VESIC (1975)", EC7 => "EC7-2004", EC7_2024 => "EC7 (2024) [2a gen]", RICHARDS => "RICHARDS (1993)",
             ROCCIA => "ROCCE (1968)", CUSTOM => "CUSTOM", _ => "GREEK (EAK2000)",
         };
         doc.txt(if eng { "Static theory: " } else { "Teoria statica: " });

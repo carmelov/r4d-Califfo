@@ -54,7 +54,7 @@ pub fn show_simbologia_dialog(ctx: &egui::Context, open: &mut bool, teoria: i32)
             true, true, true, true, true, true,
             "", "",
         ),
-        EC7 => (
+        EC7 | EC7_2024 => (
             "Teoria: EC7-2004 (2004)",
             "qult=c'·Nc·sc·ic·bc+", "q'·Nq·sq·iq·bq+", "0.5·y·B'·Ny·sy·iy·by",
             true, false, true, true, false,

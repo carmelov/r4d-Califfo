@@ -67,14 +67,14 @@ impl CaliffoApp {
                         };
                         hdr_cols(ui, "");
                         let teoria = self.project.gf.teoria;
-                        let has_bg = matches!(teoria, 2 | 3 | 4 | 5 | 6 | 7 | 8);
+                        let has_bg = matches!(teoria, 2 | 3 | 4 | 5 | 6 | 7 | 8 | 10);
                         let rows: [(&str, [bool; 3], [f64; 3]); 8] = [
                             ("Nc, Nq, Ny", [true, !self.project.gf.drenata, !self.project.gf.drenata], [self.nc_val, self.nq_val, self.ny_val]),
                             ("sc, sq, sy", [true, teoria != 0, !self.project.gf.drenata], [self.sc_val, self.sq_val, self.sy_val]),
                             ("dc, dq, dy", [teoria != 0 && teoria != 5, teoria != 0 && teoria != 5, !self.project.gf.drenata && teoria != 0 && teoria != 5], [self.dc_val, self.dq_val, self.dy_val]),
                             ("ic, iq, iy", [teoria != 0, teoria != 0, !self.project.gf.drenata && teoria != 0], [self.ic_val, self.iq_val, self.iy_val]),
                             ("bc, bq, by", [has_bg, has_bg && !self.project.gf.drenata, has_bg && !self.project.gf.drenata], [self.bc_val, self.bq_val, self.by_val]),
-                            ("gc, gq, gy", [has_bg && teoria != 5, has_bg && teoria != 5 && !self.project.gf.drenata, has_bg && teoria != 5 && !self.project.gf.drenata], [self.gc_val, self.gq_val, self.gy_val]),
+                            ("gc, gq, gy", [has_bg && teoria != 5 && teoria != 10, has_bg && teoria != 5 && teoria != 10 && !self.project.gf.drenata, has_bg && teoria != 5 && teoria != 10 && !self.project.gf.drenata], [self.gc_val, self.gq_val, self.gy_val]),
                             ("pc, pq, py", [self.project.gf.punz, self.project.gf.punz, self.project.gf.punz], [self.pc_val, self.pq_val, self.py_val]),
                             ("ec, eq, ey", [self.project.gf.sisma > 0, self.project.gf.sisma > 0, self.project.gf.sisma > 0], [self.ec_val, self.eq_val, self.ey_val]),
                         ];

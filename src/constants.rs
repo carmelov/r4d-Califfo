@@ -12,6 +12,7 @@ pub const ROCCIA: i32 = 6;
 pub const CUSTOM: i32 = 7;
 pub const GREEK: i32 = 8;
 pub const BRINCH61: i32 = 9;
+pub const EC7_2024: i32 = 10;
 
 // Teorie sismiche cinematiche
 pub const CINPSEUDO: i32 = 0;
@@ -49,6 +50,7 @@ pub const SUBMEY: i32 = 18;
 pub const SUBBRC70: i32 = 19;
 pub const SUBVESIC: i32 = 20;
 pub const SUBEC7: i32 = 21;
+pub const SUBEC7_2024: i32 = 22;
 
 // Criteri di punzonamento
 pub const PUNZTERZA: i32 = 0;

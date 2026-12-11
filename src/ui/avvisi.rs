@@ -145,3 +145,60 @@ pub fn show_avvisi_dialog(ctx: &egui::Context, open: &mut bool, state: &AvvisiDi
         *open = false;
     }
 }
+
+/// Pannello compatto sempre visibile nella schermata principale con riepilogo avvisi in tempo reale
+pub fn show_avvisi_inline_panel(ui: &mut egui::Ui, state: &AvvisiDialog) -> bool {
+    let mut open_full = false;
+    let count = state.righe.len();
+    let border = Stroke::new(1.0_f32, Color32::from_rgb(128, 128, 128));
+    let title_color = if count > 0 {
+        Color32::from_rgb(175, 45, 20)
+    } else {
+        Color32::from_rgb(40, 110, 50)
+    };
+
+    egui::Frame::none()
+        .stroke(border)
+        .fill(Color32::from_rgb(248, 248, 246))
+        .inner_margin(Vec2::new(6.0, 2.0))
+        .show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.label(
+                    egui::RichText::new(format!("AVVISI ({}):", count))
+                        .strong()
+                        .size(11.5)
+                        .color(title_color),
+                );
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.add(egui::Button::new(egui::RichText::new("Dettagli...").small())).clicked() {
+                        open_full = true;
+                    }
+                });
+            });
+
+            egui::ScrollArea::vertical()
+                .id_salt("inline_avvisi_scroll")
+                .max_height(24.0)
+                .min_scrolled_height(16.0)
+                .show(ui, |ui| {
+                    ui.set_min_width(ui.available_width());
+                    if count == 0 {
+                        ui.label(
+                            egui::RichText::new("Nessuna anomalia rilevata.")
+                                .small()
+                                .color(Color32::DARK_GRAY),
+                        );
+                    } else {
+                        for (i, r) in state.righe.iter().enumerate() {
+                            ui.label(
+                                egui::RichText::new(format!("{}. [{}] {} -> {}", i + 1, r.scope, r.incon, r.azion))
+                                    .small()
+                                    .color(Color32::from_rgb(35, 35, 35)),
+                            );
+                        }
+                    }
+                });
+        });
+
+    open_full
+}

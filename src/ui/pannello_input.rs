@@ -22,22 +22,12 @@ impl CaliffoApp {
                     .min_col_width(112.0)
                     .spacing([4.0, 2.0])
                     .show(ui, |ui| {
-                        for &(idx, lbl) in &[(0usize, "Terzaghi '43"), (3, "Brinch Hansen '70"), (5, "EC7-2004"), (7, &self.translator.tr("Roccia"))] {
+                        for &(idx, lbl) in &[(0usize, "Terzaghi '43"), (3, "Brinch Hansen '70"), (5, "EC7-2004"), (10, "EC7 (2024) [2a gen]"), (7, &self.translator.tr("Roccia"))] {
                             if ui.radio(self.project.gf.teoria == idx as i32, lbl).clicked() {
                                 self.project.gf.teoria = idx as i32;
                                 self.selected_theory = idx;
                                 self.dirty = true;
                             }
-                        }
-                        if self.project.gf.teoria == constants::ROCCIA {
-                            ui.horizontal(|ui| {
-                                ui.label("RQD:");
-                                if ui.add(egui::DragValue::new(&mut self.project.gf.rdq).speed(0.01).range(0.0..=1.0).fixed_decimals(2)).changed() {
-                                    self.dirty = true;
-                                }
-                            });
-                        } else {
-                            ui.label("");
                         }
                         ui.end_row();
 
@@ -49,6 +39,15 @@ impl CaliffoApp {
                             }
                         }
                         ui.end_row();
+                        if self.project.gf.teoria == constants::ROCCIA {
+                            ui.horizontal(|ui| {
+                                ui.label("RQD:");
+                                if ui.add(egui::DragValue::new(&mut self.project.gf.rdq).speed(0.01).range(0.0..=1.0).fixed_decimals(2)).changed() {
+                                    self.dirty = true;
+                                }
+                            });
+                            ui.end_row();
+                        }
                     });
 
                 let ny_names = [
@@ -57,7 +56,7 @@ impl CaliffoApp {
                     "Feda (1961)", "Krizek (1965)", "Ingra & Baecher (L/B=6)", "Ingra & Baecher (L/B=1)",
                     "Zhu & altri - Terzaghi", "Zhu & altri - altre teorie", "Zhu & altri - criterio minimo",
                     "Martin (2005)", "Kunbhojkar (1993)", "Terzaghi (1943)", "Brinch Hansen (1961)",
-                    "Meyerhof (1963)", "Brinch Hansen (1970)", "Vesic (1975)", "EC7-2004",
+                    "Meyerhof (1963)", "Brinch Hansen (1970)", "Vesic (1975)", "EC7-2004", "EC7 (2024) [2a gen]",
                 ];
                 let cur_ny = (self.project.gf.ennegamma as usize).min(ny_names.len() - 1);
                 ui.horizontal(|ui| {
@@ -166,6 +165,7 @@ impl CaliffoApp {
                         0 => "qlim=c'·Nc·sc+q'·Nq+0.5·γ2·B·Ny·sy",
                         1 => "qlim=c'·Nc·sc·dc·ic+q'·Nq·sq·dq·iq+0.5·γ2·B'·Ny·sy·dy·iy",
                         5 => "qlim=c'·Nc·sc·ic·bc+q'·Nq·sq·iq·bq+0.5·γ2·B'·Ny·sy·iy·by",
+                        10 => "qlim=c'·Nc·sc·dc·ic·bc+q'·Nq·sq·dq·iq·bq+0.5·γ2·B'·Ny·sy·dy·iy·by",
                         6 => "qlim=c'·Nc+q·Nq+0.5·γ2·B·Ny",
                         9 => "qlim=c'·Nc·sc·ic+q'·Nq·sq·iq+0.5·γ2·B'·Ny·sy·iy",
                         _ => "qlim=c'·Nc·sc·dc·ic·bc·gc+q'·Nq·sq·dq·iq·bq·gq+0.5·γ2·B'·Ny·sy·dy·iy·by·gy",
@@ -177,6 +177,7 @@ impl CaliffoApp {
                         3 => "qlim=cu·Nc·(1+sc+dc-ic-bc-gc)+qtot",
                         4 => "qlim=cu·Nc·sc·dc·ic·bc·gc+qtot-γ2·B'·sen(β)",
                         5 => "qlim=cu·Nc·sc·ic·bc+qtot",
+                        10 => "qlim=cu·Nc·sc·dc·ic·bc+qtot",
                         6 => "qlim=cu·Nc+qtot",
                         9 => "qlim=cu·Nc·sc·ic+qtot",
                         _ => "qlim=cu·Nc·sc·dc·ic·bc·gc+qtot",
@@ -286,6 +287,15 @@ impl CaliffoApp {
                             }
                         }
                         ui.end_row();
+                        if self.project.gf.teoria == constants::ROCCIA {
+                            ui.horizontal(|ui| {
+                                ui.label("RQD:");
+                                if ui.add(egui::DragValue::new(&mut self.project.gf.rdq).speed(0.01).range(0.0..=1.0).fixed_decimals(2)).changed() {
+                                    self.dirty = true;
+                                }
+                            });
+                            ui.end_row();
+                        }
                     });
             });
     }

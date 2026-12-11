@@ -8,6 +8,7 @@ pub const BRINCH61: i32 = 2;
 pub const BRINCH70: i32 = 3;
 pub const VESIC: i32 = 4;
 pub const EC7: i32 = 5;
+pub const EC7_2024: i32 = 10;
 pub const RICHARDS: i32 = 6;
 pub const ROCCIA: i32 = 7;
 pub const CUSTOM: i32 = 8;
@@ -45,7 +46,7 @@ impl SuperficieRottura {
                 (project.gf.alfab as f64).to_radians(),
                 (project.gf.alfap as f64).to_radians(),
             ),
-            EC7 => ((project.gf.alfab as f64).to_radians(), 0.0),
+            EC7 | EC7_2024 => ((project.gf.alfab as f64).to_radians(), 0.0),
             _ => (
                 (project.gf.alfab as f64).to_radians(),
                 (project.gf.alfap as f64).to_radians(),

@@ -97,36 +97,94 @@ pub fn default_terzaghi_ny() -> Vec<(f32, f32)> {
     ]
 }
 
+pub fn default_martin_ny() -> Vec<(f32, f32)> {
+    let d = crate::math_engine::nymrt_default();
+    let n = (d.numpunti.max(0) as usize).min(100);
+    (0..n).map(|i| (d.asc[i], d.ord[i])).collect()
+}
+
+pub fn default_kumbhojkar_ny() -> Vec<(f32, f32)> {
+    let d = crate::math_engine::nykbj_default();
+    let n = (d.numpunti.max(0) as usize).min(100);
+    (0..n).map(|i| (d.asc[i], d.ord[i])).collect()
+}
+
 #[derive(Debug, Clone)]
 pub struct FunzioneNyDialog {
-    /// 100 righe: (testo_fi, testo_ny)
+    /// Tabella attiva: 0 = Terzaghi (1943), 1 = Martin (2005), 2 = Kumbhojkar (1993)
+    pub tab_attiva: usize,
+    /// 3 tabelle da 100 righe ciascuna: [Terzaghi, Martin, Kumbhojkar]
+    pub tabelle: [Vec<(String, String)>; 3],
+    /// Alias compatibile per la tabella correntemente visualizzata
     pub righe: Vec<(String, String)>,
     pub riga_corrente: usize,
 }
 
 impl Default for FunzioneNyDialog {
     fn default() -> Self {
-        let mut dlg = Self {
-            righe: vec![(String::new(), String::new()); 100],
-            riga_corrente: 0,
-        };
-        dlg.ripristina_default(&default_terzaghi_ny());
-        dlg
+        Self::from_all_points(&default_terzaghi_ny(), &default_martin_ny(), &default_kumbhojkar_ny())
     }
 }
 
 impl FunzioneNyDialog {
-    pub fn from_points(pts: &[(f32, f32)]) -> Self {
-        let mut dlg = Self {
-            righe: vec![(String::new(), String::new()); 100],
-            riga_corrente: 0,
-        };
-        if pts.is_empty() {
-            dlg.ripristina_default(&default_terzaghi_ny());
-        } else {
-            dlg.ripristina_default(pts);
+    fn fill_rows(pts: &[(f32, f32)]) -> Vec<(String, String)> {
+        let mut rows = vec![(String::new(), String::new()); 100];
+        for (k, &(x, y)) in pts.iter().take(100).enumerate() {
+            rows[k].0 = format!("{:.2}", x);
+            rows[k].1 = format!("{:.4}", y);
         }
-        dlg
+        rows
+    }
+
+    fn parse_rows(rows: &[(String, String)]) -> Vec<(f32, f32)> {
+        let mut out = Vec::new();
+        for (k, (sx, sy)) in rows.iter().enumerate() {
+            let x = sx.trim().replace(',', ".").parse::<f32>().unwrap_or(0.0);
+            let y = sy.trim().replace(',', ".").parse::<f32>().unwrap_or(0.0);
+            if x != 0.0 || y != 0.0 || k == 0 {
+                out.push((x, y));
+            }
+        }
+        out
+    }
+
+    pub fn from_points(pts: &[(f32, f32)]) -> Self {
+        let t = if pts.is_empty() { default_terzaghi_ny() } else { pts.to_vec() };
+        Self::from_all_points(&t, &default_martin_ny(), &default_kumbhojkar_ny())
+    }
+
+    pub fn from_all_points(terz: &[(f32, f32)], mart: &[(f32, f32)], kumb: &[(f32, f32)]) -> Self {
+        let d0 = default_terzaghi_ny();
+        let d1 = default_martin_ny();
+        let d2 = default_kumbhojkar_ny();
+        let t0 = Self::fill_rows(if terz.is_empty() { &d0 } else { terz });
+        let t1 = Self::fill_rows(if mart.is_empty() { &d1 } else { mart });
+        let t2 = Self::fill_rows(if kumb.is_empty() { &d2 } else { kumb });
+        Self {
+            tab_attiva: 0,
+            righe: t0.clone(),
+            tabelle: [t0, t1, t2],
+            riga_corrente: 0,
+        }
+    }
+
+    pub fn switch_tab(&mut self, new_tab: usize) {
+        let cur = self.tab_attiva.min(2);
+        self.tabelle[cur] = self.righe.clone();
+        let next = new_tab.min(2);
+        self.tab_attiva = next;
+        self.righe = self.tabelle[next].clone();
+        self.riga_corrente = 0;
+    }
+
+    pub fn to_all_points(&mut self) -> (Vec<(f32, f32)>, Vec<(f32, f32)>, Vec<(f32, f32)>) {
+        let cur = self.tab_attiva.min(2);
+        self.tabelle[cur] = self.righe.clone();
+        (
+            Self::parse_rows(&self.tabelle[0]),
+            Self::parse_rows(&self.tabelle[1]),
+            Self::parse_rows(&self.tabelle[2]),
+        )
     }
 
     pub fn ripristina_default(&mut self, pts: &[(f32, f32)]) {
@@ -193,15 +251,25 @@ pub fn show_funzione_ny_dialog(
     let maroon = Color32::from_rgb(128, 0, 0);
     let font_sm = FontId::proportional(11.0);
 
-    egui::Window::new("Funzione Ny di Terzaghi")
+    egui::Window::new("Tabelle funzione Ny (Terzaghi, Martin, Kumbhojkar)")
         .open(open)
         .resizable(false)
         .collapsible(false)
-        .fixed_size([724.0, 381.0])
+        .fixed_size([724.0, 405.0])
         .show(ctx, |ui| {
             let vis = ui.visuals_mut();
             vis.widgets.inactive.weak_bg_fill = Color32::from_rgb(242, 242, 242);
             vis.widgets.inactive.bg_stroke = border;
+
+            ui.horizontal(|ui| {
+                ui.label(egui::RichText::new("Curva Ny da visualizzare / modificare:").strong().small());
+                for (idx, lbl) in [(0, "Terzaghi (1943)"), (1, "Martin (2005)"), (2, "Kumbhojkar (1993)")] {
+                    if ui.selectable_label(state.tab_attiva == idx, lbl).clicked() && state.tab_attiva != idx {
+                        state.switch_tab(idx);
+                    }
+                }
+            });
+            ui.separator();
 
             ui.horizontal_top(|ui| {
                 // COLONNA SINISTRA: Punti diagramma (max 100) + TabFunz
@@ -385,7 +453,11 @@ pub fn show_funzione_ny_dialog(
 
                     ui.horizontal(|ui| {
                         if ui.add_sized([153.0, 23.0], egui::Button::new("Ripristina valori di default")).clicked() {
-                            let def = if default_pts.is_empty() { default_terzaghi_ny() } else { default_pts.to_vec() };
+                            let def = match state.tab_attiva {
+                                1 => default_martin_ny(),
+                                2 => default_kumbhojkar_ny(),
+                                _ => if default_pts.is_empty() { default_terzaghi_ny() } else { default_pts.to_vec() },
+                            };
                             state.ripristina_default(&def);
                         }
                         ui.add_space(4.0);

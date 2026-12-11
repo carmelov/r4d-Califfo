@@ -28,7 +28,7 @@ impl CaliffoApp {
         let (fl, _, digl) = self.get_u(0);
         let (_, _, digv) = self.get_u(4);
         let (_, _, digs) = self.get_u(3);
-        let canvas_size = egui::vec2(ui.available_width(), 225.0);
+        let canvas_size = egui::vec2(ui.available_width(), 182.0);
         let (response, painter) = ui.allocate_painter(canvas_size, egui::Sense::hover());
         let top = response.rect.top();
         let left = response.rect.left();
@@ -89,7 +89,7 @@ impl CaliffoApp {
             egui::pos2(fcx + 10.0, y_pc - 13.0),
             egui::pos2(fcx, y_pc - 1.0),
         ], red, egui::Stroke::new(1.0_f32, black)));
-        painter.text(egui::pos2(fcx, y_pc - 15.0), egui::Align2::CENTER_BOTTOM, "Piano campagna", egui::FontId::proportional(11.0), black);
+        painter.text(egui::pos2(fcx.max(left + 54.0), y_pc - 15.0), egui::Align2::CENTER_BOTTOM, "Piano campagna", egui::FontId::proportional(11.0), black);
         // Bulbo superficie di rottura (centrato sullo spigolo destro della fondazione, come nel C#)
         let fi = self.eq_fi.clamp(0.0, 45.0_f64.to_radians());
         let psi_a = if self.project.gf.teoria == 0 {
@@ -211,7 +211,7 @@ impl CaliffoApp {
 
     fn draw_vista_alto(&self, ui: &mut egui::Ui) {
         let (fl, _, digl) = self.get_u(0);
-        let canvas_size = egui::vec2(ui.available_width(), 225.0);
+        let canvas_size = egui::vec2(ui.available_width(), 182.0);
         let (response, painter) = ui.allocate_painter(canvas_size, egui::Sense::hover());
         let left = response.rect.left();
         let right = response.rect.right();

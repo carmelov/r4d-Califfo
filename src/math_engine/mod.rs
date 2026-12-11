@@ -80,8 +80,8 @@ impl Default for CalcContext {
             fattGss: 1.25,
             warnings: Vec::new(),
             ny1grado: ny1grado_default(),
-            nymrt: PuntiDiagramma::default(),
-            nykbj: PuntiDiagramma::default(),
+            nymrt: nymrt_default(),
+            nykbj: nykbj_default(),
         }
     }
 }

@@ -309,9 +309,31 @@ impl CaliffoProject {
         project.gf.manG.ni = Self::parse_f32(&lines[idx], true)?; idx += 1;
         project.gf.manG.Es = Self::parse_f32(&lines[idx], true)?; idx += 1;
         project.gf.manG.G = Self::parse_f32(&lines[idx], true)?; idx += 1;
-        if inc >= 1 {
+        if inc >= 1 && idx < lines.len() {
             project.gf.manG.manual = Self::parse_bool_int(&lines[idx])?;
-            // idx non viene più incrementato perché è l'ultima lettura
+            idx += 1;
+        }
+        // Supporto retro- e cross-compatibile per BLOCCO_NY_V2 (CLF_1.13):
+        // i vecchi .clf terminano qui e vengono caricati al 100% senza errori.
+        if idx < lines.len() && lines[idx].trim() == "BLOCCO_NY_V2" {
+            idx += 1;
+            let read_table = |lines: &[String], idx: &mut usize| -> io::Result<Vec<(f32, f32)>> {
+                if *idx >= lines.len() { return Ok(Vec::new()); }
+                let n = Self::parse_i32(&lines[*idx])?.max(0) as usize;
+                *idx += 1;
+                let mut pts = Vec::with_capacity(n);
+                for _ in 0..n {
+                    if *idx + 1 >= lines.len() { break; }
+                    let x = Self::parse_f32(&lines[*idx], false)?;
+                    let y = Self::parse_f32(&lines[*idx + 1], false)?;
+                    *idx += 2;
+                    pts.push((x, y));
+                }
+                Ok(pts)
+            };
+            project.ny_terzaghi = read_table(&lines, &mut idx)?;
+            project.ny_martin = read_table(&lines, &mut idx)?;
+            project.ny_kumbhojkar = read_table(&lines, &mut idx)?;
         }
         Ok(project)
     }
@@ -402,6 +424,35 @@ impl CaliffoProject {
         writeln!(writer, "{:.6}", self.gf.manG.Es)?;
         writeln!(writer, "{:.6}", self.gf.manG.G)?;
         writeln!(writer, "{}", if self.gf.manG.manual { 1 } else { 0 })?;
+
+        // Scrive BLOCCO_NY_V2 in coda (compatibile con CLF_1.13 e ignorato dai lettori legacy)
+        let write_table = |writer: &mut BufWriter<fs::File>, pts: &[(f32, f32)]| -> io::Result<()> {
+            writeln!(writer, "{}", pts.len())?;
+            for &(x, y) in pts {
+                writeln!(writer, "{:.6}", x)?;
+                writeln!(writer, "{:.6}", y)?;
+            }
+            Ok(())
+        };
+        let t_pts = if self.ny_terzaghi.is_empty() {
+            crate::ui::funzione_ny::default_terzaghi_ny()
+        } else {
+            self.ny_terzaghi.clone()
+        };
+        let m_pts = if self.ny_martin.is_empty() {
+            crate::ui::funzione_ny::default_martin_ny()
+        } else {
+            self.ny_martin.clone()
+        };
+        let k_pts = if self.ny_kumbhojkar.is_empty() {
+            crate::ui::funzione_ny::default_kumbhojkar_ny()
+        } else {
+            self.ny_kumbhojkar.clone()
+        };
+        writeln!(writer, "BLOCCO_NY_V2")?;
+        write_table(&mut writer, &t_pts)?;
+        write_table(&mut writer, &m_pts)?;
+        write_table(&mut writer, &k_pts)?;
 
         Ok(())
     }

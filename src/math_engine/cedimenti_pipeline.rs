@@ -614,7 +614,7 @@ pub fn riempi_input(
             inp.eta = gf.alfab as f64 * std::f64::consts::PI / 180.0;
             inp.beta = gf.alfap as f64 * std::f64::consts::PI / 180.0;
         }
-        EC7 => {
+        EC7 | EC7_2024 => {
             inp.eta = gf.alfab as f64 * std::f64::consts::PI / 180.0;
             inp.beta = 0.0;
             if gf.alfab != 0.0 {

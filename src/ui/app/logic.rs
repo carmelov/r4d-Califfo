@@ -184,9 +184,39 @@ impl CaliffoApp {
         self.dirty = true;
     }
 
+    pub(super) fn sync_ny_tables_to_ctx(&mut self) {
+        let to_pd = |pts: &[(f32, f32)]| -> crate::models::PuntiDiagramma {
+            let mut pd = crate::models::PuntiDiagramma::default();
+            let n = pts.len().min(100);
+            pd.numpunti = n as i32;
+            for i in 0..n {
+                pd.asc[i] = pts[i].0;
+                pd.ord[i] = pts[i].1;
+            }
+            pd
+        };
+        if !self.project.ny_terzaghi.is_empty() {
+            self.ny_points = self.project.ny_terzaghi.clone();
+            self.calc_ctx.ny1grado = to_pd(&self.project.ny_terzaghi);
+        } else {
+            self.calc_ctx.ny1grado = crate::math_engine::ny1grado_default();
+        }
+        if !self.project.ny_martin.is_empty() {
+            self.calc_ctx.nymrt = to_pd(&self.project.ny_martin);
+        } else {
+            self.calc_ctx.nymrt = crate::math_engine::nymrt_default();
+        }
+        if !self.project.ny_kumbhojkar.is_empty() {
+            self.calc_ctx.nykbj = to_pd(&self.project.ny_kumbhojkar);
+        } else {
+            self.calc_ctx.nykbj = crate::math_engine::nykbj_default();
+        }
+    }
+
     pub(super) fn load_file(&mut self, path: &std::path::Path) {
         if let Ok(project) = crate::models::CaliffoProject::load(path) {
             self.project = project;
+            self.sync_ny_tables_to_ctx();
             self.current_file = path.to_string_lossy().to_string();
             if !self.recent_files.contains(&self.current_file) {
                 self.recent_files.insert(0, self.current_file.clone());
