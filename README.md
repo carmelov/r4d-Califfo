@@ -1,4 +1,4 @@
-# CALIFFO 2.1.1.0
+# CALIFFO 2.1.2.0
 
 Software per il calcolo della capacità portante e dei cedimenti delle fondazioni superficiali secondo le NTC 2018.
 
