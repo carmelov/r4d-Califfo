@@ -10,6 +10,7 @@ pub mod unita_misura;
 pub mod cedimenti_bowles;
 pub mod cedimenti_mayne_poulos;
 pub mod bulbo_tensioni;
+pub mod consolidazione;
 pub mod sisma_dm2008;
 pub mod generica;
 pub mod funzione_ny;

@@ -15,6 +15,7 @@ use crate::ui::cedimenti_fox::CedimentiFoxDialog;
 use crate::ui::cedimenti_bowles::CedimentiBowlesDialog;
 use crate::ui::cedimenti_mayne_poulos::CedimentiMaynePoulosDialog;
 use crate::ui::bulbo_tensioni::BulboTensioniDialog;
+use crate::ui::consolidazione::ConsolidazioneDialog;
 use crate::ui::sisma_dm2008::{SismaDM2008Dialog, SismaDM2008Result};
 use crate::ui::generica::{GenericaDialog, GenericaDialogResult};
 use crate::ui::funzione_ny::{FunzioneNyDialog, FunzioneNyResult};
@@ -180,6 +181,8 @@ pub struct CaliffoApp {
     pub mayne_poulos_dialog: CedimentiMaynePoulosDialog,
     pub show_bulbo_window: bool,
     pub bulbo_dialog: BulboTensioniDialog,
+    pub show_consolidazione_window: bool,
+    pub consolidazione_dialog: ConsolidazioneDialog,
     pub show_sisma_window: bool,
     pub sisma_dialog: SismaDM2008Dialog,
     pub show_generica_window: bool, 
