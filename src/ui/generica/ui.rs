@@ -205,40 +205,37 @@ pub fn show_generica_dialog(
                                     state.ins_dist_vis = false;
                                     state.ins_punto_label = "1° punto:".to_string();
                                 }
-                                if csharp_icon_btn(ui, false, "Importa poligono da file .DXF", "SpImportDXF", include_bytes!("../../../assets/generica/SpImportDXF.Image.png")).clicked() {
+                                if csharp_icon_btn(ui, false, "Importa poligono e punti forza da file .DXF", "SpImportDXF", include_bytes!("../../../assets/generica/SpImportDXF.Image.png")).clicked() {
                                     if let Some(path) = rfd::FileDialog::new().add_filter("DXF", &["dxf"]).pick_file() {
                                         if let Ok(txt) = std::fs::read_to_string(path) {
-                                            let lines: Vec<&str> = txt.lines().collect();
-                                            let mut i = 0;
-                                            while i < lines.len() {
-                                                if lines[i].trim().eq_ignore_ascii_case("LWPOLYLINE") {
-                                                    state.riordina_undo();
-                                                    state.un[0].tipo = 1;
-                                                    state.un[0].numero = state.gf.numv.max(0) as usize;
-                                                    for k in 0..state.un[0].numero {
-                                                        state.un[0].x[k] = state.gf.x[k];
-                                                        state.un[0].y[k] = state.gf.y[k];
-                                                    }
-                                                    state.un[0].operazione = state.operazione;
-                                                    state.operazione += 1;
-                                                    let mut nv = 0;
-                                                    let mut has_x = false;
-                                                    let mut has_y = false;
-                                                    i += 1;
-                                                    while i + 1 < lines.len() && lines[i].trim() != "0" && nv < 100 {
-                                                        let code = lines[i].trim();
-                                                        let val = lines[i + 1].trim();
-                                                        if code == "10" { if let Ok(x) = val.parse::<f32>() { state.gf.x[nv] = x; has_x = true; } }
-                                                        else if code == "20" { if let Ok(y) = val.parse::<f32>() { state.gf.y[nv] = y; has_y = true; } }
-                                                        if has_x && has_y { nv += 1; has_x = false; has_y = false; }
-                                                        i += 2;
-                                                    }
-                                                    state.gf.numv = nv as i32;
-                                                    state.ricalcola_geometria();
-                                                    state.zoom_estensione(435.0, 342.0);
-                                                    break;
+                                            let dxf = crate::dxf_io::parse_dxf_str(&txt);
+                                            let scale = dxf.scale_to_cm() as f32;
+                                            if let Some(poly) = dxf.polygons.first() {
+                                                state.riordina_undo();
+                                                state.un[0].tipo = 1;
+                                                state.un[0].numero = state.gf.numv.max(0) as usize;
+                                                for k in 0..state.un[0].numero {
+                                                    state.un[0].x[k] = state.gf.x[k];
+                                                    state.un[0].y[k] = state.gf.y[k];
                                                 }
-                                                i += 1;
+                                                state.un[0].operazione = state.operazione;
+                                                state.operazione += 1;
+                                                let nv = poly.vertices.len().min(100);
+                                                for (k, &(vx, vy)) in poly.vertices.iter().take(nv).enumerate() {
+                                                    state.gf.x[k] = (vx as f32) * scale;
+                                                    state.gf.y[k] = (vy as f32) * scale;
+                                                }
+                                                state.gf.numv = nv as i32;
+                                                if !dxf.points.is_empty() {
+                                                    let np = dxf.points.len().min(NMAXFRZ);
+                                                    for (k, &(px, py)) in dxf.points.iter().take(np).enumerate() {
+                                                        state.gf.xpf[k] = (px as f32) * scale;
+                                                        state.gf.ypf[k] = (py as f32) * scale;
+                                                    }
+                                                    state.gf.numpf = np as i32;
+                                                }
+                                                state.ricalcola_geometria();
+                                                state.zoom_estensione(435.0, 342.0);
                                             }
                                         }
                                     }

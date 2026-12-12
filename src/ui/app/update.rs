@@ -10,7 +10,7 @@ impl eframe::App for CaliffoApp {
                 .and_then(|s| s.to_str())
                 .unwrap_or(self.current_file.as_str())
         };
-        ctx.send_viewport_cmd(egui::ViewportCommand::Title(format!("CALIFFO 2.1.4 - [{}]", nome_finestra)));
+        ctx.send_viewport_cmd(egui::ViewportCommand::Title(format!("CALIFFO 2.1.5 - [{}]", nome_finestra)));
 
         self.updater.poll();
         ctx.set_zoom_factor(self.ui_zoom);
@@ -131,7 +131,7 @@ impl eframe::App for CaliffoApp {
                     ui.separator();
                     if menu_item_noicon(ui, &self.translator.tr("Consolidazione primaria e secondaria nel tempo"), true) {
                         self.consolidazione_dialog.numcomb = 0;
-                        self.consolidazione_dialog.aggiorna_da_progetto(&self.project);
+                        self.consolidazione_dialog.carica_da_progetto(&self.project);
                         self.show_consolidazione_window = true;
                         ui.close_menu();
                     }
@@ -463,9 +463,29 @@ impl eframe::App for CaliffoApp {
             crate::ui::bulbo_tensioni::show_bulbo_tensioni_dialog(ctx, &mut open, &mut self.bulbo_dialog, &self.project);
             self.show_bulbo_window = open;
         }
+        // Salvataggio screenshot PNG richiesto da moduli grafici (es. Consolidazione)
+        let mut shot_img = None;
+        ctx.input(|i| {
+            for ev in &i.events {
+                if let egui::Event::Screenshot { image, .. } = ev {
+                    shot_img = Some(image.clone());
+                }
+            }
+        });
+        if let Some(img) = shot_img {
+            if let Some(p) = rfd::FileDialog::new().add_filter("PNG", &["png"]).set_file_name("grafico_califfo.png").save_file() {
+                let (w, h) = (img.width() as u32, img.height() as u32);
+                let mut raw = Vec::with_capacity((w * h * 4) as usize);
+                for px in &img.pixels { raw.extend_from_slice(&[px.r(), px.g(), px.b(), px.a()]); }
+                if let Some(buf) = image::RgbaImage::from_raw(w, h, raw) {
+                    let _ = buf.save(&p);
+                    self.consolidazione_dialog.status_msg = format!("Salvato PNG: {}", p.display());
+                }
+            }
+        }
         if self.show_consolidazione_window {
             let mut open = self.show_consolidazione_window;
-            crate::ui::consolidazione::show_consolidazione_dialog(ctx, &mut open, &mut self.consolidazione_dialog, &self.project);
+            crate::ui::consolidazione::show_consolidazione_dialog(ctx, &mut open, &mut self.consolidazione_dialog, &mut self.project);
             self.show_consolidazione_window = open;
         }
 
@@ -712,7 +732,7 @@ impl eframe::App for CaliffoApp {
 
         if self.show_info_window {
             let mut open = self.show_info_window;
-            crate::ui::info::show_info_dialog(ctx, &mut open, "2.1.4", "Dicembre 2026");
+            crate::ui::info::show_info_dialog(ctx, &mut open, "2.1.5", "Dicembre 2026");
             self.show_info_window = open;
         }
 

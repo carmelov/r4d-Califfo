@@ -2,7 +2,7 @@
 
 // src/main.rs
 // Entry point dell'applicazione r4d-Califfo
-// Replica fedele dell'interfaccia di CALIFFO 2.1.4
+// Replica fedele dell'interfaccia di CALIFFO 2.1.5
 
 use eframe::egui;
 use r4d_califfo::ui::CaliffoApp;
@@ -22,7 +22,7 @@ fn main() -> Result<(), eframe::Error> {
     let mut viewport = egui::ViewportBuilder::default()
         .with_inner_size([1200.0, 800.0])
         .with_min_inner_size([800.0, 600.0])
-        .with_title("CALIFFO 2.1.4 - [Nuovo.clf]");
+        .with_title("CALIFFO 2.1.5 - [Nuovo.clf]");
 
     if let Some(icon) = load_app_icon() {
         viewport = viewport.with_icon(std::sync::Arc::new(icon));

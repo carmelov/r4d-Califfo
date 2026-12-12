@@ -400,6 +400,33 @@ pub fn show_bulbo_tensioni_dialog(
             });
 
             ui.collapsing("Carichi / fondazioni adiacenti 3D (x1, x2 lungo B; y1, y2 lungo L; qi, qf, z0)", |ui| {
+                ui.horizontal(|ui| {
+                    if ui.button("📂 Importa aree caricate / fondazioni adiacenti da .DXF...").clicked() {
+                        if let Some(path) = rfd::FileDialog::new().add_filter("DXF", &["dxf"]).pick_file() {
+                            if let Ok(txt) = std::fs::read_to_string(path) {
+                                let dxf = crate::dxf_io::parse_dxf_str(&txt);
+                                let sc = dxf.scale_to_cm();
+                                // Il poligono principale (index 0) centra l'origine; gli altri (1..=4) popolano i carichi adiacenti C1..C4
+                                let (cx0, cy0) = dxf.polygons.first().map(|p| p.centroid()).unwrap_or((0.0, 0.0));
+                                let sub_polys = if dxf.polygons.len() > 1 { &dxf.polygons[1..] } else { &dxf.polygons[..] };
+                                for (k, poly) in sub_polys.iter().take(4).enumerate() {
+                                    let (x0, x1, y0, y1) = poly.bounding_box();
+                                    state.carichi_extra[k].attivo = true;
+                                    state.carichi_extra[k].xi = (x0 - cx0) * sc;
+                                    state.carichi_extra[k].xf = (x1 - cx0) * sc;
+                                    state.carichi_extra[k].yi = (y0 - cy0) * sc;
+                                    state.carichi_extra[k].yf = (y1 - cy0) * sc;
+                                    if state.carichi_extra[k].qi <= 1e-6 {
+                                        state.carichi_extra[k].qi = q_fond.max(0.5);
+                                        state.carichi_extra[k].qf = state.carichi_extra[k].qi;
+                                    }
+                                    state.carichi_extra[k].zo = (project.gf.Hfond as f64).max(0.0);
+                                }
+                            }
+                        }
+                    }
+                    ui.label(egui::RichText::new("(Rileva automaticamente LWPOLYLINE, POLYLINE, LINE chiuse e CIRCLE)").small());
+                });
                 for i in 0..4 {
                     ui.horizontal(|ui| {
                         ui.checkbox(&mut state.carichi_extra[i].attivo, format!("C{}:", i + 1));

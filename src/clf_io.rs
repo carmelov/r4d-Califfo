@@ -335,6 +335,29 @@ impl CaliffoProject {
             project.ny_martin = read_table(&lines, &mut idx)?;
             project.ny_kumbhojkar = read_table(&lines, &mut idx)?;
         }
+        if idx < lines.len() && lines[idx].trim() == "BLOCCO_CONSOLIDAZIONE" {
+            idx += 1;
+            if idx + 5 < lines.len() {
+                project.consolidazione.doppio_drenaggio = Self::parse_i32(&lines[idx])? != 0;
+                project.consolidazione.usa_skempton_bjerrum = Self::parse_i32(&lines[idx + 1])? != 0;
+                project.consolidazione.skempton_a = Self::parse_f32(&lines[idx + 2], false)? as f64;
+                project.consolidazione.tempo_anni = Self::parse_f32(&lines[idx + 3], false)? as f64;
+                project.consolidazione.asse_tempo_log = Self::parse_i32(&lines[idx + 4])? != 0;
+                project.consolidazione.qpress_meno_lito = Self::parse_i32(&lines[idx + 5])? != 0;
+                idx += 6;
+                for i in 0..5 {
+                    if idx + 6 >= lines.len() { break; }
+                    project.consolidazione.strati[i].attivo = Self::parse_i32(&lines[idx])? != 0;
+                    project.consolidazione.strati[i].e0 = Self::parse_f32(&lines[idx + 1], false)? as f64;
+                    project.consolidazione.strati[i].cc = Self::parse_f32(&lines[idx + 2], false)? as f64;
+                    project.consolidazione.strati[i].cr = Self::parse_f32(&lines[idx + 3], false)? as f64;
+                    project.consolidazione.strati[i].ocr = Self::parse_f32(&lines[idx + 4], false)? as f64;
+                    project.consolidazione.strati[i].cv = Self::parse_f32(&lines[idx + 5], false)? as f64;
+                    project.consolidazione.strati[i].c_alpha = Self::parse_f32(&lines[idx + 6], false)? as f64;
+                    idx += 7;
+                }
+            }
+        }
         Ok(project)
     }
 
@@ -453,6 +476,23 @@ impl CaliffoProject {
         write_table(&mut writer, &t_pts)?;
         write_table(&mut writer, &m_pts)?;
         write_table(&mut writer, &k_pts)?;
+
+        writeln!(writer, "BLOCCO_CONSOLIDAZIONE")?;
+        writeln!(writer, "{}", if self.consolidazione.doppio_drenaggio { 1 } else { 0 })?;
+        writeln!(writer, "{}", if self.consolidazione.usa_skempton_bjerrum { 1 } else { 0 })?;
+        writeln!(writer, "{:.6}", self.consolidazione.skempton_a)?;
+        writeln!(writer, "{:.6}", self.consolidazione.tempo_anni)?;
+        writeln!(writer, "{}", if self.consolidazione.asse_tempo_log { 1 } else { 0 })?;
+        writeln!(writer, "{}", if self.consolidazione.qpress_meno_lito { 1 } else { 0 })?;
+        for s in &self.consolidazione.strati {
+            writeln!(writer, "{}", if s.attivo { 1 } else { 0 })?;
+            writeln!(writer, "{:.6}", s.e0)?;
+            writeln!(writer, "{:.6}", s.cc)?;
+            writeln!(writer, "{:.6}", s.cr)?;
+            writeln!(writer, "{:.6}", s.ocr)?;
+            writeln!(writer, "{:.8}", s.cv)?;
+            writeln!(writer, "{:.6}", s.c_alpha)?;
+        }
 
         Ok(())
     }

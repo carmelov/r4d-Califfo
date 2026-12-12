@@ -8,6 +8,7 @@ pub mod constants;
 pub mod models;
 pub mod updater;
 pub mod clf_io;
+pub mod dxf_io;
 pub mod math_engine;
 
 #[cfg(test)]
@@ -97,7 +98,7 @@ mod tests {
     fn test_validazione_csharp_terzaghi_25gradi() {
         use std::f64::consts::PI;
     
-        // Valori di riferimento da CALIFFO 2.1.4.0 C# per Val-TRZ_1a_DR.clf
+        // Valori di riferimento da CALIFFO 2.1.5.0 C# per Val-TRZ_1a_DR.clf
         let fi = 25.0 * PI / 180.0;
         let nc_ref = 25.135;
         let nq_ref = 12.720;
@@ -193,7 +194,7 @@ mod tests {
         let ctx = math_engine::CalcContext::default();
         let qlim = math_engine::Qlim(&inp, &ctx).qult;
         
-        // Valori di riferimento da CALIFFO 2.1.4.0 C# per Val-TRZ_1a_DR.clf
+        // Valori di riferimento da CALIFFO 2.1.5.0 C# per Val-TRZ_1a_DR.clf
         // (fondazione nastriforme, Terzaghi, drenata, fi=25°, c=0.2 daN/cm², γ=0.0018 daN/cm³)
         // qult atteso: 888.48 kPa = 8.8848 daN/cm² (unità interne C#)
         let qult_ref = 8.8848;
@@ -281,5 +282,24 @@ mod tests {
         assert!((u90 - 0.90).abs() < 0.005, "U(0.848) = {}", u90);
         assert!((ui::consolidazione::terzaghi_tv_from_u(0.50) - 0.19635).abs() < 1e-4);
         assert!((ui::consolidazione::terzaghi_tv_from_u(0.90) - 0.848).abs() < 1e-3);
+    }
+
+    #[test]
+    fn test_dxf_import_pianta_e_carichi() {
+        let sample_dxf = concat!(
+            "0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n6\n0\nENDSEC\n",
+            "0\nSECTION\n2\nENTITIES\n",
+            "0\nLWPOLYLINE\n8\nFONDAZIONE\n90\n4\n70\n1\n",
+            "10\n-1.0\n20\n-1.5\n10\n1.0\n20\n-1.5\n10\n1.0\n20\n1.5\n10\n-1.0\n20\n1.5\n",
+            "0\nLWPOLYLINE\n8\nADIACENTE\n90\n4\n70\n1\n",
+            "10\n3.0\n20\n-1.0\n10\n4.0\n20\n-1.0\n10\n4.0\n20\n1.0\n10\n3.0\n20\n1.0\n",
+            "0\nPOINT\n8\nPILASTRO\n10\n0.0\n20\n0.0\n0\nENDSEC\n0\nEOF\n"
+        );
+        let res = dxf_io::parse_dxf_str(sample_dxf);
+        assert_eq!(res.polygons.len(), 2);
+        assert_eq!(res.points.len(), 1);
+        assert!((res.scale_to_cm() - 100.0).abs() < 1e-6);
+        assert!((res.polygons[0].area() - 6.0).abs() < 1e-6);
+        assert!((res.polygons[1].area() - 2.0).abs() < 1e-6);
     }
 }

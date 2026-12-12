@@ -477,7 +477,51 @@ pub struct CaliffoProject {
     pub ny_terzaghi: Vec<(f32, f32)>,
     pub ny_martin: Vec<(f32, f32)>,
     pub ny_kumbhojkar: Vec<(f32, f32)>,
+    pub consolidazione: ConsolidazioneParams,
 }
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct StratoConsolidazioneParams {
+    pub attivo: bool,
+    pub e0: f64,
+    pub cc: f64,
+    pub cr: f64,
+    pub ocr: f64,
+    pub cv: f64,
+    pub c_alpha: f64,
+}
+
+impl Default for StratoConsolidazioneParams {
+    fn default() -> Self {
+        Self { attivo: true, e0: 0.85, cc: 0.30, cr: 0.05, ocr: 1.50, cv: 0.0015, c_alpha: 0.012 }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ConsolidazioneParams {
+    pub doppio_drenaggio: bool,
+    pub usa_skempton_bjerrum: bool,
+    pub skempton_a: f64,
+    pub tempo_anni: f64,
+    pub asse_tempo_log: bool,
+    pub qpress_meno_lito: bool,
+    pub strati: [StratoConsolidazioneParams; 5],
+}
+
+impl Default for ConsolidazioneParams {
+    fn default() -> Self {
+        Self {
+            doppio_drenaggio: true,
+            usa_skempton_bjerrum: false,
+            skempton_a: 0.50,
+            tempo_anni: 5.0,
+            asse_tempo_log: true,
+            qpress_meno_lito: true,
+            strati: [StratoConsolidazioneParams::default(); 5],
+        }
+    }
+}
+
 
 impl Default for CaliffoProject {
     fn default() -> Self {
@@ -498,6 +542,7 @@ impl Default for CaliffoProject {
             ny_terzaghi: Vec::new(),
             ny_martin: Vec::new(),
             ny_kumbhojkar: Vec::new(),
+            consolidazione: ConsolidazioneParams::default(),
         }
     }
 }
