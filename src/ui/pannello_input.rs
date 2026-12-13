@@ -234,10 +234,10 @@ impl CaliffoApp {
                         }
                         ui.end_row();
 
-                        // Riga 2: Profondità [D] | Incl. base [a]
+                        // Riga 2: Approfondimento [D] | Incl. base [a]
                         ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                             ui.set_width(94.0);
-                            ui.label(format!("Profondità [D] ({}):", dl)).on_hover_text("Profondità del piano di posa dal piano campagna");
+                            ui.label(format!("Approfondimento [D] ({}):", dl)).on_hover_text("Profondità del piano di posa dal piano campagna");
                         });
                         let mut d_txt = format!("{:.*}", digl, (self.project.gf.Hfond as f64) * fl);
                         if ui.add_sized([48.0, 18.0], egui::TextEdit::singleline(&mut d_txt).horizontal_align(egui::Align::RIGHT).font(font.clone())).changed() {

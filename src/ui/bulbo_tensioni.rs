@@ -38,6 +38,7 @@ pub struct BulboTensioniDialog {
     pub pan_x_cm: f64,
     pub pan_z_cm: f64,
     pub x_sonda: f64,             // cm: verticale di indagine x = xx
+    pub perc_limite_lito: f64,    // % di sigma'_v0 oltre la quale si arresta l'integrazione (default 20%, 0 = nessun taglio)
     pub b1: f64,
     pub l1: f64,
     pub carichi_extra: [CaricoTrapezoidale; 4],
@@ -60,6 +61,7 @@ impl Default for BulboTensioniDialog {
             pan_x_cm: 0.0,
             pan_z_cm: 0.0,
             x_sonda: 0.0,
+            perc_limite_lito: 20.0,
             b1: 100.0,
             l1: 200.0,
             carichi_extra: [CaricoTrapezoidale::default(); 4],
@@ -233,18 +235,17 @@ impl BulboTensioniDialog {
         sig
     }
 
-    /// Calcola il cedimento edometrico 1D (cm) lungo la verticale x = x_sonda integrando d_sigma_z / Eed
+    /// Calcola (w_ed_cm, z_lim_from_pc_cm) lungo la verticale x = x_sonda arrestandosi dove d_sigma_z < perc_limite_lito% * sigma'_v0
     pub fn calcola_cedimento_verticale_edometrico(
         &self,
         project: &CaliffoProject,
         d_fond: f64,
         q_fond: f64,
         z_max_prof: f64,
-    ) -> f64 {
+    ) -> (f64, f64) {
         let nstr = (project.gf.str.nstrati.max(0) as usize).min(5);
-        if nstr == 0 { return 0.0; }
+        if nstr == 0 { return (0.0, d_fond); }
 
-        // Costruisce quote top/bottom dei 5 strati dal p.c.
         let mut z_top = [0.0_f64; 5];
         let mut z_bot = [0.0_f64; 5];
         let mut z_cur = 0.0_f64;
@@ -260,13 +261,25 @@ impl BulboTensioniDialog {
         }
 
         let z_end = (d_fond + z_max_prof).min(z_bot[nstr - 1]);
-        if z_end <= d_fond + 1e-6 { return 0.0; }
+        if z_end <= d_fond + 1e-6 { return (0.0, d_fond); }
 
-        let n_sub = 80usize;
+        let n_sub = 120usize;
         let dz = (z_end - d_fond) / (n_sub as f64);
         let mut w_tot = 0.0_f64;
+        let mut z_lim = d_fond;
+        let mut warn = Vec::new();
+        let soglia = (self.perc_limite_lito.max(0.0)) / 100.0;
+
         for s in 0..n_sub {
             let z_mid = d_fond + (s as f64 + 0.5) * dz;
+            let ds = self.calcola_dsigma(self.x_sonda, z_mid, d_fond, q_fond);
+            if soglia > 0.0 {
+                let sv0 = pressione_z(z_mid, project.gf.q0 as f64, false, project.soll_sle.approccio, &project.gf.str, project.gf.pfalda as f64, &project.m, &mut warn).max(1e-6);
+                if ds < soglia * sv0 && z_mid > d_fond + 10.0 {
+                    break;
+                }
+            }
+            z_lim = d_fond + ((s + 1) as f64) * dz;
             let mut eed = 0.0_f64;
             for i in 0..nstr {
                 if z_mid >= z_top[i] && z_mid <= z_bot[i] {
@@ -275,11 +288,10 @@ impl BulboTensioniDialog {
                 }
             }
             if eed > 1e-6 {
-                let ds = self.calcola_dsigma(self.x_sonda, z_mid, d_fond, q_fond);
                 w_tot += (ds / eed) * dz;
             }
         }
-        w_tot
+        (w_tot, z_lim)
     }
 }
 
@@ -397,6 +409,10 @@ pub fn show_bulbo_tensioni_dialog(
                 let mut xs_u = state.x_sonda * fl;
                 if ui.add(egui::DragValue::new(&mut xs_u).speed(0.1).fixed_decimals(digl)).changed() { state.x_sonda = xs_u / fl; }
                 ui.label(&ul);
+                ui.separator();
+                ui.label(egui::RichText::new("Δσz/σ'v0 ≥").small());
+                ui.add(egui::DragValue::new(&mut state.perc_limite_lito).speed(0.5).range(0.0..=100.0).fixed_decimals(0));
+                ui.label("%");
             });
 
             ui.collapsing("Carichi / fondazioni adiacenti 3D (x1, x2 lungo B; y1, y2 lungo L; qi, qf, z0)", |ui| {
@@ -608,15 +624,17 @@ pub fn show_bulbo_tensioni_dialog(
                 prev_pt = Some(cur_pt);
             }
 
-            let w_ed_cm = state.calcola_cedimento_verticale_edometrico(project, d_fond, q_fond, w_sez * 3.0);
-            let mut probe_txt = format!("Verticale x = {:.*} {}: cedimento edometrico w_ed = {:.2} mm (trascina/rotellina per Pan/Zoom)", digl, state.x_sonda * fl, ul, w_ed_cm * 10.0);
+            let (w_ed_cm, z_lim_cm) = state.calcola_cedimento_verticale_edometrico(project, d_fond, q_fond, w_sez * 6.0);
+            let py_zlim = to_px(0.0, z_lim_cm).y;
+            p_clip.line_segment([Pos2::new(plot.left(), py_zlim), Pos2::new(plot.right(), py_zlim)], Stroke::new(1.1_f32, Color32::from_rgb(180, 30, 140)));
+            let mut probe_txt = format!("Verticale x = {:.*} {}: w_ed = {:.2} mm fino a z_lim = {:.*} {} (Δσz ≥ {:.0}% σ'v0)", digl, state.x_sonda * fl, ul, w_ed_cm * 10.0, digl, z_lim_cm * fl, ul, state.perc_limite_lito);
             if let Some(mp) = resp.hover_pos() {
                 if plot.contains(mp) {
                     let xm = x_min + (x_max - x_min) * (((mp.x - plot.left()) / plot.width()).clamp(0.0, 1.0) as f64);
                     let z_pc = z_min + (z_max - z_min) * (((mp.y - plot.top()) / plot.height()).clamp(0.0, 1.0) as f64);
                     let ds = state.calcola_dsigma(xm, z_pc, d_fond, q_fond);
                     painter.circle_stroke(mp, 4.0, Stroke::new(1.5_f32, Color32::BLACK));
-                    probe_txt = format!("Cursore: x = {:.*} {} | z = {:.*} {}  →  Δσz = {:.*} {} ({:.1}% di q)  |  w_ed(vert.) = {:.2} mm", digl, xm * fl, ul, digl, z_pc * fl, ul, digp, ds * fp, up, (ds / q_ref) * 100.0, w_ed_cm * 10.0);
+                    probe_txt = format!("Cursore: x = {:.*} {} | z = {:.*} {}  →  Δσz = {:.*} {} ({:.1}% di q)  |  w_ed(z_lim={:.*} {}) = {:.2} mm", digl, xm * fl, ul, digl, z_pc * fl, ul, digp, ds * fp, up, (ds / q_ref) * 100.0, digl, z_lim_cm * fl, ul, w_ed_cm * 10.0);
                 }
             }
 

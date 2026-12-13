@@ -16,7 +16,7 @@ pub struct Cedimento {
 pub struct CedimentiDialog {
     pub numcomb: usize,
     pub step_h_cm: f64,  // Step in profondità in cm (valore interno)
-    pub incr_idx: usize, // Indice combo Incr: 0->"5", 1->"10", 2->"15", 3->"20", 4->"30", 5->"40", 6->"50"
+    pub perc_incr: f64,  // Percentuale limite delta_sigma / sigma'_v0 (default 20%)
     pub criterio: bool,  // true = Qlito ("del carico litostatico"), false = Qini ("del carico iniziale")
 }
 
@@ -33,13 +33,12 @@ impl Default for CedimentiDialog {
             // legge il contenuto della casella
             // Legge il contenuto della casella
             step_h_cm: 10.0, // 0.10 m = 10 cm (StepH.DoubleValue = 0.1D in m)
-            incr_idx: 0,     // "5" %
+            perc_incr: 20.0, // 20% del carico litostatico (NTC 2018)
             criterio: true,  // Qlito.Checked = true
         }
     }
 }
 
-const INCR_VALS: [f64; 7] = [5.0, 10.0, 15.0, 20.0, 30.0, 40.0, 50.0];
 
 fn get_unit(unita: &[UnitaMisura; 5], idx: usize) -> (f64, String, usize) {
     let u = &unita[idx];
@@ -462,7 +461,7 @@ pub fn show_cedimenti_dialog(
     };
 
     let steph = if state.step_h_cm <= 0.0 { 1.0 } else { state.step_h_cm };
-    let incr = INCR_VALS[state.incr_idx.min(6)] / 100.0;
+    let incr = state.perc_incr.max(0.0) / 100.0;
     let cedim = cedimento_edometrico(
         q,
         project.gf.q0 as f64,
@@ -543,15 +542,11 @@ pub fn show_cedimenti_dialog(
                             ui.add_space(2.0);
 
                             ui.horizontal(|ui| {
-                                egui::ComboBox::from_id_salt("Cedimenti_Incr")
-                                    .width(68.0)
-                                    .selected_text(format!("{}", INCR_VALS[state.incr_idx.min(6)] as i32))
-                                    .show_ui(ui, |ui| {
-                                        for (i, &v) in INCR_VALS.iter().enumerate() {
-                                            ui.selectable_value(&mut state.incr_idx, i, format!("{}", v as i32));
-                                        }
-                                    });
+                                ui.add(egui::DragValue::new(&mut state.perc_incr).speed(0.5).range(0.0..=100.0).fixed_decimals(1));
                                 ui.label("%");
+                                for &pv in &[10.0, 20.0] {
+                                    if ui.small_button(format!("{:.0}%", pv)).clicked() { state.perc_incr = pv; }
+                                }
                             });
 
                             ui.add_space(4.0);

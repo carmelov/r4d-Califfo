@@ -150,7 +150,7 @@ pub fn inserisci_magagna(codice: i32, warnings: &mut Vec<String>) {
         22 => "(*) Angoli [a], [b]: (*) La teoria scelta non gestisce angoli [a] e [b] → (*) [a]=0 - [b]=0",
         23 => "(*) Angolo [b]: (*) La teoria scelta non gestisce l'angolo [b] → (*) [b]=0",
         24 => "(*) Sollecitazioni: (*) La teoria scelta non gestisce momenti e tagli → (*) Mx=My=Vx=Vy=0",
-        25 => "Lettura input: La profondità D della fondazione risulta non inserita → D=0",
+        25 => "Lettura input: La approfondimento D del piano di posa risulta non inserita → D=0",
         26 => "Lettura input: La profondità della falda è maggiore di D+2*B → Falda non considerata",
         _  => "Errore generico",
     };
@@ -919,7 +919,7 @@ pub fn nykbj_default() -> PuntiDiagramma {
     pd.asc[41] = 41.0; pd.ord[41] = 140.5100;
     pd.asc[42] = 42.0; pd.ord[42] = 171.9900;
     pd.asc[43] = 43.0; pd.ord[43] = 211.5600;
-    pd.asc[44] = 44.0; pd.ord[44] = 216.6000;
+    pd.asc[44] = 44.0; pd.ord[44] = 261.6000;
     pd.asc[45] = 45.0; pd.ord[45] = 325.3400;
     pd.asc[46] = 46.0; pd.ord[46] = 407.1100;
     pd.asc[47] = 47.0; pd.ord[47] = 512.8400;

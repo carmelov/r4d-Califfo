@@ -42,7 +42,7 @@ impl RigaAvviso {
         } else if wl.contains("momenti e tagli") || wl.contains("terzaghi") {
             Self { scope: "(*) Sollecitazioni".into(), incon: "(*) La teoria scelta non gestisce momenti e tagli".into(), azion: "(*) Mx=My=Vx=Vy=0".into() }
         } else if wl.contains("profondità d della fondazione") || wl.contains("non inserita") {
-            Self { scope: "Lettura input".into(), incon: "La profondità D della fondazione risulta non inserita".into(), azion: "D=0".into() }
+            Self { scope: "Lettura input".into(), incon: "La approfondimento D del piano di posa risulta non inserita".into(), azion: "D=0".into() }
         } else if wl.contains("falda") {
             Self { scope: "Lettura input".into(), incon: "La profondità della falda è maggiore di D+2*B".into(), azion: "Falda non considerata".into() }
         } else {

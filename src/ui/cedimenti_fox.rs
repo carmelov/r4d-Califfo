@@ -691,7 +691,7 @@ pub fn show_cedimenti_fox_dialog(
             .resizable(false)
             .default_width(440.0)
             .show(ctx, |ui| {
-                ui.add(egui::Label::new("Il metodo di Fox (1948) valuta il cedimento elastico medio di una fondazione rettangolare flessibile di dimensioni B x L posta alla profondità D all'interno di un semispazio elastico omogeneo ed isotropo caratterizzato dai parametri E (modulo di Young) e ν (coefficiente di Poisson).\n\nNel caso di fondazione rigida il cedimento medio viene ridotto mediante il fattore 0.93.").wrap());
+                ui.add(egui::Label::new("Il metodo di Fox (1948) valuta il cedimento elastico medio di una fondazione rettangolare flessibile di dimensioni B x L posta alla approfondimento D all'interno di un semispazio elastico omogeneo ed isotropo caratterizzato dai parametri E (modulo di Young) e ν (coefficiente di Poisson).\n\nNel caso di fondazione rigida il cedimento medio viene ridotto mediante il fattore 0.93.").wrap());
                 ui.add_space(6.0);
                 if ui.button("OK").clicked() {
                     state.mostra_descr_fox = false;

@@ -19,6 +19,7 @@ pub struct StampaDialog {
     pub input: bool,
     pub ver_tutto: bool,
     pub dettaglio: bool,
+    pub cedimenti: bool,
     pub no_stp_scorr: bool,
     pub stp_stat_sism: bool,
     pub sup_rottura_rigate: bool,
@@ -37,6 +38,7 @@ impl Default for StampaDialog {
             input: false,
             ver_tutto: false,
             dettaglio: false,
+            cedimenti: false,
             no_stp_scorr: false,
             stp_stat_sism: false,
             sup_rottura_rigate: false,
@@ -61,13 +63,15 @@ impl StampaDialog {
             ..Self::default()
         }
     }
-    pub fn ok_enabled(&self) -> bool { self.input || self.ver_tutto || self.dettaglio }
+    pub fn ok_enabled(&self) -> bool { self.input || self.ver_tutto || self.dettaglio || self.cedimenti }
     pub fn on_tutto_changed(&mut self) {
         if self.tutto {
             self.input = true;
             self.ver_tutto = self.has_soll;
+            self.cedimenti = self.has_soll;
         } else if !self.has_soll {
             self.ver_tutto = false;
+            self.cedimenti = false;
         }
     }
 }
@@ -121,6 +125,7 @@ pub fn show_stampa_dialog(ctx: &egui::Context, open: &mut bool, state: &mut Stam
                         ui.vertical(|ui| {
                             ui.add_enabled(!state.tutto && state.has_soll, egui::Checkbox::new(&mut state.ver_tutto, &crate::ui::language::tr("Tutte le verifiche")));
                             ui.checkbox(&mut state.dettaglio, &crate::ui::language::tr("Dettaglio dati sismici"));
+                            ui.add_enabled(!state.tutto, egui::Checkbox::new(&mut state.cedimenti, "Cedimenti (Edometrico, Bowles, Mayne & Poulos, Consolidazione)"));
                         });
                     });
                 });
@@ -264,7 +269,7 @@ pub fn genera_tabulato_rtf(
     nome_file: &str,
 ) -> String {
     let eng = opts.lingua == LinguaTabulato::Inglese;
-    let mut doc = RtfDoc::new("CALIFFO 2.1.6", nome_file);
+    let mut doc = RtfDoc::new("CALIFFO 2.1.7", nome_file);
 
     let (u0_f, u0_d, u0_dig) = (project.unita[0].fattU as f64, &project.unita[0].descr, project.unita[0].digit.max(0) as usize);
     let (u1_f, u1_d, u1_dig) = (project.unita[1].fattU as f64, &project.unita[1].descr, project.unita[1].digit.max(0) as usize);
@@ -545,7 +550,103 @@ pub fn genera_tabulato_rtf(
         doc.line1();
     }
 
+    if opts.cedimenti {
+        stampa_cedimenti_rtf(&mut doc, project, eng);
+    }
+
     doc.finish()
+}
+
+fn stampa_cedimenti_rtf(doc: &mut RtfDoc, project: &CaliffoProject, eng: bool) {
+    let (u0_f, u0_d, u0_dig) = (project.unita[0].fattU as f64, &project.unita[0].descr, project.unita[0].digit.max(0) as usize);
+    let (u3_f, u3_d, u3_dig) = (project.unita[3].fattU as f64, &project.unita[3].descr, project.unita[3].digit.max(0) as usize);
+    let soll = &project.soll_sle;
+    let n_sle = (soll.numsoll.max(0) as usize).min(NMAXCOMB);
+
+    doc.page_break();
+    doc.titolo(if eng { " SETTLEMENT VERIFICATIONS (SLS)" } else { " VERIFICHE AI CEDIMENTI (SLE)" });
+    if n_sle == 0 {
+        doc.txt(if eng { "No SLS load combinations defined.\r" } else { "Nessuna combinazione di carico SLE inserita.\r" });
+        return;
+    }
+
+    let d_fond = (project.gf.Hfond as f64).max(0.0);
+    let eta = (project.gf.alfab as f64).to_radians();
+    let beta = (project.gf.alfap as f64).to_radians();
+    let mut warn = Vec::new();
+    let qlito = pressione_z(d_fond, project.gf.q0 as f64, false, soll.approccio, &project.gf.str, project.gf.pfalda as f64, &project.m, &mut warn) * beta.cos();
+
+    doc.titolo(if eng { " 1. Oedometric Settlement (cut-off Δσz / σ'v0 >= 20%)" } else { " 1. Cedimento Edometrico Classico (quota limite Δσz / σ'v0 >= 20%)" });
+    doc.para_style("\\tqr\\tx800\\tqr\\tx2400\\tqr\\tx4100\\tqr\\tx5900\\tqr\\tx7700");
+    doc.txt(&format!("Comb.\tqpress [{}]\tqnet [{}]\tz_lim [{}]\tw_ed [mm]\r", u3_d, u3_d, u0_d));
+
+    let mut bulbo_ref = crate::ui::bulbo_tensioni::BulboTensioniDialog::default();
+    bulbo_ref.perc_limite_lito = 20.0;
+    let mut bowles_dlg = crate::ui::cedimenti_bowles::CedimentiBowlesDialog::default();
+    let mut mp_dlg = crate::ui::cedimenti_mayne_poulos::CedimentiMaynePoulosDialog::default();
+    let mut cons_dlg = crate::ui::consolidazione::ConsolidazioneDialog::default();
+    cons_dlg.carica_da_progetto(project);
+
+    for k in 0..n_sle {
+        bulbo_ref.numcomb = k;
+        bulbo_ref.aggiorna_dimensioni_reagenti(project);
+        let n_val = ((soll.N[k] as f64) * eta.cos() + (soll.Vy[k] as f64) * eta.sin()).abs();
+        let qpress = n_val / (bulbo_ref.b1 * bulbo_ref.l1).max(1e-6);
+        let qnet = (qpress - qlito).max(0.0);
+        let (w_ed_cm, z_lim_cm) = bulbo_ref.calcola_cedimento_verticale_edometrico(project, d_fond, qnet, bulbo_ref.b1 * 6.0);
+        doc.txt(&format!("{}\t{}\t{}\t{}\t{}\r",
+            k + 1, fmt_f(qpress * u3_f, u3_dig), fmt_f(qnet * u3_f, u3_dig),
+            fmt_f(z_lim_cm * u0_f, u0_dig), fmt_f(w_ed_cm * 10.0, 2)));
+    }
+    doc.line1();
+
+    doc.titolo(if eng { " 2. Elastic Settlement - Bowles (1996)" } else { " 2. Cedimento Elastico - Metodo di Bowles (1996)" });
+    doc.para_style("\\tqr\\tx800\\tqr\\tx2600\\tqr\\tx4600\\tqr\\tx6600");
+    doc.txt(&format!("Comb.\tqnet [{}]\tw_centro [mm]\tw_spigolo [mm]\r", u3_d));
+    for k in 0..n_sle {
+        bowles_dlg.numcomb = k;
+        bowles_dlg.carica_valori_default(project);
+        let n_val = ((soll.N[k] as f64) * eta.cos() + (soll.Vy[k] as f64) * eta.sin()).abs();
+        let qpress = n_val / (bowles_dlg.b1 * bowles_dlg.l1).max(1e-6);
+        let qnet = if bowles_dlg.qpress_meno_lito { (qpress - qlito).max(0.0) } else { qpress };
+        let w_spig = CedimentoBowles(bowles_dlg.b1, bowles_dlg.l1, bowles_dlg.h_str_c, qnet, bowles_dlg.es, bowles_dlg.v, d_fond);
+        let w_cent = 4.0 * CedimentoBowles(bowles_dlg.b1 * 0.5, bowles_dlg.l1 * 0.5, bowles_dlg.h_str_c, qnet, bowles_dlg.es, bowles_dlg.v, d_fond);
+        doc.txt(&format!("{}\t{}\t{}\t{}\r",
+            k + 1, fmt_f(qnet * u3_f, u3_dig), fmt_f(w_cent * 10.0, 2), fmt_f(w_spig * 10.0, 2)));
+    }
+    doc.line1();
+
+    doc.titolo(if eng { " 3. Elastic Settlement - Mayne & Poulos (1999)" } else { " 3. Cedimento Elastico - Metodo di Mayne & Poulos (1999)" });
+    doc.para_style("\\tqr\\tx800\\tqr\\tx2400\\tqr\\tx4000\\tqr\\tx5600\\tqr\\tx7200");
+    doc.txt(&format!("Comb.\tqnet [{}]\tIG\tIF\tIE\tw_MP [mm]\r", u3_d));
+    for k in 0..n_sle {
+        mp_dlg.numcomb = k;
+        mp_dlg.carica_valori_default(project);
+        let n_val = ((soll.N[k] as f64) * eta.cos() + (soll.Vy[k] as f64) * eta.sin()).abs();
+        let qpress = n_val / (mp_dlg.b1 * mp_dlg.l1).max(1e-6);
+        let qnet = if mp_dlg.qpress_meno_lito { (qpress - qlito).max(0.0) } else { qpress };
+        let h_eff = if mp_dlg.strato_rigido { mp_dlg.h_strato } else { 0.0 };
+        let r_mp = MaynePoulos(mp_dlg.b1, mp_dlg.l1, d_fond, qnet, mp_dlg.e0, mp_dlg.k_grad, mp_dlg.v, h_eff, mp_dlg.rigidezza_mode, mp_dlg.e_fond, mp_dlg.t_fond);
+        doc.txt(&format!("{}\t{}\t{}\t{}\t{}\t{}\r",
+            k + 1, fmt_f(qnet * u3_f, u3_dig), fmt_f(r_mp.i_g, 3), fmt_f(r_mp.i_f, 3), fmt_f(r_mp.i_e, 3), fmt_f(r_mp.w * 10.0, 2)));
+    }
+    doc.line1();
+
+    doc.titolo(if eng { " 4. Primary & Secondary Consolidation over Time (Terzaghi 1D)" } else { " 4. Consolidazione Primaria e Secondaria nel Tempo (Terzaghi 1D / e-log σ')" });
+    doc.txt(&format!("Drenaggio: {} | Tempo verifica t = {} anni | Soglia Δσz/σ'v0 >= {}%\r",
+        if cons_dlg.doppio_drenaggio { "Doppio (Hdr = H/2)" } else { "Singolo (Hdr = H)" },
+        fmt_f(cons_dlg.tempo_anni, 2), fmt_f(cons_dlg.perc_limite_lito, 0)));
+    doc.para_style("\\tqr\\tx800\\tqr\\tx2100\\tqr\\tx3500\\tqr\\tx4900\\tqr\\tx6300\\tqr\\tx7700");
+    doc.txt("Comb.\tU(t) [%]\tSc(t) [mm]\tSc,fin [mm]\tSs(t) [mm]\tStot(t) [mm]\r");
+    for k in 0..n_sle {
+        cons_dlg.numcomb = k;
+        cons_dlg.aggiorna_dimensioni_reagenti(project);
+        let rc = cons_dlg.calcola(project, cons_dlg.tempo_anni);
+        doc.txt(&format!("{}\t{}\t{}\t{}\t{}\t{}\r",
+            k + 1, fmt_f(rc.u_medio * 100.0, 1), fmt_f(rc.sc_t * 10.0, 2),
+            fmt_f(rc.sc_tot_finale * 10.0, 2), fmt_f(rc.ss_t * 10.0, 2), fmt_f(rc.s_tot_t * 10.0, 2)));
+    }
+    doc.line1();
 }
 
 fn stampa_teoria_e_scorrimento(doc: &mut RtfDoc, project: &CaliffoProject, ctx: &CalcContext, eng: bool) {

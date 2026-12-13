@@ -23,6 +23,7 @@ pub struct ConsolidazioneDialog {
     pub usa_skempton_bjerrum: bool,
     pub skempton_a: f64,
     pub tempo_anni: f64,
+    pub perc_limite_lito: f64,
     pub asse_tempo_log: bool,
     pub strato_grafico: usize,
     pub mostra_griglia: bool,
@@ -46,6 +47,7 @@ impl Default for ConsolidazioneDialog {
             usa_skempton_bjerrum: false,
             skempton_a: 0.50,
             tempo_anni: 5.0,
+            perc_limite_lito: 20.0,
             asse_tempo_log: true,
             strato_grafico: 0,
             mostra_griglia: true,
@@ -123,6 +125,7 @@ pub struct RisultatoConsolidazione {
     pub u_medio: f64,
     pub t50_glob_anni: f64,
     pub t90_glob_anni: f64,
+    pub z_lim_cm: f64,
     pub per_strato: [RisultatoStratoCons; 5],
 }
 
@@ -216,14 +219,19 @@ impl ConsolidazioneDialog {
             let sig_p = (sig_v0 * st.ocr.max(1.0)).max(sig_v0);
             let d_sig = sovrapressione_q(z_mid - d_fond, q_net, self.b1, self.l1).max(0.0);
 
-            let n_sub = 10usize;
+            let n_sub = 12usize;
             let dz = h_eff / (n_sub as f64);
             let mut sc_i = 0.0_f64;
+            let soglia = (self.perc_limite_lito.max(0.0)) / 100.0;
             for k in 0..n_sub {
                 let zk = z_eff_top + (k as f64 + 0.5) * dz;
                 let sv0_k = pressione_z(zk, project.gf.q0 as f64, false, soll.approccio, &project.gf.str, project.gf.pfalda as f64, &project.m, &mut warn).max(1e-4);
                 let sp_k = (sv0_k * st.ocr.max(1.0)).max(sv0_k);
                 let ds_k = sovrapressione_q(zk - d_fond, q_net, self.b1, self.l1).max(0.0);
+                if soglia > 0.0 && ds_k < soglia * sv0_k && zk > d_fond + 10.0 {
+                    break;
+                }
+                out.z_lim_cm = out.z_lim_cm.max(zk + 0.5 * dz);
                 let svf_k = sv0_k + ds_k;
                 if svf_k > sv0_k {
                     let d_e = if sv0_k >= sp_k {
@@ -351,6 +359,10 @@ pub fn show_consolidazione_dialog(
 
             ui.horizontal(|ui| {
                 ui.checkbox(&mut state.asse_tempo_log, "Asse tempo log10");
+                ui.separator();
+                ui.label(egui::RichText::new("Δσz/σ'v0 ≥").small());
+                ui.add(egui::DragValue::new(&mut state.perc_limite_lito).speed(0.5).range(0.0..=100.0).fixed_decimals(0));
+                ui.label("%");
                 ui.checkbox(&mut state.mostra_griglia, "Griglia cartesiana");
                 ui.checkbox(&mut state.mostra_t50_t90, "Linee t50 / t90");
                 ui.separator();
@@ -497,8 +509,8 @@ pub fn show_consolidazione_dialog(
             }
 
             let mut summary = format!(
-                "A t = {:.2} anni: U = {:.1}% | Sc(t) = {:.2} mm (Sc,fin = {:.2} mm) | Ss(t) = {:.2} mm | Stot(t) = {:.2} mm  (t50 = {:.2} a, t90 = {:.2} a)",
-                state.tempo_anni, res.u_medio * 100.0, res.sc_t * 10.0, res.sc_tot_finale * 10.0, res.ss_t * 10.0, res.s_tot_t * 10.0, res.t50_glob_anni, res.t90_glob_anni
+                "A t = {:.2} a (z_lim={:.*} {}): U={:.1}% | Sc={:.2} mm (fin {:.2}) | Ss={:.2} mm | Stot={:.2} mm (t50={:.2}a, t90={:.2}a)",
+                state.tempo_anni, digl, res.z_lim_cm.max(project.gf.Hfond as f64) * fl, ul, res.u_medio * 100.0, res.sc_t * 10.0, res.sc_tot_finale * 10.0, res.ss_t * 10.0, res.s_tot_t * 10.0, res.t50_glob_anni, res.t90_glob_anni
             );
             if let Some(mp) = resp.hover_pos() {
                 if plot_t.contains(mp) {

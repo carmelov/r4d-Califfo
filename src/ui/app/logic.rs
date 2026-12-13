@@ -350,7 +350,7 @@ impl CaliffoApp {
         self.min_qult_comb = bq_idx; self.min_qult_val = bq_v; self.min_qult_tot = bq_t; self.min_qult_fs = bq_fs;
         self.min_scorr_comb = bs_idx; self.min_scorr_res = bs_r; self.min_scorr_fs = bs_fs;
         if self.project.gf.Hfond == 0.0 {
-            self.warnings.push("La profondità D della fondazione risulta non inserita".into());
+            self.warnings.push("La approfondimento D del piano di posa risulta non inserita".into());
         }
         if self.project.gf.Hfond + 2.0 * self.project.gf.Bfond < self.project.gf.pfalda {
             self.warnings.push("La profondità della falda è maggiore di D+2*B".into());
@@ -361,15 +361,15 @@ impl CaliffoApp {
             // Fattori inclinazione estradosso delle terre gy
             // Fattori inclinazione base fondazione by
             // Fattore di inclinazione dei carichi iy
-            // Fattori di profondità Dy
+            // Fattori di approfondimento Dy
             // Fattori inclinazione estradosso delle terre gq
             // Fattori inclinazione base fondazione bq
             // Fattore di inclinazione dei carichi iq
-            // Fattore di profondità Dq
+            // Fattore di approfondimento Dq
             // Fattori inclinazione estradosso delle terre gc
             // Fattore inclinazione base fondazione bc
             // Fattore di inclinazione dei carichi ic
-            // Fattore di profondità Dc
+            // Fattore di approfondimento Dc
             // Per evitare l'intervento di Cattura_input() prima di inizializzare tutti i dati
             self.warnings.push("Terzaghi: la teoria scelta non gestisce momenti e tagli".into());
         }
