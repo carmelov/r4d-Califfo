@@ -319,6 +319,10 @@ impl CaliffoApp {
                         self.status_msg = "Grafico copiato negli appunti".into();
                     }
                 });
+                ui.add_space(4.0);
+                if ui.button("Tabella combinazioni (SLU/SLV/SLE)...").on_hover_text("Visualizza e copia per Excel dimensioni reagenti, portanza e cedimenti per tutte le combinazioni").clicked() {
+                    self.show_tabella_combinazioni_window = true;
+                }
             });
     }
 

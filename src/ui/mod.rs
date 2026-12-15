@@ -14,6 +14,7 @@ pub mod consolidazione;
 pub mod sisma_dm2008;
 pub mod generica;
 pub mod funzione_ny;
+pub mod tabella_combinazioni;
 
 
 pub use app::CaliffoApp;

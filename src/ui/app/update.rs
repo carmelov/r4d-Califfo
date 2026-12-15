@@ -10,7 +10,7 @@ impl eframe::App for CaliffoApp {
                 .and_then(|s| s.to_str())
                 .unwrap_or(self.current_file.as_str())
         };
-        ctx.send_viewport_cmd(egui::ViewportCommand::Title(format!("CALIFFO 2.1.8 - [{}]", nome_finestra)));
+        ctx.send_viewport_cmd(egui::ViewportCommand::Title(format!("CALIFFO 2.2.0 - [{}]", nome_finestra)));
 
         self.updater.poll();
         ctx.set_zoom_factor(self.ui_zoom);
@@ -252,7 +252,11 @@ impl eframe::App for CaliffoApp {
                     self.generica_dialog = GenericaDialog::from_project(&self.project);
                     self.show_generica_window = true;
                 }
-                if toolbar_icon_btn(ui, "Cedimenti edometrici", "radioButton11.Image", include_bytes!("../../../assets/csharp_icons/CaliffoPrinc__radioButton11.Image.png")) { self.status_msg = "Cedimenti edometrici in preparazione".into(); }
+                if toolbar_icon_btn(ui, "Cedimenti edometrici", "radioButton11.Image", include_bytes!("../../../assets/csharp_icons/CaliffoPrinc__radioButton11.Image.png")) {
+                    // Legge la combinazione da considerare
+                    self.cedimenti_dialog.numcomb = 0;
+                    self.show_cedimenti_window = true;
+                }
                 if toolbar_icon_btn(ui, &self.translator.tr("Parametri fisici terreno"), "radioButton12.Image", include_bytes!("../../../assets/csharp_icons/CaliffoPrinc__radioButton12.Image.png")) {
                     self.param_terreno_dialog = ParamTerrenoDialog::from_project(&self.project);
                     self.show_param_terreno_window = true;
@@ -362,6 +366,14 @@ impl eframe::App for CaliffoApp {
         }
         if self.show_superficie_rottura_window {
             self.superficie_rottura_window(ctx);
+        }
+        if self.show_tabella_combinazioni_window {
+            let mut open = self.show_tabella_combinazioni_window;
+            crate::ui::tabella_combinazioni::show_tabella_combinazioni_window(
+                ctx, &mut open, &mut self.tabella_combinazioni_dialog,
+                &self.project, &self.calc_ctx, &self.cedimenti_dialog,
+            );
+            self.show_tabella_combinazioni_window = open;
         }
         if self.show_unita_window {
             let mut open = self.show_unita_window;
@@ -732,7 +744,7 @@ impl eframe::App for CaliffoApp {
 
         if self.show_info_window {
             let mut open = self.show_info_window;
-            crate::ui::info::show_info_dialog(ctx, &mut open, "2.1.8", "Dicembre 2026");
+            crate::ui::info::show_info_dialog(ctx, &mut open, "2.2.0", "Dicembre 2026");
             self.show_info_window = open;
         }
 

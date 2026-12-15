@@ -23,9 +23,35 @@ pub struct CaricoTrapezoidale {
 }
 
 #[derive(Debug, Clone)]
+pub struct PuntoMisuraBulbo {
+    pub attivo: bool,
+    pub nome: String,
+    pub x_cm: f64,
+    pub z_cm: f64,
+}
+
+#[derive(Debug, Clone)]
+pub struct VerticaleIndagine {
+    pub attivo: bool,
+    pub nome: String,
+    pub x_cm: f64,
+    pub y_cm: f64,
+}
+
+fn verticale_color(idx: usize) -> Color32 {
+    const PAL: [Color32; 6] = [
+        Color32::from_rgb(210, 25, 25), Color32::from_rgb(20, 95, 210),
+        Color32::from_rgb(15, 145, 65), Color32::from_rgb(160, 35, 175),
+        Color32::from_rgb(215, 115, 10), Color32::from_rgb(20, 140, 155),
+    ];
+    PAL[idx % PAL.len()]
+}
+
+#[derive(Debug, Clone)]
 pub struct BulboTensioniDialog {
     pub numcomb: usize,
     pub modello_piano_trap: bool, // false = 3D rettangolare B x L, true = piano nastriforme/trapezoidale
+    pub vista_pianta: bool,       // false = sezione (x/y, z), true = pianta (x, y) impronte di carico
     pub sezione_lungo_l: bool,    // false = piano (B, z), true = piano (L, z)
     pub reag: usize,              // 0 = Totale, 1 = Centrata, 2 = Reagente
     pub qpress_meno_lito: bool,
@@ -42,6 +68,13 @@ pub struct BulboTensioniDialog {
     pub b1: f64,
     pub l1: f64,
     pub carichi_extra: [CaricoTrapezoidale; 4],
+    pub punti_misura: Vec<PuntoMisuraBulbo>,
+    pub nuovo_pt_x_cm: f64,
+    pub nuovo_pt_z_cm: f64,
+    pub click_aggiunge_punto: bool,
+    pub verticali_extra: Vec<VerticaleIndagine>,
+    pub nuova_vert_x_cm: f64,
+    pub nuova_vert_y_cm: f64,
 }
 
 impl Default for BulboTensioniDialog {
@@ -49,6 +82,7 @@ impl Default for BulboTensioniDialog {
         Self {
             numcomb: 0,
             modello_piano_trap: false,
+            vista_pianta: false,
             sezione_lungo_l: false,
             reag: 0,
             qpress_meno_lito: false,
@@ -65,6 +99,13 @@ impl Default for BulboTensioniDialog {
             b1: 100.0,
             l1: 200.0,
             carichi_extra: [CaricoTrapezoidale::default(); 4],
+            punti_misura: Vec::new(),
+            nuovo_pt_x_cm: 0.0,
+            nuovo_pt_z_cm: 100.0,
+            click_aggiunge_punto: false,
+            verticali_extra: Vec::new(),
+            nuova_vert_x_cm: 50.0,
+            nuova_vert_y_cm: 0.0,
         }
     }
 }
@@ -201,6 +242,63 @@ impl BulboTensioniDialog {
                 self.l1 = lf;
             }
         }
+    }
+
+    pub fn calcola_dsigma_xy(&self, x_cm: f64, y_cm: f64, z_from_pc: f64, d_fond: f64, q_fond: f64) -> f64 {
+        let z_base = z_from_pc - d_fond;
+        let mut sig = if z_base >= 0.0 {
+            if self.modello_piano_trap {
+                let s_c = if self.sezione_lungo_l { y_cm } else { x_cm };
+                let w_s = if self.sezione_lungo_l { self.l1 } else { self.b1 };
+                sigmaz_q_trap(s_c, z_from_pc, -0.5 * w_s, 0.5 * w_s, q_fond, q_fond, d_fond)
+            } else {
+                boussinesq_rect_stress(x_cm, y_cm, z_base, -0.5 * self.b1, 0.5 * self.b1, -0.5 * self.l1, 0.5 * self.l1, q_fond)
+            }
+        } else { 0.0 };
+        for c in &self.carichi_extra {
+            if !c.attivo || z_from_pc < c.zo { continue; }
+            if self.modello_piano_trap {
+                let (s_c, c1, c2) = if self.sezione_lungo_l { (y_cm, c.yi, c.yf) } else { (x_cm, c.xi, c.xf) };
+                sig += sigmaz_q_trap(s_c, z_from_pc, c1, c2, c.qi, c.qf, c.zo);
+            } else {
+                sig += boussinesq_rect_stress(x_cm, y_cm, z_from_pc - c.zo, c.xi, c.xf, c.yi, c.yf, 0.5 * (c.qi + c.qf));
+            }
+        }
+        sig
+    }
+
+    pub fn calcola_cedimento_verticale_xy(&self, project: &CaliffoProject, x_cm: f64, y_cm: f64, d_fond: f64, q_fond: f64, z_max_prof: f64) -> (f64, f64) {
+        let nstr = (project.gf.str.nstrati.max(0) as usize).min(5);
+        if nstr == 0 { return (0.0, d_fond); }
+        let (mut z_top, mut z_bot, mut z_cur) = ([0.0; 5], [0.0; 5], 0.0);
+        for i in 0..nstr {
+            z_top[i] = z_cur;
+            let h = (project.gf.str.h[i] as f64).max(0.0);
+            z_cur += if i == nstr - 1 && z_cur + h < d_fond + z_max_prof { (d_fond + z_max_prof - z_cur).max(h) } else { h };
+            z_bot[i] = z_cur;
+        }
+        let z_end = (d_fond + z_max_prof).min(z_bot[nstr - 1]);
+        if z_end <= d_fond + 1e-6 { return (0.0, d_fond); }
+        let dz = (z_end - d_fond) / 120.0;
+        let (mut w_tot, mut z_lim, mut warn) = (0.0, d_fond, Vec::new());
+        let soglia = self.perc_limite_lito.max(0.0) / 100.0;
+        for s in 0..120usize {
+            let z_mid = d_fond + (s as f64 + 0.5) * dz;
+            let ds = self.calcola_dsigma_xy(x_cm, y_cm, z_mid, d_fond, q_fond);
+            if soglia > 0.0 && z_mid > d_fond + 10.0 {
+                let sv0 = pressione_z(z_mid, project.gf.q0 as f64, false, project.soll_sle.approccio, &project.gf.str, project.gf.pfalda as f64, &project.m, &mut warn).max(1e-6);
+                if ds < soglia * sv0 { break; }
+            }
+            z_lim = d_fond + ((s + 1) as f64) * dz;
+            for i in 0..nstr {
+                if z_mid >= z_top[i] && z_mid <= z_bot[i] {
+                    let eed = project.gf.str.Eed[i] as f64;
+                    if eed > 1e-6 { w_tot += (ds / eed) * dz; }
+                    break;
+                }
+            }
+        }
+        (w_tot, z_lim)
     }
 
     /// Calcola d_sigma_z (daN/cm^2) lungo il piano scelto (sezione_lungo_l = false -> piano B,z; true -> piano L,z)
@@ -365,7 +463,7 @@ pub fn show_bulbo_tensioni_dialog(
     let f_lbl = FontId::proportional(11.0);
 
     egui::Window::new("Bulbo delle tensioni — Isobare Δσz (Boussinesq / Afazio)")
-        .open(&mut win_open).resizable(true).collapsible(false).default_size([1020.0, 650.0]).min_size([860.0, 520.0])
+        .open(&mut win_open).resizable(true).collapsible(false).constrain(true).default_size([920.0, 570.0]).min_size([740.0, 450.0])
         .show(ctx, |ui| {
             let vis = ui.visuals_mut();
             vis.widgets.inactive.weak_bg_fill = Color32::from_rgb(242, 242, 242);
@@ -387,9 +485,14 @@ pub fn show_bulbo_tensioni_dialog(
                 ui.radio_value(&mut state.modello_piano_trap, true, "Piano Nastriforme/Trap.");
             });
 
-            ui.horizontal(|ui| {
-                ui.radio_value(&mut state.sezione_lungo_l, false, "Trasv. (B, z)");
-                ui.radio_value(&mut state.sezione_lungo_l, true, "Longit. (L, z)");
+            ui.horizontal_wrapped(|ui| {
+                ui.radio_value(&mut state.vista_pianta, false, "Sezione");
+                ui.radio_value(&mut state.vista_pianta, true, "Pianta (x, y)");
+                ui.separator();
+                if !state.vista_pianta {
+                    ui.radio_value(&mut state.sezione_lungo_l, false, "Trasv. (B, z)");
+                    ui.radio_value(&mut state.sezione_lungo_l, true, "Longit. (L, z)");
+                }
                 ui.separator();
                 if ui.radio_value(&mut state.reag, 0, "Totale").changed() { state.aggiorna_dimensioni_reagenti(project); }
                 if ui.radio_value(&mut state.reag, 1, "Centrata").changed() { state.aggiorna_dimensioni_reagenti(project); }
@@ -414,6 +517,101 @@ pub fn show_bulbo_tensioni_dialog(
                 ui.add(egui::DragValue::new(&mut state.perc_limite_lito).speed(0.5).range(0.0..=100.0).fixed_decimals(0));
                 ui.label("%");
             });
+
+            ui.collapsing(format!("Verticali di indagine nello spazio x-y ({} totali)", 1 + state.verticali_extra.len()), |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    ui.colored_label(verticale_color(0), "■ V1:");
+                    ui.label(format!("x [{}]:", ul));
+                    let mut v1x = state.x_sonda * fl;
+                    if ui.add(egui::DragValue::new(&mut v1x).speed(0.1).fixed_decimals(digl)).changed() { state.x_sonda = v1x / fl; }
+                    ui.label(format!("(y=0 {}) | Nuova — x:", ul));
+                    let mut nvx = state.nuova_vert_x_cm * fl;
+                    if ui.add(egui::DragValue::new(&mut nvx).speed(0.1).fixed_decimals(digl)).changed() { state.nuova_vert_x_cm = nvx / fl; }
+                    ui.label("y:");
+                    let mut nvy = state.nuova_vert_y_cm * fl;
+                    if ui.add(egui::DragValue::new(&mut nvy).speed(0.1).fixed_decimals(digl)).changed() { state.nuova_vert_y_cm = nvy / fl; }
+                    if ui.button("➕ Aggiungi verticale").clicked() {
+                        let n = state.verticali_extra.len() + 2;
+                        state.verticali_extra.push(VerticaleIndagine { attivo: true, nome: format!("V{}", n), x_cm: state.nuova_vert_x_cm, y_cm: state.nuova_vert_y_cm });
+                    }
+                    if !state.verticali_extra.is_empty() && ui.button("Svuota").clicked() { state.verticali_extra.clear(); }
+                });
+                let mut rm_v = None;
+                for (iv, v) in state.verticali_extra.iter_mut().enumerate() {
+                    ui.horizontal(|ui| {
+                        ui.checkbox(&mut v.attivo, "");
+                        ui.colored_label(verticale_color(iv + 1), "■");
+                        ui.add(egui::TextEdit::singleline(&mut v.nome).desired_width(40.0));
+                        ui.label("x:"); let mut vx = v.x_cm * fl;
+                        if ui.add(egui::DragValue::new(&mut vx).speed(0.1).fixed_decimals(digl)).changed() { v.x_cm = vx / fl; }
+                        ui.label("y:"); let mut vy = v.y_cm * fl;
+                        if ui.add(egui::DragValue::new(&mut vy).speed(0.1).fixed_decimals(digl)).changed() { v.y_cm = vy / fl; }
+                        ui.label(format!("[{}]", ul));
+                        if ui.small_button("✖").clicked() { rm_v = Some(iv); }
+                    });
+                }
+                if let Some(rm) = rm_v { state.verticali_extra.remove(rm); }
+            });
+            ui.collapsing(
+                format!("Punti di misura / etichette fisse sul contour ({} inseriti)", state.punti_misura.len()),
+
+                |ui| {
+                    ui.horizontal_wrapped(|ui| {
+                        let asse_lbl = if state.sezione_lungo_l { "y" } else { "x" };
+                        ui.label(format!("Nuovo punto — {} [{}]:", asse_lbl, ul));
+                        let mut nx_u = state.nuovo_pt_x_cm * fl;
+                        if ui.add(egui::DragValue::new(&mut nx_u).speed(0.1).fixed_decimals(digl)).changed() {
+                            state.nuovo_pt_x_cm = nx_u / fl;
+                        }
+                        ui.label(format!("z [{}]:", ul));
+                        let mut nz_u = state.nuovo_pt_z_cm * fl;
+                        if ui.add(egui::DragValue::new(&mut nz_u).speed(0.1).range(0.0..=10000.0).fixed_decimals(digl)).changed() {
+                            state.nuovo_pt_z_cm = nz_u / fl;
+                        }
+                        if ui.button("➕ Aggiungi punto").clicked() {
+                            let idx_p = state.punti_misura.len() + 1;
+                            state.punti_misura.push(PuntoMisuraBulbo {
+                                attivo: true,
+                                nome: format!("P{}", idx_p),
+                                x_cm: state.nuovo_pt_x_cm,
+                                z_cm: state.nuovo_pt_z_cm.max(0.0),
+                            });
+                        }
+                        ui.separator();
+                        ui.checkbox(&mut state.click_aggiunge_punto, "Clic sul grafico aggiunge punto")
+                            .on_hover_text("Se attivo, un clic sinistro sul diagramma inserisce direttamente un'etichetta nel punto cliccato");
+                        if !state.punti_misura.is_empty() && ui.button("Svuota tutti").clicked() {
+                            state.punti_misura.clear();
+                        }
+                    });
+
+                    let mut da_rimuovere: Option<usize> = None;
+                    for (idx_p, pt) in state.punti_misura.iter_mut().enumerate() {
+                        ui.horizontal(|ui| {
+                            ui.checkbox(&mut pt.attivo, "");
+                            ui.add(egui::TextEdit::singleline(&mut pt.nome).desired_width(42.0));
+                            let asse_lbl = if state.sezione_lungo_l { "y:" } else { "x:" };
+                            ui.label(asse_lbl);
+                            let mut px_u = pt.x_cm * fl;
+                            if ui.add(egui::DragValue::new(&mut px_u).speed(0.05).fixed_decimals(digl)).changed() {
+                                pt.x_cm = px_u / fl;
+                            }
+                            ui.label("z:");
+                            let mut pz_u = pt.z_cm * fl;
+                            if ui.add(egui::DragValue::new(&mut pz_u).speed(0.05).range(0.0..=10000.0).fixed_decimals(digl)).changed() {
+                                pt.z_cm = pz_u / fl;
+                            }
+                            ui.label(format!("[{}]", ul));
+                            if ui.small_button("✖").on_hover_text("Rimuovi punto").clicked() {
+                                da_rimuovere = Some(idx_p);
+                            }
+                        });
+                    }
+                    if let Some(rm) = da_rimuovere {
+                        state.punti_misura.remove(rm);
+                    }
+                },
+            );
 
             ui.collapsing("Carichi / fondazioni adiacenti 3D (x1, x2 lungo B; y1, y2 lungo L; qi, qf, z0)", |ui| {
                 ui.horizontal(|ui| {
@@ -463,12 +661,110 @@ pub fn show_bulbo_tensioni_dialog(
             });
 
             ui.add_space(4.0);
-            let avail_w = ui.available_width().max(780.0);
-            let avail_h = (ui.available_height() - 32.0).max(330.0);
+            let avail_w = ui.available_width().max(640.0);
+            let avail_h = (ui.available_height() - 30.0).max(280.0);
             let (canvas_rect, resp) = ui.allocate_exact_size(Vec2::new(avail_w, avail_h), Sense::click_and_drag());
             let painter = ui.painter_at(canvas_rect);
             painter.rect_filled(canvas_rect, 0.0, Color32::WHITE);
             painter.rect_stroke(canvas_rect, 0.0, Stroke::new(1.0_f32, Color32::from_rgb(120, 120, 120)));
+
+            if state.vista_pianta {
+                let (avail_w, avail_h) = (ui.available_width().max(640.0), (ui.available_height() - 30.0).max(280.0));
+                let (canvas_rect, resp) = ui.allocate_exact_size(Vec2::new(avail_w, avail_h), Sense::click_and_drag());
+                let painter = ui.painter_at(canvas_rect);
+                painter.rect_filled(canvas_rect, 0.0, Color32::WHITE);
+                painter.rect_stroke(canvas_rect, 0.0, Stroke::new(1.0_f32, Color32::from_rgb(120, 120, 120)));
+
+                let (mut xmin_p, mut xmax_p) = (-0.5 * state.b1.max(10.0), 0.5 * state.b1.max(10.0));
+                let (mut ymin_p, mut ymax_p) = (-0.5 * state.l1.max(10.0), 0.5 * state.l1.max(10.0));
+                for c in &state.carichi_extra {
+                    if !c.attivo { continue; }
+                    xmin_p = xmin_p.min(c.xi).min(c.xf); xmax_p = xmax_p.max(c.xi).max(c.xf);
+                    ymin_p = ymin_p.min(c.yi).min(c.yf); ymax_p = ymax_p.max(c.yi).max(c.yf);
+                }
+                for v in &state.verticali_extra {
+                    if v.attivo { xmin_p = xmin_p.min(v.x_cm); xmax_p = xmax_p.max(v.x_cm); ymin_p = ymin_p.min(v.y_cm); ymax_p = ymax_p.max(v.y_cm); }
+                }
+                xmin_p = xmin_p.min(state.x_sonda); xmax_p = xmax_p.max(state.x_sonda);
+                let half_span = (xmax_p.abs().max(xmin_p.abs()).max(ymax_p.abs()).max(ymin_p.abs()) * 1.35 + 50.0) / state.zoom_x;
+
+                if resp.dragged_by(egui::PointerButton::Middle) || resp.dragged_by(egui::PointerButton::Primary) {
+                    let d = resp.drag_delta();
+                    state.pan_x_cm -= (d.x as f64 / avail_w as f64) * 2.0 * half_span;
+                    state.pan_z_cm += (d.y as f64 / avail_h as f64) * 2.0 * half_span;
+                }
+                if resp.hovered() {
+                    let sy = ctx.input(|i| i.smooth_scroll_delta.y);
+                    if sy.abs() > 0.5 { state.zoom_x = (state.zoom_x * if sy > 0.0 { 1.12 } else { 1.0 / 1.12 }).clamp(0.25, 8.0); }
+                }
+
+                let plot = Rect::from_min_max(Pos2::new(canvas_rect.left() + 58.0, canvas_rect.top() + 28.0), Pos2::new(canvas_rect.right() - 28.0, canvas_rect.bottom() - 34.0));
+                let cx0 = state.pan_x_cm;
+                let cy0 = state.pan_z_cm;
+                let scale_px = (plot.width().min(plot.height()) as f64) / (2.0 * half_span).max(1e-6);
+                let to_plan = |x: f64, y: f64| -> Pos2 {
+                    Pos2::new(plot.center().x + ((x - cx0) * scale_px) as f32, plot.center().y - ((y - cy0) * scale_px) as f32)
+                };
+
+                let p_clip = painter.with_clip_rect(plot);
+                // Assi x=0 e y=0
+                let orig = to_plan(0.0, 0.0);
+                p_clip.line_segment([Pos2::new(plot.left(), orig.y), Pos2::new(plot.right(), orig.y)], Stroke::new(0.8_f32, Color32::from_gray(195)));
+                p_clip.line_segment([Pos2::new(orig.x, plot.top()), Pos2::new(orig.x, plot.bottom())], Stroke::new(0.8_f32, Color32::from_gray(195)));
+
+                // Fondazione principale
+                let rf = Rect::from_two_pos(to_plan(-0.5 * state.b1, -0.5 * state.l1), to_plan(0.5 * state.b1, 0.5 * state.l1));
+                p_clip.rect_filled(rf, 0.0, Color32::from_rgba_unmultiplied(210, 210, 210, 200));
+                p_clip.rect_stroke(rf, 0.0, Stroke::new(1.8_f32, Color32::BLACK));
+                p_clip.text(rf.center(), Align2::CENTER_CENTER, format!("Fondazione
+{:.*}×{:.*} {}
+q = {:.*} {}", digl, state.b1 * fl, digl, state.l1 * fl, ul, digp, q_fond * fp, up), FontId::proportional(10.5), Color32::BLACK);
+
+                // Impronte carichi adiacenti C1..C4
+                for (ic, c) in state.carichi_extra.iter().enumerate() {
+                    if !c.attivo { continue; }
+                    let rc = Rect::from_two_pos(to_plan(c.xi, c.yi), to_plan(c.xf, c.yf));
+                    p_clip.rect_filled(rc, 0.0, Color32::from_rgba_unmultiplied(180, 215, 250, 170));
+                    p_clip.rect_stroke(rc, 0.0, Stroke::new(1.5_f32, Color32::from_rgb(25, 95, 200)));
+                    p_clip.text(rc.center(), Align2::CENTER_CENTER, format!("C{}
+q={:.*} {}", ic + 1, digp, 0.5 * (c.qi + c.qf) * fp, up), FontId::proportional(10.0), Color32::from_rgb(15, 65, 150));
+                }
+
+                // Verticali di indagine in pianta (x, y)
+                let mut verts = vec![("V1".to_string(), state.x_sonda, 0.0, verticale_color(0))];
+                for (iv, v) in state.verticali_extra.iter().enumerate() {
+                    if v.attivo { verts.push((v.nome.clone(), v.x_cm, v.y_cm, verticale_color(iv + 1))); }
+                }
+                for (vn, vx, vy, vc) in &verts {
+                    let pv = to_plan(*vx, *vy);
+                    p_clip.circle_filled(pv, 4.5, *vc);
+                    p_clip.circle_stroke(pv, 5.5, Stroke::new(1.2_f32, Color32::BLACK));
+                    p_clip.text(Pos2::new(pv.x + 7.0, pv.y - 7.0), Align2::LEFT_BOTTOM, format!("{} ({:.*}, {:.*})", vn, digl, vx * fl, digl, vy * fl), FontId::proportional(10.0), *vc);
+                }
+
+                painter.rect_stroke(plot, 0.0, Stroke::new(1.0_f32, Color32::BLACK));
+                painter.text(Pos2::new(plot.center().x, plot.bottom() + 18.0), Align2::CENTER_TOP, format!("x (lungo B) [{}]", ul), FontId::proportional(10.0), Color32::BLACK);
+                painter.text(Pos2::new(plot.left() - 6.0, plot.top() - 12.0), Align2::RIGHT_BOTTOM, format!("y (lungo L) [{}]", ul), FontId::proportional(10.0), Color32::BLACK);
+
+                let mut info_p = format!("Pianta impronte di carico: Fondazione {:.*}×{:.*} {} + {} carichi adiacenti attivi", digl, state.b1 * fl, digl, state.l1 * fl, ul, state.carichi_extra.iter().filter(|c| c.attivo).count());
+                if let Some(mp) = resp.hover_pos() {
+                    if plot.contains(mp) {
+                        let xm = cx0 + ((mp.x - plot.center().x) as f64) / scale_px;
+                        let ym = cy0 - ((mp.y - plot.center().y) as f64) / scale_px;
+                        let z_ref_p = (project.gf.Hfond as f64).max(0.0) + 0.5 * state.b1.max(10.0);
+                        let ds_p = state.calcola_dsigma_xy(xm, ym, z_ref_p, (project.gf.Hfond as f64).max(0.0), q_fond);
+                        info_p = format!("Cursore pianta: x = {:.*} {} | y = {:.*} {}  →  Δσz(z=D+B'/2) = {:.*} {}", digl, xm * fl, ul, digl, ym * fl, ul, digp, ds_p * fp, up);
+                    }
+                }
+                ui.add_space(4.0);
+                ui.horizontal(|ui| {
+                    ui.label(egui::RichText::new(info_p).small().strong().color(Color32::from_rgb(0, 60, 140)));
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui.add_sized([75.0, 23.0], egui::Button::new("Chiudi")).clicked() { close_clicked = true; }
+                    });
+                });
+                return;
+            }
 
             let w_sez = if state.sezione_lungo_l { state.l1 } else { state.b1 }.max(10.0);
             let d_fond = (project.gf.Hfond as f64).max(0.0);
@@ -582,8 +878,16 @@ pub fn show_bulbo_tensioni_dialog(
                 }
             }
 
-            let px_v = to_px(state.x_sonda, 0.0).x;
-            p_clip.line_segment([Pos2::new(px_v, plot.top()), Pos2::new(px_v, plot.bottom())], Stroke::new(1.4_f32, Color32::from_rgb(210, 25, 25)));
+            let mut lista_verticali = vec![("V1".to_string(), state.x_sonda, 0.0, verticale_color(0))];
+            for (iv, v) in state.verticali_extra.iter().enumerate() {
+                if v.attivo { lista_verticali.push((v.nome.clone(), v.x_cm, v.y_cm, verticale_color(iv + 1))); }
+            }
+            for (vn, vx, vy, vc) in &lista_verticali {
+                let s_p = if state.sezione_lungo_l { *vy } else { *vx };
+                let px_v = to_px(s_p, 0.0).x;
+                p_clip.line_segment([Pos2::new(px_v, plot.top()), Pos2::new(px_v, plot.bottom())], Stroke::new(1.4_f32, *vc));
+                p_clip.text(Pos2::new(px_v + 2.0, plot.top() + 3.0), Align2::LEFT_TOP, vn, FontId::proportional(9.5), *vc);
+            }
             painter.rect_stroke(plot, 0.0, Stroke::new(1.0_f32, Color32::BLACK));
 
             let asse_x_lbl = if state.sezione_lungo_l { format!("y [{}]", ul) } else { format!("x [{}]", ul) };
@@ -614,20 +918,82 @@ pub fn show_bulbo_tensioni_dialog(
 
             painter.rect_stroke(prof_rect, 0.0, Stroke::new(1.0_f32, Color32::from_rgb(150, 150, 150)));
             painter.text(Pos2::new(prof_rect.center().x, prof_rect.top() - 14.0), Align2::CENTER_BOTTOM, format!("Profilo Δσz [{}]", up), FontId::proportional(10.0), Color32::from_rgb(190, 20, 20));
-            let mut prev_pt: Option<Pos2> = None;
-            for j in 0..nz {
-                let ds_v = state.calcola_dsigma(state.x_sonda, zs[j], d_fond, q_fond);
-                let u_p = (ds_v / q_ref).clamp(0.0, 1.25) as f32;
-                let v_p = ((zs[j] - z_min) / (z_max - z_min).max(1e-6)) as f32;
-                let cur_pt = Pos2::new(prof_rect.left() + (u_p / 1.25) * prof_rect.width(), prof_rect.top() + v_p * prof_rect.height());
-                if let Some(pp) = prev_pt { painter.line_segment([pp, cur_pt], Stroke::new(1.6_f32, Color32::from_rgb(210, 25, 25))); }
-                prev_pt = Some(cur_pt);
+            let mut riep_v = Vec::new();
+            for (vi, (vn, vx, vy, vc)) in lista_verticali.iter().enumerate() {
+                let mut prev_pt: Option<Pos2> = None;
+                for j in 0..nz {
+                    let ds_v = state.calcola_dsigma_xy(*vx, *vy, zs[j], d_fond, q_fond);
+                    let u_p = (ds_v / q_ref).clamp(0.0, 1.25) as f32;
+                    let v_p = ((zs[j] - z_min) / (z_max - z_min).max(1e-6)) as f32;
+                    let cur_pt = Pos2::new(prof_rect.left() + (u_p / 1.25) * prof_rect.width(), prof_rect.top() + v_p * prof_rect.height());
+                    if let Some(pp) = prev_pt { painter.line_segment([pp, cur_pt], Stroke::new(1.6_f32, *vc)); }
+                    prev_pt = Some(cur_pt);
+                }
+                let (wv, _) = state.calcola_cedimento_verticale_xy(project, *vx, *vy, d_fond, q_fond, w_sez * 6.0);
+                let ly = prof_rect.top() + 5.0 + (vi as f32) * 12.5;
+                if ly + 11.0 < prof_rect.bottom() {
+                    painter.text(Pos2::new(prof_rect.right() - 4.0, ly), Align2::RIGHT_TOP, format!("{}: w={:.1} mm", vn, wv * 10.0), FontId::proportional(9.5), *vc);
+                }
+                riep_v.push(format!("{}({:.2},{:.2}): w={:.2}mm", vn, vx * fl, vy * fl, wv * 10.0));
+            }
+
+            // Gestione clic sul grafico per aggiungere un punto di misura (con checkbox attivo o doppio clic)
+            if (state.click_aggiunge_punto && resp.clicked_by(egui::PointerButton::Primary)) || resp.double_clicked() {
+                if let Some(cp) = resp.interact_pointer_pos() {
+                    if plot.contains(cp) {
+                        let xm = x_min + (x_max - x_min) * (((cp.x - plot.left()) / plot.width()).clamp(0.0, 1.0) as f64);
+                        let z_pc = z_min + (z_max - z_min) * (((cp.y - plot.top()) / plot.height()).clamp(0.0, 1.0) as f64);
+                        let idx_p = state.punti_misura.len() + 1;
+                        state.punti_misura.push(PuntoMisuraBulbo {
+                            attivo: true,
+                            nome: format!("P{}", idx_p),
+                            x_cm: xm,
+                            z_cm: z_pc.max(0.0),
+                        });
+                    }
+                }
+            }
+
+            // Disegno punti/etichette fisse sul contour dei bulbi di pressione
+            let font_pin = FontId::proportional(10.0);
+            for pt in &state.punti_misura {
+                if !pt.attivo { continue; }
+                let pos = to_px(pt.x_cm, pt.z_cm);
+                if !plot.contains(pos) { continue; }
+                let ds = state.calcola_dsigma(pt.x_cm, pt.z_cm, d_fond, q_fond);
+                let perc = (ds / q_ref) * 100.0;
+                let asse_ch = if state.sezione_lungo_l { "y" } else { "x" };
+                let lbl_txt = format!(
+                    "{} ({}={:.*} {}, z={:.*} {}): Δσz={:.*} {} ({:.1}%)",
+                    pt.nome, asse_ch, digl, pt.x_cm * fl, ul, digl, pt.z_cm * fl, ul, digp, ds * fp, up, perc
+                );
+
+                // Mirino sul punto
+                p_clip.circle_filled(pos, 4.5, Color32::WHITE);
+                p_clip.circle_stroke(pos, 4.5, Stroke::new(1.6_f32, Color32::from_rgb(0, 50, 150)));
+                p_clip.circle_filled(pos, 1.8, Color32::from_rgb(200, 20, 20));
+
+                // Box etichetta leggibile accanto al punto (spostato a sinistra se vicino al bordo destro)
+                let galley = p_clip.layout_no_wrap(lbl_txt, font_pin.clone(), Color32::BLACK);
+                let pad = Vec2::new(5.0, 2.5);
+                let box_size = galley.size() + pad * 2.0;
+                let mut box_min = Pos2::new(pos.x + 7.0, pos.y - box_size.y - 4.0);
+                if box_min.x + box_size.x > plot.right() - 2.0 {
+                    box_min.x = (pos.x - box_size.x - 7.0).max(plot.left() + 2.0);
+                }
+                if box_min.y < plot.top() + 2.0 {
+                    box_min.y = (pos.y + 6.0).min(plot.bottom() - box_size.y - 2.0);
+                }
+                let box_rect = Rect::from_min_size(box_min, box_size);
+                p_clip.rect_filled(box_rect, 3.0, Color32::from_rgba_unmultiplied(255, 255, 255, 238));
+                p_clip.rect_stroke(box_rect, 3.0, Stroke::new(1.0_f32, Color32::from_rgb(0, 50, 150)));
+                p_clip.galley(box_min + pad, galley, Color32::BLACK);
             }
 
             let (w_ed_cm, z_lim_cm) = state.calcola_cedimento_verticale_edometrico(project, d_fond, q_fond, w_sez * 6.0);
             let py_zlim = to_px(0.0, z_lim_cm).y;
             p_clip.line_segment([Pos2::new(plot.left(), py_zlim), Pos2::new(plot.right(), py_zlim)], Stroke::new(1.1_f32, Color32::from_rgb(180, 30, 140)));
-            let mut probe_txt = format!("Verticale x = {:.*} {}: w_ed = {:.2} mm fino a z_lim = {:.*} {} (Δσz ≥ {:.0}% σ'v0)", digl, state.x_sonda * fl, ul, w_ed_cm * 10.0, digl, z_lim_cm * fl, ul, state.perc_limite_lito);
+            let mut probe_txt = if riep_v.len() > 1 { format!("Verticali (x,y): {}", riep_v.join(" | ")) } else { format!("Verticale V1 x = {:.*} {}: w_ed = {:.2} mm fino a z_lim = {:.*} {} (Δσz ≥ {:.0}% σ'v0)", digl, state.x_sonda * fl, ul, w_ed_cm * 10.0, digl, z_lim_cm * fl, ul, state.perc_limite_lito) };
             if let Some(mp) = resp.hover_pos() {
                 if plot.contains(mp) {
                     let xm = x_min + (x_max - x_min) * (((mp.x - plot.left()) / plot.width()).clamp(0.0, 1.0) as f64);
