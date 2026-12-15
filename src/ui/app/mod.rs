@@ -203,6 +203,7 @@ pub struct CaliffoApp {
     pub language_dialog: LanguageDialog,
     pub translator: Translator,
     pub ui_zoom: f32,
+    pub cedimenti_stato_inizializzato: bool,
     pub show_tabella_combinazioni_window: bool,
     pub tabella_combinazioni_dialog: crate::ui::tabella_combinazioni::TabellaCombinazioniDialog,
 

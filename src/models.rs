@@ -60,6 +60,8 @@ pub struct Strati {
     pub cu: [f32; NMAXSTR + 1],     // Coesione non drenata singolo strato
     pub h: [f32; NMAXSTR + 1],      // Spessore singolo strato
     pub Eed: [f32; NMAXSTR + 1],    // Modulo edometrico singolo strato
+    pub Es: [f32; NMAXSTR + 1],
+    pub ni: [f32; NMAXSTR + 1],
     pub Dr: [f32; NMAXSTR + 1],     // Densità relativa strato
     pub nstrati: i32,               // Numero di Strati di terreno
 }
@@ -75,6 +77,8 @@ impl Default for Strati {
             cu: [0.0; NMAXSTR + 1],
             h: [0.0; NMAXSTR + 1],
             Eed: [0.0; NMAXSTR + 1],
+            Es: [0.0; NMAXSTR + 1],
+            ni: [0.366; NMAXSTR + 1],
             Dr: [0.0; NMAXSTR + 1],
             nstrati: 1,
         };
@@ -86,6 +90,8 @@ impl Default for Strati {
         s.cu[0] = 1.2;
         s.h[0] = 600.0;
         s.Eed[0] = 500.0;
+        s.Es[0] = 288.6563;
+        s.ni[0] = 0.366;
         s.Dr[0] = 0.9;
         s
     }
@@ -478,6 +484,7 @@ pub struct CaliffoProject {
     pub ny_martin: Vec<(f32, f32)>,
     pub ny_kumbhojkar: Vec<(f32, f32)>,
     pub consolidazione: ConsolidazioneParams,
+    pub cedimenti_stato: CedimentiStatoSalvato,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -543,6 +550,153 @@ impl Default for CaliffoProject {
             ny_martin: Vec::new(),
             ny_kumbhojkar: Vec::new(),
             consolidazione: ConsolidazioneParams::default(),
+            cedimenti_stato: CedimentiStatoSalvato::default(),
+        }
+    }
+}
+// ==========================================================================
+// Stato persistente di tutte le schede cedimenti e bulbo delle tensioni (.clf)
+// ==========================================================================
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct CaricoBulboSalvato {
+    pub attivo: bool,
+    pub xi: f64,
+    pub xf: f64,
+    pub yi: f64,
+    pub yf: f64,
+    pub qi: f64,
+    pub qf: f64,
+    pub zo: f64,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct PuntoBulboSalvato {
+    pub attivo: bool,
+    pub nome: String,
+    pub x_cm: f64,
+    pub z_cm: f64,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct VerticaleBulboSalvata {
+    pub attivo: bool,
+    pub nome: String,
+    pub x_cm: f64,
+    pub y_cm: f64,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct CedimentiStatoSalvato {
+    pub presente: bool,
+    // Edometrico
+    pub ed_numcomb: usize,
+    pub ed_step_h_cm: f64,
+    pub ed_perc_incr: f64,
+    pub ed_criterio: bool,
+    pub ed_usa_elastico: bool,
+    pub ed_riduzione_3d: bool,
+    // Fox
+    pub fox_numcomb: usize,
+    pub fox_ocr: f64,
+    pub fox_fi: f64,
+    pub fox_a: f64,
+    pub fox_k0: f64,
+    pub fox_v: f64,
+    pub fox_eed: f64,
+    pub fox_es: f64,
+    pub fox_b1: f64,
+    pub fox_l1: f64,
+    pub fox_reag: usize,
+    pub fox_qpress_meno_lito: bool,
+    pub fox_fond_rig: bool,
+    // Bowles
+    pub bow_numcomb: usize,
+    pub bow_ocr: f64,
+    pub bow_fi: f64,
+    pub bow_a: f64,
+    pub bow_k0: f64,
+    pub bow_v: f64,
+    pub bow_eed: f64,
+    pub bow_es: f64,
+    pub bow_h1: f64,
+    pub bow_h_str_c: f64,
+    pub bow_ocr2: f64,
+    pub bow_fi2: f64,
+    pub bow_a2: f64,
+    pub bow_k02: f64,
+    pub bow_v2: f64,
+    pub bow_eed2: f64,
+    pub bow_es2: f64,
+    pub bow_h2: f64,
+    pub bow_b1: f64,
+    pub bow_l1: f64,
+    pub bow_reag: usize,
+    pub bow_qpress_meno_lito: bool,
+    pub bow_fond_rig: bool,
+    // Mayne & Poulos
+    pub mp_numcomb: usize,
+    pub mp_ocr: f64,
+    pub mp_fi: f64,
+    pub mp_a: f64,
+    pub mp_k0: f64,
+    pub mp_v: f64,
+    pub mp_eed: f64,
+    pub mp_e0: f64,
+    pub mp_k_grad: f64,
+    pub mp_h_strato: f64,
+    pub mp_strato_rigido: bool,
+    pub mp_rigidezza_mode: usize,
+    pub mp_e_fond: f64,
+    pub mp_t_fond: f64,
+    pub mp_b1: f64,
+    pub mp_l1: f64,
+    pub mp_reag: usize,
+    pub mp_qpress_meno_lito: bool,
+    // Bulbo delle tensioni
+    pub bulbo_numcomb: usize,
+    pub bulbo_modello_piano_trap: bool,
+    pub bulbo_vista_pianta: bool,
+    pub bulbo_sezione_lungo_l: bool,
+    pub bulbo_reag: usize,
+    pub bulbo_qpress_meno_lito: bool,
+    pub bulbo_mostra_isobare: bool,
+    pub bulbo_mostra_mappa_colori: bool,
+    pub bulbo_mostra_strati: bool,
+    pub bulbo_n_livelli: usize,
+    pub bulbo_x_sonda: f64,
+    pub bulbo_perc_limite_lito: f64,
+    pub bulbo_b1: f64,
+    pub bulbo_l1: f64,
+    pub bulbo_carichi: [CaricoBulboSalvato; 4],
+    pub bulbo_punti: Vec<PuntoBulboSalvato>,
+    pub bulbo_verticali: Vec<VerticaleBulboSalvata>,
+}
+
+impl Default for CedimentiStatoSalvato {
+    fn default() -> Self {
+        Self {
+            presente: false,
+            ed_numcomb: 0, ed_step_h_cm: 10.0, ed_perc_incr: 20.0, ed_criterio: true, ed_usa_elastico: false, ed_riduzione_3d: false,
+            fox_numcomb: 0, fox_ocr: 1.0, fox_fi: 25.0, fox_a: 0.4226, fox_k0: 0.5774, fox_v: 0.3660,
+            fox_eed: 500.0, fox_es: 288.6563, fox_b1: 100.0, fox_l1: 200.0, fox_reag: 0,
+            fox_qpress_meno_lito: false, fox_fond_rig: false,
+            bow_numcomb: 0, bow_ocr: 1.0, bow_fi: 25.0, bow_a: 0.423, bow_k0: 0.577, bow_v: 0.366,
+            bow_eed: 500.0, bow_es: 288.66, bow_h1: 550.0, bow_h_str_c: 500.0,
+            bow_ocr2: 1.0, bow_fi2: 25.0, bow_a2: 0.423, bow_k02: 0.577, bow_v2: 0.366,
+            bow_eed2: 5000.05, bow_es2: 2886.59, bow_h2: 600.0, bow_b1: 100.0, bow_l1: 200.0,
+            bow_reag: 0, bow_qpress_meno_lito: false, bow_fond_rig: false,
+            mp_numcomb: 0, mp_ocr: 1.0, mp_fi: 25.0, mp_a: 0.4226, mp_k0: 0.5774, mp_v: 0.3660,
+            mp_eed: 500.0, mp_e0: 288.6563, mp_k_grad: 0.0, mp_h_strato: 0.0, mp_strato_rigido: false,
+            mp_rigidezza_mode: 1, mp_e_fond: 300_000.0, mp_t_fond: 50.0, mp_b1: 100.0, mp_l1: 200.0,
+            mp_reag: 0, mp_qpress_meno_lito: false,
+            bulbo_numcomb: 0, bulbo_modello_piano_trap: false, bulbo_vista_pianta: false,
+            bulbo_sezione_lungo_l: false, bulbo_reag: 0, bulbo_qpress_meno_lito: false,
+            bulbo_mostra_isobare: true, bulbo_mostra_mappa_colori: true, bulbo_mostra_strati: true,
+            bulbo_n_livelli: 9, bulbo_x_sonda: 0.0, bulbo_perc_limite_lito: 20.0,
+            bulbo_b1: 100.0, bulbo_l1: 200.0,
+            bulbo_carichi: [CaricoBulboSalvato::default(); 4],
+            bulbo_punti: Vec::new(),
+            bulbo_verticali: Vec::new(),
         }
     }
 }

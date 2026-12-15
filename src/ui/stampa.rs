@@ -125,7 +125,7 @@ pub fn show_stampa_dialog(ctx: &egui::Context, open: &mut bool, state: &mut Stam
                         ui.vertical(|ui| {
                             ui.add_enabled(!state.tutto && state.has_soll, egui::Checkbox::new(&mut state.ver_tutto, &crate::ui::language::tr("Tutte le verifiche")));
                             ui.checkbox(&mut state.dettaglio, &crate::ui::language::tr("Dettaglio dati sismici"));
-                            ui.add_enabled(!state.tutto, egui::Checkbox::new(&mut state.cedimenti, "Cedimenti (Edometrico, Bowles, Mayne & Poulos, Consolidazione)"));
+                            ui.add_enabled(!state.tutto, egui::Checkbox::new(&mut state.cedimenti, "Cedimenti (Edometrico, Bowles, Mayne & Poulos, Consolidazione, Bulbo)"));
                         });
                     });
                 });
@@ -269,7 +269,7 @@ pub fn genera_tabulato_rtf(
     nome_file: &str,
 ) -> String {
     let eng = opts.lingua == LinguaTabulato::Inglese;
-    let mut doc = RtfDoc::new("CALIFFO 2.2.0", nome_file);
+    let mut doc = RtfDoc::new("CALIFFO 2.3.0", nome_file);
 
     let (u0_f, u0_d, u0_dig) = (project.unita[0].fattU as f64, &project.unita[0].descr, project.unita[0].digit.max(0) as usize);
     let (u1_f, u1_d, u1_dig) = (project.unita[1].fattU as f64, &project.unita[1].descr, project.unita[1].digit.max(0) as usize);
@@ -645,6 +645,88 @@ fn stampa_cedimenti_rtf(doc: &mut RtfDoc, project: &CaliffoProject, eng: bool) {
         doc.txt(&format!("{}\t{}\t{}\t{}\t{}\t{}\r",
             k + 1, fmt_f(rc.u_medio * 100.0, 1), fmt_f(rc.sc_t * 10.0, 2),
             fmt_f(rc.sc_tot_finale * 10.0, 2), fmt_f(rc.ss_t * 10.0, 2), fmt_f(rc.s_tot_t * 10.0, 2)));
+    }
+    doc.line1();
+    // 5. Bulbo delle tensioni (Isobare Δσz) e Verticali di Indagine
+    let cs = &project.cedimenti_stato;
+    let mut bulbo = crate::ui::bulbo_tensioni::BulboTensioniDialog::default();
+    if cs.presente {
+        bulbo.numcomb = cs.bulbo_numcomb;
+        bulbo.modello_piano_trap = cs.bulbo_modello_piano_trap;
+        bulbo.sezione_lungo_l = cs.bulbo_sezione_lungo_l;
+        bulbo.reag = cs.bulbo_reag;
+        bulbo.qpress_meno_lito = cs.bulbo_qpress_meno_lito;
+        bulbo.x_sonda = cs.bulbo_x_sonda;
+        bulbo.perc_limite_lito = cs.bulbo_perc_limite_lito;
+        bulbo.b1 = cs.bulbo_b1;
+        bulbo.l1 = cs.bulbo_l1;
+        for k in 0..4 {
+            let c = &cs.bulbo_carichi[k];
+            bulbo.carichi_extra[k] = crate::ui::bulbo_tensioni::CaricoTrapezoidale {
+                attivo: c.attivo, xi: c.xi, xf: c.xf, yi: c.yi, yf: c.yf, qi: c.qi, qf: c.qf, zo: c.zo
+            };
+        }
+        bulbo.punti_misura = cs.bulbo_punti.iter().map(|pt| crate::ui::bulbo_tensioni::PuntoMisuraBulbo {
+            attivo: pt.attivo, nome: pt.nome.clone(), x_cm: pt.x_cm, z_cm: pt.z_cm
+        }).collect();
+        bulbo.verticali_extra = cs.bulbo_verticali.iter().map(|v| crate::ui::bulbo_tensioni::VerticaleIndagine {
+            attivo: v.attivo, nome: v.nome.clone(), x_cm: v.x_cm, y_cm: v.y_cm
+        }).collect();
+    } else {
+        bulbo.aggiorna_dimensioni_reagenti(project);
+    }
+
+    let idx_b = bulbo.numcomb.min(n_sle.saturating_sub(1));
+    let n_b = ((soll.N[idx_b] as f64) * eta.cos() + (soll.Vy[idx_b] as f64) * eta.sin()).abs();
+    let qp_b = if bulbo.b1 * bulbo.l1 > 0.0 { n_b / (bulbo.b1 * bulbo.l1) } else { 0.0 };
+    let q_b = if bulbo.qpress_meno_lito { (qp_b - qlito).max(0.0) } else { qp_b };
+    let d_fond = (project.gf.Hfond as f64).max(0.0);
+    let w_ref = if bulbo.sezione_lungo_l { bulbo.l1 } else { bulbo.b1 }.max(10.0);
+
+    doc.titolo(if eng { " 5. Stress Bulb (Δσz Isobars) & Settlements along Investigation Verticals" } else { " 5. Bulbo delle Tensioni (Isobare Δσz) e Cedimenti lungo le Verticali di Indagine" });
+    doc.txt(&format!("Comb. SLE {} | Modello: {} | B' = {} {} | L' = {} {} | q = {} {} | Soglia Δσz/σ'v0 >= {}%\r",
+        idx_b + 1,
+        if bulbo.modello_piano_trap { "Piano nastriforme/trapezoidale" } else { "3D rettangolare (Boussinesq)" },
+        fmt_f(bulbo.b1 * u0_f, u0_dig), u0_d,
+        fmt_f(bulbo.l1 * u0_f, u0_dig), u0_d,
+        fmt_f(q_b * u3_f, u3_dig), u3_d,
+        fmt_f(bulbo.perc_limite_lito, 0)));
+
+    let att_c: Vec<_> = bulbo.carichi_extra.iter().enumerate().filter(|(_, c)| c.attivo).collect();
+    if !att_c.is_empty() {
+        doc.bold(if eng { "Adjacent loaded areas / foundations:\r" } else { "Carichi / fondazioni adiacenti attivi:\r" });
+        for (ic, c) in att_c {
+            doc.txt(&format!("  C{}: x=[{}, {}] {}, y=[{}, {}] {}, qi={} {}, qf={} {}, z0={} {}\r",
+                ic + 1, fmt_f(c.xi * u0_f, u0_dig), fmt_f(c.xf * u0_f, u0_dig), u0_d,
+                fmt_f(c.yi * u0_f, u0_dig), fmt_f(c.yf * u0_f, u0_dig), u0_d,
+                fmt_f(c.qi * u3_f, u3_dig), u3_d, fmt_f(c.qf * u3_f, u3_dig), u3_d,
+                fmt_f(c.zo * u0_f, u0_dig), u0_d));
+        }
+    }
+
+    doc.bold(if eng { "Settlements along investigation verticals (x, y):\r" } else { "Cedimenti edometrici lungo le verticali di indagine (x, y):\r" });
+    doc.para_style("\\tqr\\tx1200\\tqr\\tx2700\\tqr\\tx4200\\tqr\\tx5900\\tqr\\tx7600");
+    doc.txt(&format!("Verticale\tx [{}]\ty [{}]\tw_ed [mm]\tz_lim [{}]\r", u0_d, u0_d, u0_d));
+    let mut verts = vec![("V1".to_string(), bulbo.x_sonda, 0.0)];
+    for v in &bulbo.verticali_extra {
+        if v.attivo { verts.push((v.nome.clone(), v.x_cm, v.y_cm)); }
+    }
+    for (vn, vx, vy) in &verts {
+        let (wv, zlim) = bulbo.calcola_cedimento_verticale_xy(project, *vx, *vy, d_fond, q_b, w_ref * 6.0);
+        doc.txt(&format!("{}\t{}\t{}\t{}\t{}\r",
+            vn, fmt_f(*vx * u0_f, u0_dig), fmt_f(*vy * u0_f, u0_dig), fmt_f(wv * 10.0, 2), fmt_f(zlim * u0_f, u0_dig)));
+    }
+
+    let att_p: Vec<_> = bulbo.punti_misura.iter().filter(|pt| pt.attivo).collect();
+    if !att_p.is_empty() {
+        doc.bold(if eng { "\rStress measurement points on contour:\r" } else { "\rPunti di misura fisse sul diagramma contour:\r" });
+        doc.para_style("\\tqr\\tx1200\\tqr\\tx2700\\tqr\\tx4200\\tqr\\tx6000");
+        doc.txt(&format!("Punto\tx/y [{}]\tz [{}]\tΔσz [{}]\r", u0_d, u0_d, u3_d));
+        for pt in att_p {
+            let ds = bulbo.calcola_dsigma(pt.x_cm, pt.z_cm, d_fond, q_b);
+            doc.txt(&format!("{}\t{}\t{}\t{}\r",
+                pt.nome, fmt_f(pt.x_cm * u0_f, u0_dig), fmt_f(pt.z_cm * u0_f, u0_dig), fmt_f(ds * u3_f, u3_dig)));
+        }
     }
     doc.line1();
 }

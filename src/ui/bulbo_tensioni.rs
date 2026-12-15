@@ -669,7 +669,7 @@ pub fn show_bulbo_tensioni_dialog(
             painter.rect_stroke(canvas_rect, 0.0, Stroke::new(1.0_f32, Color32::from_rgb(120, 120, 120)));
 
             if state.vista_pianta {
-                let (avail_w, avail_h) = (ui.available_width().max(640.0), (ui.available_height() - 30.0).max(280.0));
+                let (avail_w, avail_h) = (ui.available_width().max(640.0), (ui.available_height() - 32.0).max(360.0));
                 let (canvas_rect, resp) = ui.allocate_exact_size(Vec2::new(avail_w, avail_h), Sense::click_and_drag());
                 let painter = ui.painter_at(canvas_rect);
                 painter.rect_filled(canvas_rect, 0.0, Color32::WHITE);
@@ -763,8 +763,7 @@ q={:.*} {}", ic + 1, digp, 0.5 * (c.qi + c.qf) * fp, up), FontId::proportional(1
                         if ui.add_sized([75.0, 23.0], egui::Button::new("Chiudi")).clicked() { close_clicked = true; }
                     });
                 });
-                return;
-            }
+            } else {
 
             let w_sez = if state.sezione_lungo_l { state.l1 } else { state.b1 }.max(10.0);
             let d_fond = (project.gf.Hfond as f64).max(0.0);
@@ -1011,6 +1010,7 @@ q={:.*} {}", ic + 1, digp, 0.5 * (c.qi + c.qf) * fp, up), FontId::proportional(1
                     if ui.add_sized([75.0, 23.0], egui::Button::new("Chiudi")).clicked() { close_clicked = true; }
                 });
             });
+            }
         });
 
     if ctx.input(|i| i.key_pressed(egui::Key::Escape)) { close_clicked = true; }

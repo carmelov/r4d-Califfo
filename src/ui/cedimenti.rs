@@ -18,6 +18,8 @@ pub struct CedimentiDialog {
     pub step_h_cm: f64,  // Step in profondità in cm (valore interno)
     pub perc_incr: f64,  // Percentuale limite delta_sigma / sigma'_v0 (default 20%)
     pub criterio: bool,  // true = Qlito ("del carico litostatico"), false = Qini ("del carico iniziale")
+    pub usa_elastico: bool,
+    pub riduzione_3d: bool,
 }
 
 impl Default for CedimentiDialog {
@@ -35,6 +37,8 @@ impl Default for CedimentiDialog {
             step_h_cm: 10.0, // 0.10 m = 10 cm (StepH.DoubleValue = 0.1D in m)
             perc_incr: 20.0, // 20% del carico litostatico (NTC 2018)
             criterio: true,  // Qlito.Checked = true
+            usa_elastico: false,
+            riduzione_3d: false,
         }
     }
 }
@@ -82,7 +86,7 @@ pub fn sovrapressione_q(z: f64, q: f64, b: f64, l: f64) -> f64 {
 
 //---------------------------------------------------------------------------
 /// Cedimento_edometrico: traduzione fedele da GlobalMembers.cs
-pub fn cedimento_edometrico(
+pub fn cedimento_edometrico_opz(
     q: f64,
     q0: f64,
     b1: f64,
@@ -95,6 +99,8 @@ pub fn cedimento_edometrico(
     steph: f64,
     incr: f64,
     criterio: bool,
+    usa_elastico: bool,
+    riduzione_3d: bool,
 ) -> Cedimento {
     let mut res = Cedimento::default();
     if q <= 0.0 || b1 <= 0.0 || l1 <= 0.0 || str.nstrati <= 0 {
@@ -122,18 +128,36 @@ pub fn cedimento_edometrico(
             break;
         }
 
-        // Trova modulo edometrico Eed dello strato alla quota z_mid
+        // Trova modulo (Eed o Es) e coefficiente di Poisson dello strato alla quota z_mid
         let mut h_cum = 0.0_f64;
-        let mut eed = str.Eed[0] as f64;
+        let mut idx_s = 0usize;
         for k in 0..(str.nstrati as usize) {
             h_cum += str.h[k] as f64;
-            eed = str.Eed[k] as f64;
+            idx_s = k;
             if z_mid <= h_cum {
                 break;
             }
         }
-        if eed > 0.0 {
-            delta_w += (d_sigma / eed) * steph;
+        let nu = (str.ni[idx_s] as f64).clamp(0.0, 0.49);
+        let e_mod = if usa_elastico {
+            let es_v = str.Es[idx_s] as f64;
+            if es_v > 0.0 { es_v } else {
+                let eed_v = str.Eed[idx_s] as f64;
+                eed_v * (1.0 + nu) * (1.0 - 2.0 * nu) / (1.0 - nu)
+            }
+        } else {
+            str.Eed[idx_s] as f64
+        };
+        if e_mod > 0.0 {
+            let fatt_3d = if usa_elastico && riduzione_3d {
+                // Fattore correttivo per effetto 3D di deformazione laterale (teoria elastica su semispazio)
+                let i_sig = (d_sigma / q).clamp(0.0, 1.0);
+                let mu_3d = 1.0 - (2.0 * nu * nu / (1.0 - nu)) * (1.0 - i_sig);
+                mu_3d.clamp(0.35, 1.0)
+            } else {
+                1.0
+            };
+            delta_w += fatt_3d * (d_sigma / e_mod) * steph;
         }
         z += steph;
     }
@@ -142,6 +166,15 @@ pub fn cedimento_edometrico(
     res.profmax = z;
     res
 }
+
+pub fn cedimento_edometrico(
+    q: f64, q0: f64, b1: f64, l1: f64, hfond: f64,
+    str: &Strati, pfalda: f64, approccio: i32, m: &[ParametriM; 2],
+    steph: f64, incr: f64, criterio: bool,
+) -> Cedimento {
+    cedimento_edometrico_opz(q, q0, b1, l1, hfond, str, pfalda, approccio, m, steph, incr, criterio, false, false)
+}
+
 fn draw_cedimenti_grafici(
     ui: &mut egui::Ui,
     project: &CaliffoProject,
@@ -462,7 +495,7 @@ pub fn show_cedimenti_dialog(
 
     let steph = if state.step_h_cm <= 0.0 { 1.0 } else { state.step_h_cm };
     let incr = state.perc_incr.max(0.0) / 100.0;
-    let cedim = cedimento_edometrico(
+    let cedim = cedimento_edometrico_opz(
         q,
         project.gf.q0 as f64,
         b1,
@@ -475,14 +508,51 @@ pub fn show_cedimenti_dialog(
         steph,
         incr,
         state.criterio,
+        state.usa_elastico,
+        state.riduzione_3d,
     );
 
-    egui::Window::new("Cedimento con metodo edometrico")
-        .open(open)
-        .resizable(false)
-        .collapsible(false)
-        .default_width(760.0)
-        .show(ctx, |ui| {
+    let vp_id = egui::ViewportId::from_hash_of("cedimento_edometrico_viewport");
+    let vp_builder = egui::ViewportBuilder::default()
+        .with_title("CALIFFO - Cedimento con metodo edometrico")
+        .with_inner_size([800.0, 410.0])
+        .with_min_inner_size([760.0, 380.0])
+        .with_resizable(true);
+
+    ctx.show_viewport_immediate(vp_id, vp_builder, |vp_ctx, _class| {
+        if vp_ctx.input(|i| i.viewport().close_requested()) {
+            chiudi = true;
+        }
+        let mut shot_img: Option<std::sync::Arc<egui::ColorImage>> = None;
+        vp_ctx.input(|i| {
+            for ev in &i.events {
+                if let egui::Event::Screenshot { image, .. } = ev {
+                    shot_img = Some(image.clone());
+                }
+            }
+        });
+        if let Some(img) = shot_img {
+            if let Some(path) = rfd::FileDialog::new()
+                .add_filter("PNG", &["png"])
+                .set_file_name("cedimento_edometrico.png")
+                .save_file()
+            {
+                let (w, h) = (img.width() as u32, img.height() as u32);
+                let mut raw = Vec::with_capacity((w * h * 4) as usize);
+                for px in &img.pixels { raw.extend_from_slice(&[px.r(), px.g(), px.b(), px.a()]); }
+                if let Some(buf) = image::RgbaImage::from_raw(w, h, raw) {
+                    let _ = buf.save(&path);
+                }
+            }
+        }
+        egui::CentralPanel::default()
+            .frame(egui::Frame::central_panel(&vp_ctx.style()).fill(Color32::from_rgb(240, 240, 240)).inner_margin(8.0))
+            .show(vp_ctx, |ui| {
+                // Adatta lo zoom dei contenuti quando la finestra indipendente viene ingrandita
+                let scale_w = (ui.available_width() / 770.0).clamp(1.0, 2.5);
+                let scale_h = (ui.available_height() / 385.0).clamp(1.0, 2.5);
+                let auto_zoom = scale_w.min(scale_h);
+                vp_ctx.set_pixels_per_point(ctx.pixels_per_point() * auto_zoom);
             // Riga superiore: CombAttiva + label3 con sollecitazioni SLE
             ui.horizontal(|ui| {
                 egui::ComboBox::from_id_salt("Cedimenti_CombAttiva")
@@ -552,10 +622,24 @@ pub fn show_cedimenti_dialog(
                             ui.add_space(4.0);
                             ui.radio_value(&mut state.criterio, true, "del carico litostatico");
                             ui.radio_value(&mut state.criterio, false, "del carico iniziale");
+                            ui.separator();
+                            ui.label(egui::RichText::new("Deformazioni:").strong());
+                            ui.radio_value(&mut state.usa_elastico, false, "Edometriche (Eed)");
+                            ui.radio_value(&mut state.usa_elastico, true, "Elastiche (Es)");
+                            if state.usa_elastico {
+                                ui.checkbox(&mut state.riduzione_3d, "Riduzione effetto 3D");
+                            }
                         });
 
                     ui.add_space(6.0);
-                    if ui.add_sized([140.0, 34.0], egui::Button::new(&crate::ui::language::tr("Chiudi"))).clicked() {
+                    if ui.add_sized([140.0, 26.0], egui::Button::new("📸 Screenshot PNG"))
+                        .on_hover_text("Salva immagine ad alta risoluzione della finestra")
+                        .clicked()
+                    {
+                        vp_ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(Default::default()));
+                    }
+                    ui.add_space(4.0);
+                    if ui.add_sized([140.0, 28.0], egui::Button::new(&crate::ui::language::tr("Chiudi"))).clicked() {
                         chiudi = true;
                     }
                 });
@@ -617,6 +701,7 @@ pub fn show_cedimenti_dialog(
                 });
             });
         });
+    });
 
     if chiudi {
         *open = false;

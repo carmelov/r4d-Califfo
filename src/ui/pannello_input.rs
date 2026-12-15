@@ -332,12 +332,36 @@ impl CaliffoApp {
         let (fv, dv, digv) = self.get_u(4);
 
         // Tabella con parametri geotecnici terreno
-        ui.label(egui::RichText::new(&self.translator.tr("Parametri caratteristici terreno (premi INVIO per confermare i dati)")).small());
-        let col_w_str = 56.0_f32;
-        let col_w = 72.0_f32;
+        ui.horizontal_wrapped(|ui| {
+            ui.label(egui::RichText::new(&self.translator.tr("Parametri caratteristici terreno (premi INVIO per confermare i dati)")).small());
+            ui.separator();
+            if ui.small_button("Es ← da Eed").on_hover_text("Calcola Es = Eed · (1+ν)(1-2ν)/(1-ν) per tutti gli strati").clicked() {
+                for k in 0..5 {
+                    let nu = (self.project.gf.str.ni[k] as f64).clamp(0.0, 0.49);
+                    let eed = self.project.gf.str.Eed[k] as f64;
+                    if eed > 0.0 {
+                        self.project.gf.str.Es[k] = (eed * (1.0 + nu) * (1.0 - 2.0 * nu) / (1.0 - nu)) as f32;
+                    }
+                }
+                self.dirty = true;
+            }
+            if ui.small_button("Eed ← da Es").on_hover_text("Formula inversa: calcola Eed = Es · (1-ν)/((1+ν)(1-2ν)) per tutti gli strati").clicked() {
+                for k in 0..5 {
+                    let nu = (self.project.gf.str.ni[k] as f64).clamp(0.0, 0.49);
+                    let es = self.project.gf.str.Es[k] as f64;
+                    let den = (1.0 + nu) * (1.0 - 2.0 * nu);
+                    if es > 0.0 && den > 1e-6 {
+                        self.project.gf.str.Eed[k] = (es * (1.0 - nu) / den) as f32;
+                    }
+                }
+                self.dirty = true;
+            }
+        });
+        let col_w_str = 44.0_f32;
+        let col_w = 56.0_f32;
         let font_small = egui::FontId::proportional(11.0);
 
-        egui::Grid::new("soil_and_eq_grid").num_columns(9).spacing([2.0, 2.0]).show(ui, |ui| {
+        egui::Grid::new("soil_and_eq_grid").num_columns(11).spacing([2.0, 2.0]).show(ui, |ui| {
             let hdr = |ui: &mut egui::Ui, text: &str, tip: &str, w: f32| {
                 let r = egui::Frame::none().fill(califfo_colors::HEADER_BEIGE).inner_margin(2.0).show(ui, |ui| {
                     ui.add_sized([w - 4.0, 16.0], egui::Label::new(egui::RichText::new(text).color(califfo_colors::TEXT).font(font_small.clone()).strong()));
@@ -358,6 +382,8 @@ impl CaliffoApp {
             hdr(ui, &format!("cu ({})", ds), "Coesione non drenata caratteristica cuk (condizioni non drenate)", col_w);
             hdr(ui, &format!("Hstr ({})", dl), "Spessore dello strato", col_w);
             hdr(ui, &format!("Eed ({})", ds), "Modulo edometrico del terreno", col_w);
+            hdr(ui, &format!("Es ({})", ds), "Modulo elastico drenato Es del terreno", col_w);
+            hdr(ui, "ν", "Coefficiente di Poisson del terreno (0.00 - 0.49)", col_w);
             hdr(ui, "Dr", "Densità relativa (0.00 - 1.00) per riduzione punzonamento sabbie", col_w);
             ui.end_row();
 
@@ -389,7 +415,7 @@ impl CaliffoApp {
 
                 macro_rules! cell_f {
                     ($val:expr, $fatt:expr, $dig:expr, $min:expr, $max:expr, $cid:expr) => {{
-                        let cell_linear_idx = i * 8 + $cid;
+                        let cell_linear_idx = i * 10 + $cid;
                         let id = ui.make_persistent_id(format!("soil_{}_{}", i, $cid));
                         if soil_focus_next == Some(cell_linear_idx) {
                             ui.memory_mut(|m| m.request_focus(id));
@@ -428,7 +454,7 @@ impl CaliffoApp {
                                     *$val = ((v / $fatt) as f32).clamp($min, $max);
                                     self.dirty = true;
                                 }
-                                if ui.input(|inp| inp.key_pressed(egui::Key::Enter)) && cell_linear_idx + 1 < 40 {
+                                if ui.input(|inp| inp.key_pressed(egui::Key::Enter)) && cell_linear_idx + 1 < 50 {
                                     ui.data_mut(|d| d.insert_temp(focus_req_id, cell_linear_idx + 1));
                                     ui.ctx().request_repaint();
                                 }
@@ -445,7 +471,9 @@ impl CaliffoApp {
                 cell_f!(&mut self.project.gf.str.cu[i], fs, digs, 0.0, 50.0, 4);
                 cell_f!(&mut self.project.gf.str.h[i], fl, digl, 0.0, 50000.0, 5);
                 cell_f!(&mut self.project.gf.str.Eed[i], fs, digs, 0.0, 5000.0, 6);
-                cell_f!(&mut self.project.gf.str.Dr[i], 1.0, 2, 0.0, 1.0, 7);
+                cell_f!(&mut self.project.gf.str.Es[i], fs, digs, 0.0, 5000.0, 7);
+                cell_f!(&mut self.project.gf.str.ni[i], 1.0, 3, 0.0, 0.49, 8);
+                cell_f!(&mut self.project.gf.str.Dr[i], 1.0, 2, 0.0, 1.0, 9);
                 ui.end_row();
             }
             if let Some((op, row_idx)) = soil_action {

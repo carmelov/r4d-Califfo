@@ -10,7 +10,7 @@ impl eframe::App for CaliffoApp {
                 .and_then(|s| s.to_str())
                 .unwrap_or(self.current_file.as_str())
         };
-        ctx.send_viewport_cmd(egui::ViewportCommand::Title(format!("CALIFFO 2.2.0 - [{}]", nome_finestra)));
+        ctx.send_viewport_cmd(egui::ViewportCommand::Title(format!("CALIFFO 2.3.0 - [{}]", nome_finestra)));
 
         self.updater.poll();
         ctx.set_zoom_factor(self.ui_zoom);
@@ -105,40 +105,33 @@ impl eframe::App for CaliffoApp {
                 });
                 ui.menu_button(&self.translator.tr("Cedimenti"), |ui| {
                     if menu_item_icon(ui, &self.translator.tr("Cedimento edometrico (terreni coesivi)"), "Cedimentoedometricoterrenicoerenti1.Image", include_bytes!("../../../assets/csharp_icons/CaliffoPrinc__Cedimentoedometricoterrenicoerenti1.Image.png"), true) {
-                        // Legge la combinazione da considerare
-                        self.cedimenti_dialog.numcomb = 0;
                         self.show_cedimenti_window = true;
                         ui.close_menu();
                     }
                     if menu_item_noicon(ui, &self.translator.tr("Cedimento elastico (formula di Fox)"), true) {
-                        self.fox_dialog.numcomb = 0;
-                        self.fox_dialog.carica_valori_default(&self.project);
+                        if !self.cedimenti_stato_inizializzato { self.fox_dialog.carica_valori_default(&self.project); }
                         self.show_fox_window = true;
                         ui.close_menu();
                     }
                     if menu_item_noicon(ui, &self.translator.tr("Cedimento elastico (formula di Bowles)"), true) {
-                        self.bowles_dialog.numcomb = 0;
-                        self.bowles_dialog.carica_valori_default(&self.project);
+                        if !self.cedimenti_stato_inizializzato { self.bowles_dialog.carica_valori_default(&self.project); }
                         self.show_bowles_window = true;
                         ui.close_menu();
                     }
                     if menu_item_noicon(ui, &self.translator.tr("Cedimento elastico (formula di Mayne & Poulos)"), true) {
-                        self.mayne_poulos_dialog.numcomb = 0;
-                        self.mayne_poulos_dialog.carica_valori_default(&self.project);
+                        if !self.cedimenti_stato_inizializzato { self.mayne_poulos_dialog.carica_valori_default(&self.project); }
                         self.show_mayne_poulos_window = true;
                         ui.close_menu();
                     }
                     ui.separator();
                     if menu_item_noicon(ui, &self.translator.tr("Consolidazione primaria e secondaria nel tempo"), true) {
-                        self.consolidazione_dialog.numcomb = 0;
                         self.consolidazione_dialog.carica_da_progetto(&self.project);
                         self.show_consolidazione_window = true;
                         ui.close_menu();
                     }
                     ui.separator();
                     if menu_item_noicon(ui, &self.translator.tr("Bulbo delle tensioni (Isobare Δσz)"), true) {
-                        self.bulbo_dialog.numcomb = 0;
-                        self.bulbo_dialog.aggiorna_dimensioni_reagenti(&self.project);
+                        if !self.cedimenti_stato_inizializzato { self.bulbo_dialog.aggiorna_dimensioni_reagenti(&self.project); }
                         self.show_bulbo_window = true;
                         ui.close_menu();
                     }
@@ -604,6 +597,7 @@ impl eframe::App for CaliffoApp {
         }
 
         if self.show_stampa_window {
+            self.sync_cedimenti_to_project();
             let mut open = self.show_stampa_window;
             match crate::ui::stampa::show_stampa_dialog(ctx, &mut open, &mut self.stampa_dialog) {
                 StampaDialogResult::Ok => {
@@ -744,7 +738,7 @@ impl eframe::App for CaliffoApp {
 
         if self.show_info_window {
             let mut open = self.show_info_window;
-            crate::ui::info::show_info_dialog(ctx, &mut open, "2.2.0", "Dicembre 2026");
+            crate::ui::info::show_info_dialog(ctx, &mut open, "2.3.0", "Dicembre 2026");
             self.show_info_window = open;
         }
 

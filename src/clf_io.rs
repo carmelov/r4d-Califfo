@@ -358,6 +358,97 @@ impl CaliffoProject {
                 }
             }
         }
+        if idx < lines.len() && lines[idx].trim() == "BLOCCO_CEDIMENTI_V1" {
+            idx += 1;
+            let mut cs = CedimentiStatoSalvato { presente: true, ..Default::default() };
+            let nf = |l: &[String], i: &mut usize| -> io::Result<f64> {
+                if *i >= l.len() { return Ok(0.0); }
+                let v = Self::parse_f32(&l[*i], false)? as f64; *i += 1; Ok(v)
+            };
+            let ni = |l: &[String], i: &mut usize| -> io::Result<i32> {
+                if *i >= l.len() { return Ok(0); }
+                let v = Self::parse_i32(&l[*i])?; *i += 1; Ok(v)
+            };
+            cs.ed_numcomb = ni(&lines, &mut idx)?.max(0) as usize;
+            cs.ed_step_h_cm = nf(&lines, &mut idx)?;
+            cs.ed_perc_incr = nf(&lines, &mut idx)?;
+            cs.ed_criterio = ni(&lines, &mut idx)? != 0;
+            if idx + 1 < lines.len() && lines[idx].trim() == "ED_ELAST" {
+                idx += 1;
+                cs.ed_usa_elastico = ni(&lines, &mut idx)? != 0;
+                cs.ed_riduzione_3d = ni(&lines, &mut idx)? != 0;
+                for k in 0..NMAXSTR {
+                    project.gf.str.Es[k] = nf(&lines, &mut idx)? as f32;
+                    project.gf.str.ni[k] = nf(&lines, &mut idx)? as f32;
+                }
+            }
+            cs.fox_numcomb = ni(&lines, &mut idx)?.max(0) as usize;
+            cs.fox_ocr = nf(&lines, &mut idx)?; cs.fox_fi = nf(&lines, &mut idx)?;
+            cs.fox_a = nf(&lines, &mut idx)?; cs.fox_k0 = nf(&lines, &mut idx)?;
+            cs.fox_v = nf(&lines, &mut idx)?; cs.fox_eed = nf(&lines, &mut idx)?;
+            cs.fox_es = nf(&lines, &mut idx)?; cs.fox_b1 = nf(&lines, &mut idx)?;
+            cs.fox_l1 = nf(&lines, &mut idx)?; cs.fox_reag = ni(&lines, &mut idx)?.max(0) as usize;
+            cs.fox_qpress_meno_lito = ni(&lines, &mut idx)? != 0;
+            cs.fox_fond_rig = ni(&lines, &mut idx)? != 0;
+            cs.bow_numcomb = ni(&lines, &mut idx)?.max(0) as usize;
+            cs.bow_ocr = nf(&lines, &mut idx)?; cs.bow_fi = nf(&lines, &mut idx)?;
+            cs.bow_a = nf(&lines, &mut idx)?; cs.bow_k0 = nf(&lines, &mut idx)?;
+            cs.bow_v = nf(&lines, &mut idx)?; cs.bow_eed = nf(&lines, &mut idx)?;
+            cs.bow_es = nf(&lines, &mut idx)?; cs.bow_h1 = nf(&lines, &mut idx)?;
+            cs.bow_h_str_c = nf(&lines, &mut idx)?; cs.bow_ocr2 = nf(&lines, &mut idx)?;
+            cs.bow_fi2 = nf(&lines, &mut idx)?; cs.bow_a2 = nf(&lines, &mut idx)?;
+            cs.bow_k02 = nf(&lines, &mut idx)?; cs.bow_v2 = nf(&lines, &mut idx)?;
+            cs.bow_eed2 = nf(&lines, &mut idx)?; cs.bow_es2 = nf(&lines, &mut idx)?;
+            cs.bow_h2 = nf(&lines, &mut idx)?; cs.bow_b1 = nf(&lines, &mut idx)?;
+            cs.bow_l1 = nf(&lines, &mut idx)?; cs.bow_reag = ni(&lines, &mut idx)?.max(0) as usize;
+            cs.bow_qpress_meno_lito = ni(&lines, &mut idx)? != 0;
+            cs.bow_fond_rig = ni(&lines, &mut idx)? != 0;
+            cs.mp_numcomb = ni(&lines, &mut idx)?.max(0) as usize;
+            cs.mp_ocr = nf(&lines, &mut idx)?; cs.mp_fi = nf(&lines, &mut idx)?;
+            cs.mp_a = nf(&lines, &mut idx)?; cs.mp_k0 = nf(&lines, &mut idx)?;
+            cs.mp_v = nf(&lines, &mut idx)?; cs.mp_eed = nf(&lines, &mut idx)?;
+            cs.mp_e0 = nf(&lines, &mut idx)?; cs.mp_k_grad = nf(&lines, &mut idx)?;
+            cs.mp_h_strato = nf(&lines, &mut idx)?; cs.mp_strato_rigido = ni(&lines, &mut idx)? != 0;
+            cs.mp_rigidezza_mode = ni(&lines, &mut idx)?.max(0) as usize;
+            cs.mp_e_fond = nf(&lines, &mut idx)?; cs.mp_t_fond = nf(&lines, &mut idx)?;
+            cs.mp_b1 = nf(&lines, &mut idx)?; cs.mp_l1 = nf(&lines, &mut idx)?;
+            cs.mp_reag = ni(&lines, &mut idx)?.max(0) as usize;
+            cs.mp_qpress_meno_lito = ni(&lines, &mut idx)? != 0;
+            cs.bulbo_numcomb = ni(&lines, &mut idx)?.max(0) as usize;
+            cs.bulbo_modello_piano_trap = ni(&lines, &mut idx)? != 0;
+            cs.bulbo_vista_pianta = ni(&lines, &mut idx)? != 0;
+            cs.bulbo_sezione_lungo_l = ni(&lines, &mut idx)? != 0;
+            cs.bulbo_reag = ni(&lines, &mut idx)?.max(0) as usize;
+            cs.bulbo_qpress_meno_lito = ni(&lines, &mut idx)? != 0;
+            cs.bulbo_mostra_isobare = ni(&lines, &mut idx)? != 0;
+            cs.bulbo_mostra_mappa_colori = ni(&lines, &mut idx)? != 0;
+            cs.bulbo_mostra_strati = ni(&lines, &mut idx)? != 0;
+            cs.bulbo_n_livelli = ni(&lines, &mut idx)?.max(1) as usize;
+            cs.bulbo_x_sonda = nf(&lines, &mut idx)?; cs.bulbo_perc_limite_lito = nf(&lines, &mut idx)?;
+            cs.bulbo_b1 = nf(&lines, &mut idx)?; cs.bulbo_l1 = nf(&lines, &mut idx)?;
+            for k in 0..4 {
+                cs.bulbo_carichi[k].attivo = ni(&lines, &mut idx)? != 0;
+                cs.bulbo_carichi[k].xi = nf(&lines, &mut idx)?; cs.bulbo_carichi[k].xf = nf(&lines, &mut idx)?;
+                cs.bulbo_carichi[k].yi = nf(&lines, &mut idx)?; cs.bulbo_carichi[k].yf = nf(&lines, &mut idx)?;
+                cs.bulbo_carichi[k].qi = nf(&lines, &mut idx)?; cs.bulbo_carichi[k].qf = nf(&lines, &mut idx)?;
+                cs.bulbo_carichi[k].zo = nf(&lines, &mut idx)?;
+            }
+            let np = ni(&lines, &mut idx)?.max(0) as usize;
+            for _ in 0..np {
+                if idx + 3 >= lines.len() { break; }
+                let att = ni(&lines, &mut idx)? != 0;
+                let nome = lines[idx].trim().to_string(); idx += 1;
+                cs.bulbo_punti.push(PuntoBulboSalvato { attivo: att, nome, x_cm: nf(&lines, &mut idx)?, z_cm: nf(&lines, &mut idx)? });
+            }
+            let nv = ni(&lines, &mut idx)?.max(0) as usize;
+            for _ in 0..nv {
+                if idx + 3 >= lines.len() { break; }
+                let att = ni(&lines, &mut idx)? != 0;
+                let nome = lines[idx].trim().to_string(); idx += 1;
+                cs.bulbo_verticali.push(VerticaleBulboSalvata { attivo: att, nome, x_cm: nf(&lines, &mut idx)?, y_cm: nf(&lines, &mut idx)? });
+            }
+            project.cedimenti_stato = cs;
+        }
         Ok(project)
     }
 
@@ -493,6 +584,31 @@ impl CaliffoProject {
             writeln!(writer, "{:.8}", s.cv)?;
             writeln!(writer, "{:.6}", s.c_alpha)?;
         }
+
+        let cs = &self.cedimenti_stato;
+        writeln!(writer, "BLOCCO_CEDIMENTI_V1")?;
+        writeln!(writer, "{}", cs.ed_numcomb)?; writeln!(writer, "{:.6}", cs.ed_step_h_cm)?; writeln!(writer, "{:.6}", cs.ed_perc_incr)?; writeln!(writer, "{}", if cs.ed_criterio {1} else {0})?;
+        writeln!(writer, "{}", cs.fox_numcomb)?;
+        for f in [cs.fox_ocr, cs.fox_fi, cs.fox_a, cs.fox_k0, cs.fox_v, cs.fox_eed, cs.fox_es, cs.fox_b1, cs.fox_l1] { writeln!(writer, "{:.6}", f)?; }
+        writeln!(writer, "{}", cs.fox_reag)?; writeln!(writer, "{}", if cs.fox_qpress_meno_lito {1} else {0})?; writeln!(writer, "{}", if cs.fox_fond_rig {1} else {0})?;
+        writeln!(writer, "{}", cs.bow_numcomb)?;
+        for f in [cs.bow_ocr, cs.bow_fi, cs.bow_a, cs.bow_k0, cs.bow_v, cs.bow_eed, cs.bow_es, cs.bow_h1, cs.bow_h_str_c, cs.bow_ocr2, cs.bow_fi2, cs.bow_a2, cs.bow_k02, cs.bow_v2, cs.bow_eed2, cs.bow_es2, cs.bow_h2, cs.bow_b1, cs.bow_l1] { writeln!(writer, "{:.6}", f)?; }
+        writeln!(writer, "{}", cs.bow_reag)?; writeln!(writer, "{}", if cs.bow_qpress_meno_lito {1} else {0})?; writeln!(writer, "{}", if cs.bow_fond_rig {1} else {0})?;
+        writeln!(writer, "{}", cs.mp_numcomb)?;
+        for f in [cs.mp_ocr, cs.mp_fi, cs.mp_a, cs.mp_k0, cs.mp_v, cs.mp_eed, cs.mp_e0, cs.mp_k_grad, cs.mp_h_strato] { writeln!(writer, "{:.6}", f)?; }
+        writeln!(writer, "{}", if cs.mp_strato_rigido {1} else {0})?; writeln!(writer, "{}", cs.mp_rigidezza_mode)?;
+        for f in [cs.mp_e_fond, cs.mp_t_fond, cs.mp_b1, cs.mp_l1] { writeln!(writer, "{:.6}", f)?; }
+        writeln!(writer, "{}", cs.mp_reag)?; writeln!(writer, "{}", if cs.mp_qpress_meno_lito {1} else {0})?;
+        for i in [cs.bulbo_numcomb as i32, if cs.bulbo_modello_piano_trap {1} else {0}, if cs.bulbo_vista_pianta {1} else {0}, if cs.bulbo_sezione_lungo_l {1} else {0}, cs.bulbo_reag as i32, if cs.bulbo_qpress_meno_lito {1} else {0}, if cs.bulbo_mostra_isobare {1} else {0}, if cs.bulbo_mostra_mappa_colori {1} else {0}, if cs.bulbo_mostra_strati {1} else {0}, cs.bulbo_n_livelli as i32] { writeln!(writer, "{}", i)?; }
+        for f in [cs.bulbo_x_sonda, cs.bulbo_perc_limite_lito, cs.bulbo_b1, cs.bulbo_l1] { writeln!(writer, "{:.6}", f)?; }
+        for c in &cs.bulbo_carichi {
+            writeln!(writer, "{}", if c.attivo {1} else {0})?;
+            for f in [c.xi, c.xf, c.yi, c.yf, c.qi, c.qf, c.zo] { writeln!(writer, "{:.6}", f)?; }
+        }
+        writeln!(writer, "{}", cs.bulbo_punti.len())?;
+        for pt in &cs.bulbo_punti { writeln!(writer, "{}", if pt.attivo {1} else {0})?; writeln!(writer, "{}", pt.nome.replace('\n', " "))?; writeln!(writer, "{:.6}", pt.x_cm)?; writeln!(writer, "{:.6}", pt.z_cm)?; }
+        writeln!(writer, "{}", cs.bulbo_verticali.len())?;
+        for v in &cs.bulbo_verticali { writeln!(writer, "{}", if v.attivo {1} else {0})?; writeln!(writer, "{}", v.nome.replace('\n', " "))?; writeln!(writer, "{:.6}", v.x_cm)?; writeln!(writer, "{:.6}", v.y_cm)?; }
 
         Ok(())
     }

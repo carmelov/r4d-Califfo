@@ -143,6 +143,7 @@ impl CaliffoApp {
             language_dialog: LanguageDialog::default(),
             translator: Translator::default(),
             ui_zoom: 1.0,
+            cedimenti_stato_inizializzato: false,
             show_tabella_combinazioni_window: false,
             tabella_combinazioni_dialog: crate::ui::tabella_combinazioni::TabellaCombinazioniDialog::default(),
 
@@ -219,10 +220,102 @@ impl CaliffoApp {
         }
     }
 
+    pub(super) fn sync_cedimenti_to_project(&mut self) {
+        let mut cs = crate::models::CedimentiStatoSalvato::default();
+        cs.presente = true;
+        cs.ed_numcomb = self.cedimenti_dialog.numcomb;
+        cs.ed_step_h_cm = self.cedimenti_dialog.step_h_cm;
+        cs.ed_perc_incr = self.cedimenti_dialog.perc_incr;
+        cs.ed_criterio = self.cedimenti_dialog.criterio;
+        cs.ed_usa_elastico = self.cedimenti_dialog.usa_elastico;
+        cs.ed_riduzione_3d = self.cedimenti_dialog.riduzione_3d;
+        cs.fox_numcomb = self.fox_dialog.numcomb; cs.fox_ocr = self.fox_dialog.ocr; cs.fox_fi = self.fox_dialog.fi;
+        cs.fox_a = self.fox_dialog.a; cs.fox_k0 = self.fox_dialog.k0; cs.fox_v = self.fox_dialog.v;
+        cs.fox_eed = self.fox_dialog.eed; cs.fox_es = self.fox_dialog.es; cs.fox_b1 = self.fox_dialog.b1;
+        cs.fox_l1 = self.fox_dialog.l1; cs.fox_reag = self.fox_dialog.reag;
+        cs.fox_qpress_meno_lito = self.fox_dialog.qpress_meno_lito; cs.fox_fond_rig = self.fox_dialog.fond_rig;
+        cs.bow_numcomb = self.bowles_dialog.numcomb; cs.bow_ocr = self.bowles_dialog.ocr; cs.bow_fi = self.bowles_dialog.fi;
+        cs.bow_a = self.bowles_dialog.a; cs.bow_k0 = self.bowles_dialog.k0; cs.bow_v = self.bowles_dialog.v;
+        cs.bow_eed = self.bowles_dialog.eed; cs.bow_es = self.bowles_dialog.es; cs.bow_h1 = self.bowles_dialog.h1;
+        cs.bow_h_str_c = self.bowles_dialog.h_str_c; cs.bow_ocr2 = self.bowles_dialog.ocr2; cs.bow_fi2 = self.bowles_dialog.fi2;
+        cs.bow_a2 = self.bowles_dialog.a2; cs.bow_k02 = self.bowles_dialog.k02; cs.bow_v2 = self.bowles_dialog.v2;
+        cs.bow_eed2 = self.bowles_dialog.eed2; cs.bow_es2 = self.bowles_dialog.es2; cs.bow_h2 = self.bowles_dialog.h2;
+        cs.bow_b1 = self.bowles_dialog.b1; cs.bow_l1 = self.bowles_dialog.l1; cs.bow_reag = self.bowles_dialog.reag;
+        cs.bow_qpress_meno_lito = self.bowles_dialog.qpress_meno_lito; cs.bow_fond_rig = self.bowles_dialog.fond_rig;
+        cs.mp_numcomb = self.mayne_poulos_dialog.numcomb; cs.mp_ocr = self.mayne_poulos_dialog.ocr; cs.mp_fi = self.mayne_poulos_dialog.fi;
+        cs.mp_a = self.mayne_poulos_dialog.a; cs.mp_k0 = self.mayne_poulos_dialog.k0; cs.mp_v = self.mayne_poulos_dialog.v;
+        cs.mp_eed = self.mayne_poulos_dialog.eed; cs.mp_e0 = self.mayne_poulos_dialog.e0; cs.mp_k_grad = self.mayne_poulos_dialog.k_grad;
+        cs.mp_h_strato = self.mayne_poulos_dialog.h_strato; cs.mp_strato_rigido = self.mayne_poulos_dialog.strato_rigido;
+        cs.mp_rigidezza_mode = self.mayne_poulos_dialog.rigidezza_mode; cs.mp_e_fond = self.mayne_poulos_dialog.e_fond;
+        cs.mp_t_fond = self.mayne_poulos_dialog.t_fond; cs.mp_b1 = self.mayne_poulos_dialog.b1; cs.mp_l1 = self.mayne_poulos_dialog.l1;
+        cs.mp_reag = self.mayne_poulos_dialog.reag; cs.mp_qpress_meno_lito = self.mayne_poulos_dialog.qpress_meno_lito;
+        cs.bulbo_numcomb = self.bulbo_dialog.numcomb; cs.bulbo_modello_piano_trap = self.bulbo_dialog.modello_piano_trap;
+        cs.bulbo_vista_pianta = self.bulbo_dialog.vista_pianta; cs.bulbo_sezione_lungo_l = self.bulbo_dialog.sezione_lungo_l;
+        cs.bulbo_reag = self.bulbo_dialog.reag; cs.bulbo_qpress_meno_lito = self.bulbo_dialog.qpress_meno_lito;
+        cs.bulbo_mostra_isobare = self.bulbo_dialog.mostra_isobare; cs.bulbo_mostra_mappa_colori = self.bulbo_dialog.mostra_mappa_colori;
+        cs.bulbo_mostra_strati = self.bulbo_dialog.mostra_strati; cs.bulbo_n_livelli = self.bulbo_dialog.n_livelli;
+        cs.bulbo_x_sonda = self.bulbo_dialog.x_sonda; cs.bulbo_perc_limite_lito = self.bulbo_dialog.perc_limite_lito;
+        cs.bulbo_b1 = self.bulbo_dialog.b1; cs.bulbo_l1 = self.bulbo_dialog.l1;
+        for k in 0..4 {
+            let c = &self.bulbo_dialog.carichi_extra[k];
+            cs.bulbo_carichi[k] = crate::models::CaricoBulboSalvato { attivo: c.attivo, xi: c.xi, xf: c.xf, yi: c.yi, yf: c.yf, qi: c.qi, qf: c.qf, zo: c.zo };
+        }
+        cs.bulbo_punti = self.bulbo_dialog.punti_misura.iter().map(|pt| crate::models::PuntoBulboSalvato { attivo: pt.attivo, nome: pt.nome.clone(), x_cm: pt.x_cm, z_cm: pt.z_cm }).collect();
+        cs.bulbo_verticali = self.bulbo_dialog.verticali_extra.iter().map(|v| crate::models::VerticaleBulboSalvata { attivo: v.attivo, nome: v.nome.clone(), x_cm: v.x_cm, y_cm: v.y_cm }).collect();
+        self.project.cedimenti_stato = cs;
+    }
+
+    pub(super) fn load_cedimenti_from_project(&mut self) {
+        let cs = &self.project.cedimenti_stato;
+        self.consolidazione_dialog.carica_da_progetto(&self.project);
+        if !cs.presente {
+            self.cedimenti_stato_inizializzato = false;
+            return;
+        }
+        self.cedimenti_stato_inizializzato = true;
+        self.cedimenti_dialog.numcomb = cs.ed_numcomb; self.cedimenti_dialog.step_h_cm = cs.ed_step_h_cm;
+        self.cedimenti_dialog.perc_incr = cs.ed_perc_incr; self.cedimenti_dialog.criterio = cs.ed_criterio;
+        self.cedimenti_dialog.usa_elastico = cs.ed_usa_elastico; self.cedimenti_dialog.riduzione_3d = cs.ed_riduzione_3d;
+        self.fox_dialog.numcomb = cs.fox_numcomb; self.fox_dialog.ocr = cs.fox_ocr; self.fox_dialog.fi = cs.fox_fi;
+        self.fox_dialog.a = cs.fox_a; self.fox_dialog.k0 = cs.fox_k0; self.fox_dialog.v = cs.fox_v;
+        self.fox_dialog.eed = cs.fox_eed; self.fox_dialog.es = cs.fox_es; self.fox_dialog.b1 = cs.fox_b1;
+        self.fox_dialog.l1 = cs.fox_l1; self.fox_dialog.reag = cs.fox_reag;
+        self.fox_dialog.qpress_meno_lito = cs.fox_qpress_meno_lito; self.fox_dialog.fond_rig = cs.fox_fond_rig;
+        self.bowles_dialog.numcomb = cs.bow_numcomb; self.bowles_dialog.ocr = cs.bow_ocr; self.bowles_dialog.fi = cs.bow_fi;
+        self.bowles_dialog.a = cs.bow_a; self.bowles_dialog.k0 = cs.bow_k0; self.bowles_dialog.v = cs.bow_v;
+        self.bowles_dialog.eed = cs.bow_eed; self.bowles_dialog.es = cs.bow_es; self.bowles_dialog.h1 = cs.bow_h1;
+        self.bowles_dialog.h_str_c = cs.bow_h_str_c; self.bowles_dialog.ocr2 = cs.bow_ocr2; self.bowles_dialog.fi2 = cs.bow_fi2;
+        self.bowles_dialog.a2 = cs.bow_a2; self.bowles_dialog.k02 = cs.bow_k02; self.bowles_dialog.v2 = cs.bow_v2;
+        self.bowles_dialog.eed2 = cs.bow_eed2; self.bowles_dialog.es2 = cs.bow_es2; self.bowles_dialog.h2 = cs.bow_h2;
+        self.bowles_dialog.b1 = cs.bow_b1; self.bowles_dialog.l1 = cs.bow_l1; self.bowles_dialog.reag = cs.bow_reag;
+        self.bowles_dialog.qpress_meno_lito = cs.bow_qpress_meno_lito; self.bowles_dialog.fond_rig = cs.bow_fond_rig;
+        self.mayne_poulos_dialog.numcomb = cs.mp_numcomb; self.mayne_poulos_dialog.ocr = cs.mp_ocr; self.mayne_poulos_dialog.fi = cs.mp_fi;
+        self.mayne_poulos_dialog.a = cs.mp_a; self.mayne_poulos_dialog.k0 = cs.mp_k0; self.mayne_poulos_dialog.v = cs.mp_v;
+        self.mayne_poulos_dialog.eed = cs.mp_eed; self.mayne_poulos_dialog.e0 = cs.mp_e0; self.mayne_poulos_dialog.k_grad = cs.mp_k_grad;
+        self.mayne_poulos_dialog.h_strato = cs.mp_h_strato; self.mayne_poulos_dialog.strato_rigido = cs.mp_strato_rigido;
+        self.mayne_poulos_dialog.rigidezza_mode = cs.mp_rigidezza_mode; self.mayne_poulos_dialog.e_fond = cs.mp_e_fond;
+        self.mayne_poulos_dialog.t_fond = cs.mp_t_fond; self.mayne_poulos_dialog.b1 = cs.mp_b1; self.mayne_poulos_dialog.l1 = cs.mp_l1;
+        self.mayne_poulos_dialog.reag = cs.mp_reag; self.mayne_poulos_dialog.qpress_meno_lito = cs.mp_qpress_meno_lito;
+        self.bulbo_dialog.numcomb = cs.bulbo_numcomb; self.bulbo_dialog.modello_piano_trap = cs.bulbo_modello_piano_trap;
+        self.bulbo_dialog.vista_pianta = cs.bulbo_vista_pianta; self.bulbo_dialog.sezione_lungo_l = cs.bulbo_sezione_lungo_l;
+        self.bulbo_dialog.reag = cs.bulbo_reag; self.bulbo_dialog.qpress_meno_lito = cs.bulbo_qpress_meno_lito;
+        self.bulbo_dialog.mostra_isobare = cs.bulbo_mostra_isobare; self.bulbo_dialog.mostra_mappa_colori = cs.bulbo_mostra_mappa_colori;
+        self.bulbo_dialog.mostra_strati = cs.bulbo_mostra_strati; self.bulbo_dialog.n_livelli = cs.bulbo_n_livelli;
+        self.bulbo_dialog.x_sonda = cs.bulbo_x_sonda; self.bulbo_dialog.perc_limite_lito = cs.bulbo_perc_limite_lito;
+        self.bulbo_dialog.b1 = cs.bulbo_b1; self.bulbo_dialog.l1 = cs.bulbo_l1;
+        for k in 0..4 {
+            let c = &cs.bulbo_carichi[k];
+            self.bulbo_dialog.carichi_extra[k] = crate::ui::bulbo_tensioni::CaricoTrapezoidale { attivo: c.attivo, xi: c.xi, xf: c.xf, yi: c.yi, yf: c.yf, qi: c.qi, qf: c.qf, zo: c.zo };
+        }
+        self.bulbo_dialog.punti_misura = cs.bulbo_punti.iter().map(|pt| crate::ui::bulbo_tensioni::PuntoMisuraBulbo { attivo: pt.attivo, nome: pt.nome.clone(), x_cm: pt.x_cm, z_cm: pt.z_cm }).collect();
+        self.bulbo_dialog.verticali_extra = cs.bulbo_verticali.iter().map(|v| crate::ui::bulbo_tensioni::VerticaleIndagine { attivo: v.attivo, nome: v.nome.clone(), x_cm: v.x_cm, y_cm: v.y_cm }).collect();
+    }
+
     pub(super) fn load_file(&mut self, path: &std::path::Path) {
         if let Ok(project) = crate::models::CaliffoProject::load(path) {
             self.project = project;
             self.sync_ny_tables_to_ctx();
+            self.load_cedimenti_from_project();
             self.current_file = path.to_string_lossy().to_string();
             if !self.recent_files.contains(&self.current_file) {
                 self.recent_files.insert(0, self.current_file.clone());
@@ -236,6 +329,7 @@ impl CaliffoApp {
     }
 
     pub(super) fn save_file(&mut self, path: &std::path::Path) {
+        self.sync_cedimenti_to_project();
         if self.project.save(path).is_ok() {
             self.current_file = path.to_string_lossy().to_string();
             self.status_msg = format!("Salvato: {}", self.current_file);
