@@ -269,7 +269,7 @@ pub fn genera_tabulato_rtf(
     nome_file: &str,
 ) -> String {
     let eng = opts.lingua == LinguaTabulato::Inglese;
-    let mut doc = RtfDoc::new("CALIFFO 2.3.0", nome_file);
+    let mut doc = RtfDoc::new("CALIFFO 2.3.1", nome_file);
 
     let (u0_f, u0_d, u0_dig) = (project.unita[0].fattU as f64, &project.unita[0].descr, project.unita[0].digit.max(0) as usize);
     let (u1_f, u1_d, u1_dig) = (project.unita[1].fattU as f64, &project.unita[1].descr, project.unita[1].digit.max(0) as usize);
@@ -660,6 +660,8 @@ fn stampa_cedimenti_rtf(doc: &mut RtfDoc, project: &CaliffoProject, eng: bool) {
         bulbo.perc_limite_lito = cs.bulbo_perc_limite_lito;
         bulbo.b1 = cs.bulbo_b1;
         bulbo.l1 = cs.bulbo_l1;
+        bulbo.usa_elastico = cs.bulbo_usa_elastico;
+        bulbo.riduzione_3d = cs.bulbo_riduzione_3d;
         for k in 0..4 {
             let c = &cs.bulbo_carichi[k];
             bulbo.carichi_extra[k] = crate::ui::bulbo_tensioni::CaricoTrapezoidale {
@@ -704,7 +706,8 @@ fn stampa_cedimenti_rtf(doc: &mut RtfDoc, project: &CaliffoProject, eng: bool) {
         }
     }
 
-    doc.bold(if eng { "Settlements along investigation verticals (x, y):\r" } else { "Cedimenti edometrici lungo le verticali di indagine (x, y):\r" });
+    let mod_lbl = if bulbo.usa_elastico { if bulbo.riduzione_3d { "Modulo elastico Es con riduzione 3D: μ3D(z)=1-[2ν²/(1-ν)]·(1-Δσz/q)" } else { "Modulo elastico Es (1D)" } } else { "Modulo edometrico Eed" };
+    doc.bold(&format!("Cedimenti lungo le verticali di indagine (x, y) — {}:\r", mod_lbl));
     doc.para_style("\\tqr\\tx1200\\tqr\\tx2700\\tqr\\tx4200\\tqr\\tx5900\\tqr\\tx7600");
     doc.txt(&format!("Verticale\tx [{}]\ty [{}]\tw_ed [mm]\tz_lim [{}]\r", u0_d, u0_d, u0_d));
     let mut verts = vec![("V1".to_string(), bulbo.x_sonda, 0.0)];

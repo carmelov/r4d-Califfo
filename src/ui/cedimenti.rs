@@ -548,11 +548,7 @@ pub fn show_cedimenti_dialog(
         egui::CentralPanel::default()
             .frame(egui::Frame::central_panel(&vp_ctx.style()).fill(Color32::from_rgb(240, 240, 240)).inner_margin(8.0))
             .show(vp_ctx, |ui| {
-                // Adatta lo zoom dei contenuti quando la finestra indipendente viene ingrandita
-                let scale_w = (ui.available_width() / 770.0).clamp(1.0, 2.5);
-                let scale_h = (ui.available_height() / 385.0).clamp(1.0, 2.5);
-                let auto_zoom = scale_w.min(scale_h);
-                vp_ctx.set_pixels_per_point(ctx.pixels_per_point() * auto_zoom);
+                // Mantiene DPI stabili senza oscillazioni al ridimensionamento
             // Riga superiore: CombAttiva + label3 con sollecitazioni SLE
             ui.horizontal(|ui| {
                 egui::ComboBox::from_id_salt("Cedimenti_CombAttiva")

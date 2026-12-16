@@ -256,6 +256,7 @@ impl CaliffoApp {
         cs.bulbo_mostra_strati = self.bulbo_dialog.mostra_strati; cs.bulbo_n_livelli = self.bulbo_dialog.n_livelli;
         cs.bulbo_x_sonda = self.bulbo_dialog.x_sonda; cs.bulbo_perc_limite_lito = self.bulbo_dialog.perc_limite_lito;
         cs.bulbo_b1 = self.bulbo_dialog.b1; cs.bulbo_l1 = self.bulbo_dialog.l1;
+        cs.bulbo_usa_elastico = self.bulbo_dialog.usa_elastico; cs.bulbo_riduzione_3d = self.bulbo_dialog.riduzione_3d;
         for k in 0..4 {
             let c = &self.bulbo_dialog.carichi_extra[k];
             cs.bulbo_carichi[k] = crate::models::CaricoBulboSalvato { attivo: c.attivo, xi: c.xi, xf: c.xf, yi: c.yi, yf: c.yf, qi: c.qi, qf: c.qf, zo: c.zo };
@@ -303,6 +304,7 @@ impl CaliffoApp {
         self.bulbo_dialog.mostra_strati = cs.bulbo_mostra_strati; self.bulbo_dialog.n_livelli = cs.bulbo_n_livelli;
         self.bulbo_dialog.x_sonda = cs.bulbo_x_sonda; self.bulbo_dialog.perc_limite_lito = cs.bulbo_perc_limite_lito;
         self.bulbo_dialog.b1 = cs.bulbo_b1; self.bulbo_dialog.l1 = cs.bulbo_l1;
+        self.bulbo_dialog.usa_elastico = cs.bulbo_usa_elastico; self.bulbo_dialog.riduzione_3d = cs.bulbo_riduzione_3d;
         for k in 0..4 {
             let c = &cs.bulbo_carichi[k];
             self.bulbo_dialog.carichi_extra[k] = crate::ui::bulbo_tensioni::CaricoTrapezoidale { attivo: c.attivo, xi: c.xi, xf: c.xf, yi: c.yi, yf: c.yf, qi: c.qi, qf: c.qf, zo: c.zo };

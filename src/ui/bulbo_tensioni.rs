@@ -65,6 +65,8 @@ pub struct BulboTensioniDialog {
     pub pan_z_cm: f64,
     pub x_sonda: f64,             // cm: verticale di indagine x = xx
     pub perc_limite_lito: f64,    // % di sigma'_v0 oltre la quale si arresta l'integrazione (default 20%, 0 = nessun taglio)
+    pub usa_elastico: bool,
+    pub riduzione_3d: bool,
     pub b1: f64,
     pub l1: f64,
     pub carichi_extra: [CaricoTrapezoidale; 4],
@@ -96,6 +98,8 @@ impl Default for BulboTensioniDialog {
             pan_z_cm: 0.0,
             x_sonda: 0.0,
             perc_limite_lito: 20.0,
+            usa_elastico: false,
+            riduzione_3d: false,
             b1: 100.0,
             l1: 200.0,
             carichi_extra: [CaricoTrapezoidale::default(); 4],
@@ -292,8 +296,20 @@ impl BulboTensioniDialog {
             z_lim = d_fond + ((s + 1) as f64) * dz;
             for i in 0..nstr {
                 if z_mid >= z_top[i] && z_mid <= z_bot[i] {
-                    let eed = project.gf.str.Eed[i] as f64;
-                    if eed > 1e-6 { w_tot += (ds / eed) * dz; }
+                    let nu = (project.gf.str.ni[i] as f64).clamp(0.0, 0.49);
+                    let e_mod = if self.usa_elastico {
+                        let es_v = project.gf.str.Es[i] as f64;
+                        if es_v > 1e-6 { es_v } else { (project.gf.str.Eed[i] as f64) * (1.0 + nu) * (1.0 - 2.0 * nu) / (1.0 - nu) }
+                    } else {
+                        project.gf.str.Eed[i] as f64
+                    };
+                    if e_mod > 1e-6 {
+                        let f3d = if self.usa_elastico && self.riduzione_3d && q_fond > 1e-9 {
+                            let i_sig = (ds / q_fond).clamp(0.0, 1.0);
+                            (1.0 - (2.0 * nu * nu / (1.0 - nu)) * (1.0 - i_sig)).clamp(0.35, 1.0)
+                        } else { 1.0 };
+                        w_tot += f3d * (ds / e_mod) * dz;
+                    }
                     break;
                 }
             }
@@ -462,9 +478,30 @@ pub fn show_bulbo_tensioni_dialog(
     let border = Stroke::new(1.0_f32, Color32::from_rgb(130, 130, 130));
     let f_lbl = FontId::proportional(11.0);
 
-    egui::Window::new("Bulbo delle tensioni — Isobare Δσz (Boussinesq / Afazio)")
-        .open(&mut win_open).resizable(true).collapsible(false).constrain(true).default_size([920.0, 570.0]).min_size([740.0, 450.0])
-        .show(ctx, |ui| {
+    let vp_id = egui::ViewportId::from_hash_of("bulbo_tensioni_viewport");
+    let vp_builder = egui::ViewportBuilder::default()
+        .with_title("CALIFFO - Bulbo delle tensioni (Isobare Δσz)")
+        .with_inner_size([1040.0, 660.0])
+        .with_min_inner_size([780.0, 480.0])
+        .with_resizable(true);
+
+    ctx.show_viewport_immediate(vp_id, vp_builder, |vp_ctx, _class| {
+        if vp_ctx.input(|i| i.viewport().close_requested()) { win_open = false; }
+        let mut shot_img: Option<std::sync::Arc<egui::ColorImage>> = None;
+        vp_ctx.input(|i| {
+            for ev in &i.events { if let egui::Event::Screenshot { image, .. } = ev { shot_img = Some(image.clone()); } }
+        });
+        if let Some(img) = shot_img {
+            if let Some(path) = rfd::FileDialog::new().add_filter("PNG", &["png"]).set_file_name("bulbo_tensioni.png").save_file() {
+                let (w, h) = (img.width() as u32, img.height() as u32);
+                let mut raw = Vec::with_capacity((w * h * 4) as usize);
+                for px in &img.pixels { raw.extend_from_slice(&[px.r(), px.g(), px.b(), px.a()]); }
+                if let Some(buf) = image::RgbaImage::from_raw(w, h, raw) { let _ = buf.save(&path); }
+            }
+        }
+        egui::CentralPanel::default()
+            .frame(egui::Frame::central_panel(&vp_ctx.style()).fill(Color32::from_rgb(240, 240, 240)).inner_margin(8.0))
+            .show(vp_ctx, |ui| {
             let vis = ui.visuals_mut();
             vis.widgets.inactive.weak_bg_fill = Color32::from_rgb(242, 242, 242);
             vis.widgets.inactive.bg_stroke = border;
@@ -516,6 +553,16 @@ pub fn show_bulbo_tensioni_dialog(
                 ui.label(egui::RichText::new("Δσz/σ'v0 ≥").small());
                 ui.add(egui::DragValue::new(&mut state.perc_limite_lito).speed(0.5).range(0.0..=100.0).fixed_decimals(0));
                 ui.label("%");
+                ui.separator();
+                ui.radio_value(&mut state.usa_elastico, false, "Eed");
+                ui.radio_value(&mut state.usa_elastico, true, "Es");
+                if state.usa_elastico {
+                    ui.checkbox(&mut state.riduzione_3d, "Rid. 3D")
+                        .on_hover_text("Riduzione deformazioni elastiche 3D: μ3D(z) = 1 - [2ν²/(1-ν)]·(1 - Δσz/q)");
+                }
+                if ui.small_button("📸 PNG").on_hover_text("Salva immagine ad alta risoluzione").clicked() {
+                    vp_ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(Default::default()));
+                }
             });
 
             ui.collapsing(format!("Verticali di indagine nello spazio x-y ({} totali)", 1 + state.verticali_extra.len()), |ui| {
@@ -1012,6 +1059,7 @@ q={:.*} {}", ic + 1, digp, 0.5 * (c.qi + c.qf) * fp, up), FontId::proportional(1
             });
             }
         });
+    });
 
     if ctx.input(|i| i.key_pressed(egui::Key::Escape)) { close_clicked = true; }
     *open = win_open && !close_clicked;

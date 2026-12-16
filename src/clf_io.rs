@@ -426,6 +426,11 @@ impl CaliffoProject {
             cs.bulbo_n_livelli = ni(&lines, &mut idx)?.max(1) as usize;
             cs.bulbo_x_sonda = nf(&lines, &mut idx)?; cs.bulbo_perc_limite_lito = nf(&lines, &mut idx)?;
             cs.bulbo_b1 = nf(&lines, &mut idx)?; cs.bulbo_l1 = nf(&lines, &mut idx)?;
+            if idx + 1 < lines.len() && lines[idx].trim() == "BULBO_ELAST" {
+                idx += 1;
+                cs.bulbo_usa_elastico = ni(&lines, &mut idx)? != 0;
+                cs.bulbo_riduzione_3d = ni(&lines, &mut idx)? != 0;
+            }
             for k in 0..4 {
                 cs.bulbo_carichi[k].attivo = ni(&lines, &mut idx)? != 0;
                 cs.bulbo_carichi[k].xi = nf(&lines, &mut idx)?; cs.bulbo_carichi[k].xf = nf(&lines, &mut idx)?;
@@ -601,6 +606,9 @@ impl CaliffoProject {
         writeln!(writer, "{}", cs.mp_reag)?; writeln!(writer, "{}", if cs.mp_qpress_meno_lito {1} else {0})?;
         for i in [cs.bulbo_numcomb as i32, if cs.bulbo_modello_piano_trap {1} else {0}, if cs.bulbo_vista_pianta {1} else {0}, if cs.bulbo_sezione_lungo_l {1} else {0}, cs.bulbo_reag as i32, if cs.bulbo_qpress_meno_lito {1} else {0}, if cs.bulbo_mostra_isobare {1} else {0}, if cs.bulbo_mostra_mappa_colori {1} else {0}, if cs.bulbo_mostra_strati {1} else {0}, cs.bulbo_n_livelli as i32] { writeln!(writer, "{}", i)?; }
         for f in [cs.bulbo_x_sonda, cs.bulbo_perc_limite_lito, cs.bulbo_b1, cs.bulbo_l1] { writeln!(writer, "{:.6}", f)?; }
+        writeln!(writer, "BULBO_ELAST")?;
+        writeln!(writer, "{}", if cs.bulbo_usa_elastico {1} else {0})?;
+        writeln!(writer, "{}", if cs.bulbo_riduzione_3d {1} else {0})?;
         for c in &cs.bulbo_carichi {
             writeln!(writer, "{}", if c.attivo {1} else {0})?;
             for f in [c.xi, c.xf, c.yi, c.yf, c.qi, c.qf, c.zo] { writeln!(writer, "{:.6}", f)?; }
