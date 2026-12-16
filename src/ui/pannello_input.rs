@@ -23,7 +23,21 @@ impl CaliffoApp {
                     .spacing([4.0, 2.0])
                     .show(ui, |ui| {
                         for &(idx, lbl) in &[(0usize, "Terzaghi '43"), (3, "Brinch Hansen '70"), (5, "EC7-2004"), (10, "EC7 (2024) [2a gen]"), (7, &self.translator.tr("Roccia"))] {
-                            if ui.radio(self.project.gf.teoria == idx as i32, lbl).clicked() {
+                            if idx == 7 {
+                                ui.horizontal(|ui| {
+                                    if ui.radio(self.project.gf.teoria == 7, lbl).clicked() {
+                                        self.project.gf.teoria = 7;
+                                        self.selected_theory = 7;
+                                        self.dirty = true;
+                                    }
+                                    if self.project.gf.teoria == constants::ROCCIA {
+                                        ui.label("RQD:");
+                                        if ui.add(egui::DragValue::new(&mut self.project.gf.rdq).speed(0.01).range(0.0..=1.0).fixed_decimals(2)).changed() {
+                                            self.dirty = true;
+                                        }
+                                    }
+                                });
+                            } else if ui.radio(self.project.gf.teoria == idx as i32, lbl).clicked() {
                                 self.project.gf.teoria = idx as i32;
                                 self.selected_theory = idx;
                                 self.dirty = true;
@@ -39,15 +53,6 @@ impl CaliffoApp {
                             }
                         }
                         ui.end_row();
-                        if self.project.gf.teoria == constants::ROCCIA {
-                            ui.horizontal(|ui| {
-                                ui.label("RQD:");
-                                if ui.add(egui::DragValue::new(&mut self.project.gf.rdq).speed(0.01).range(0.0..=1.0).fixed_decimals(2)).changed() {
-                                    self.dirty = true;
-                                }
-                            });
-                            ui.end_row();
-                        }
                     });
 
                 let ny_names = [

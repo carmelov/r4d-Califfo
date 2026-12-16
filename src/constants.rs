@@ -58,7 +58,7 @@ pub const PUNZVESIC: i32 = 1;
 pub const PUNZRIGID: i32 = 2;
 
 // Costanti dimensionali
-pub const NMAXCOMB: usize = 50;
+pub const NMAXCOMB: usize = 100;
 pub const NMAXSTR: usize = 5;
 pub const NMAXFRZ: usize = 20;
 

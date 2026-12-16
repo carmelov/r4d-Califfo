@@ -458,13 +458,12 @@ pub fn show_generica_dialog(
                     let np = (state.gf.numpf.max(0) as usize).min(NMAXFRZ);
                     for k in 0..np {
                         let pf = to_scr(state.gf.xpf[k], state.gf.ypf[k]);
-                        pc.line_segment([Pos2::new(pf.x - 5.0, pf.y), Pos2::new(pf.x + 5.0, pf.y)], Stroke::new(1.0_f32, Color32::BLACK));
-                        pc.line_segment([Pos2::new(pf.x, pf.y - 5.0), Pos2::new(pf.x, pf.y + 5.0)], Stroke::new(1.0_f32, Color32::BLACK));
-                        pc.circle_filled(pf, 3.0, if state.selezpf[k] { Color32::RED } else { Color32::BLACK });
+                        pc.circle_filled(pf, 5.5, Color32::WHITE);
+                        pc.line_segment([Pos2::new(pf.x - 6.0, pf.y), Pos2::new(pf.x + 6.0, pf.y)], Stroke::new(1.4_f32, Color32::BLACK));
+                        pc.line_segment([Pos2::new(pf.x, pf.y - 6.0), Pos2::new(pf.x, pf.y + 6.0)], Stroke::new(1.4_f32, Color32::BLACK));
+                        pc.circle_filled(pf, 3.8, if state.selezpf[k] { Color32::RED } else { Color32::from_rgb(0, 75, 200) });
                         if state.numv_vis {
-                            // Azzera prima tutti i carichi in tabella
-                            // Rende visibili le informazioni sulla finestra libera
-                            pc.text(Pos2::new(pf.x - 6.0, pf.y - 12.0), Align2::RIGHT_TOP, format!("f{}", k + 1), FontId::proportional(9.5), Color32::BLUE);
+                            pc.text(Pos2::new(pf.x - 7.0, pf.y - 13.0), Align2::RIGHT_TOP, format!("f{}", k + 1), FontId::proportional(10.0), Color32::from_rgb(0, 50, 160));
                         }
                     }
                     for k in 0..nv {
@@ -520,6 +519,33 @@ pub fn show_generica_dialog(
                             state.yg += d.y;
                         }
 
+                        // Selezione rettangolare (Shift + trascinamento)
+                        let box_id = ui.make_persistent_id("gen_sel_box_start");
+                        if resp.drag_started() && ui.input(|i| i.modifiers.shift) {
+                            ui.data_mut(|d| d.insert_temp(box_id, pos));
+                        }
+                        if let Some(p0) = ui.data_mut(|d| d.get_temp::<Pos2>(box_id)) {
+                            let r_sel = Rect::from_two_pos(p0, pos);
+                            pc.rect_stroke(r_sel, 0.0, Stroke::new(1.2_f32, Color32::from_rgb(0, 100, 220)));
+                            if resp.drag_stopped() {
+                                for k in 0..np { if r_sel.contains(to_scr(state.gf.xpf[k], state.gf.ypf[k])) { state.selezpf[k] = true; } }
+                                for k in 0..nv { if r_sel.contains(to_scr(state.gf.x[k], state.gf.y[k])) { state.selez[k] = true; } }
+                                ui.data_mut(|d| d.remove::<Pos2>(box_id));
+                            }
+                        }
+                        // Doppio clic diretto su un punto di forza per inserire/modificare subito i carichi SLU
+                        if resp.double_clicked() {
+                            let tol = 10.0 * state.magn;
+                            for k in 0..np {
+                                if (state.gf.xpf[k] - wx).hypot(state.gf.ypf[k] - wy) <= tol {
+                                    state.selezpf = [false; NMAXFRZ];
+                                    state.selezpf[k] = true;
+                                    state.soll_pf_dlg = crate::ui::sollecitazioni::SollecitazioniDialogState::new(0, &state.soll_stpf[k], &state.soll_stpf[k], state.gf.alfap, 0.0);
+                                    state.sub_dlg = SubDialogGenerica::Carichi { tipo: 0, npf: k };
+                                    break;
+                                }
+                            }
+                        }
                         if resp.clicked_by(egui::PointerButton::Primary) {
                             let mut wx_c = wx;
                             let mut wy_c = wy;

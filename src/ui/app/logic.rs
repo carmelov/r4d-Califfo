@@ -320,6 +320,22 @@ impl CaliffoApp {
             self.project = project;
             self.sync_ny_tables_to_ctx();
             self.load_cedimenti_from_project();
+            if let Some(a) = &self.project.utente_stato {
+                self.utente_dialog.prof = a[0] != 0.0;
+                self.utente_dialog.ffvesic = a[1] != 0.0;
+                self.utente_dialog.mEC7 = a[2] != 0.0;
+                self.utente_dialog.profBH = a[3] != 0.0;
+                self.utente_dialog.solltrsisma = a[4] != 0.0;
+                self.utente_dialog.profmultb = a[5] != 0.0;
+                self.utente_dialog.multb = a[6];
+                self.utente_dialog.fattF = a[7];
+                self.utente_dialog.fattGst = a[8];
+                self.utente_dialog.fattCst = a[9];
+                self.utente_dialog.fattGss = a[10];
+                self.utente_dialog.fattCss = a[11];
+                self.utente_dialog.scorrBL = a[12] != 0.0;
+                self.utente_dialog.apply_to_ctx(&mut self.calc_ctx, &mut self.profmultb);
+            }
             self.current_file = path.to_string_lossy().to_string();
             if !self.recent_files.contains(&self.current_file) {
                 self.recent_files.insert(0, self.current_file.clone());
@@ -334,6 +350,12 @@ impl CaliffoApp {
 
     pub(super) fn save_file(&mut self, path: &std::path::Path) {
         self.sync_cedimenti_to_project();
+        let u = &self.utente_dialog;
+        self.project.utente_stato = Some([
+            if u.prof {1.0} else {0.0}, if u.ffvesic {1.0} else {0.0}, if u.mEC7 {1.0} else {0.0},
+            if u.profBH {1.0} else {0.0}, if u.solltrsisma {1.0} else {0.0}, if u.profmultb {1.0} else {0.0},
+            u.multb, u.fattF, u.fattGst, u.fattCst, u.fattGss, u.fattCss, if u.scorrBL {1.0} else {0.0},
+        ]);
         if self.project.save(path).is_ok() {
             self.current_file = path.to_string_lossy().to_string();
             self.status_msg = format!("Salvato: {}", self.current_file);

@@ -116,6 +116,11 @@ pub struct DatiSismici {
     pub kv: f32,
     pub nobeta: bool,
     pub azzkv: bool,
+    pub imponi_ag_rsl: bool,
+    pub ag_rsl: f32,
+    pub f0_rsl: f32,
+    pub tc_rsl: f32,
+    pub kh_manuale: bool,
     pub scltkhi: i32,  // Scelta di khi, 0=quello calcolato, 1=rapporto Vy/N
 }
 
@@ -137,6 +142,11 @@ impl Default for DatiSismici {
             nobeta: false,
             azzkv: false,
             scltkhi: 0,
+            imponi_ag_rsl: false,
+            ag_rsl: 0.0,
+            f0_rsl: 2.4,
+            tc_rsl: 0.30,
+            kh_manuale: false,
         }
     }
 }
@@ -485,6 +495,7 @@ pub struct CaliffoProject {
     pub ny_kumbhojkar: Vec<(f32, f32)>,
     pub consolidazione: ConsolidazioneParams,
     pub cedimenti_stato: CedimentiStatoSalvato,
+    pub utente_stato: Option<[f64; 13]>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -551,6 +562,7 @@ impl Default for CaliffoProject {
             ny_kumbhojkar: Vec::new(),
             consolidazione: ConsolidazioneParams::default(),
             cedimenti_stato: CedimentiStatoSalvato::default(),
+            utente_stato: None,
         }
     }
 }

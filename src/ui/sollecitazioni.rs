@@ -245,7 +245,7 @@ impl SollecitazioniDialogState {
             if row >= NMAXCOMB { break; }
             let trimmed = line.trim();
             if trimmed.is_empty() { continue; }
-            let parts: Vec<&str> = trimmed.split(&['\t', ';'][..]).collect();
+            let parts: Vec<&str> = trimmed.split(&['\t', ';', ','][..]).collect();
             let vals: Vec<f64> = if parts.len() > 1 {
                 parts.iter().filter_map(|p| p.trim().replace(',', ".").parse::<f64>().ok()).collect()
             } else {
@@ -689,6 +689,13 @@ pub fn show_sollecitazioni_dialog(
                     }
                     if ui.add_sized([204.0, 23.0], egui::Button::new("Incolla da clipboard")).clicked() {
                         ui.ctx().send_viewport_cmd(egui::ViewportCommand::RequestPaste);
+                    }
+                    if ui.add_sized([204.0, 23.0], egui::Button::new("📂 Importa da file CSV / TXT...")).on_hover_text("Importa fino a 250 combinazioni (N, Mx, My, Vx, Vy) da CSV/TXT").clicked() {
+                        if let Some(path) = rfd::FileDialog::new().add_filter("CSV / Testo", &["csv", "txt"]).pick_file() {
+                            if let Ok(txt) = std::fs::read_to_string(path) {
+                                state.incolla_da_testo(&txt, ff, mf);
+                            }
+                        }
                     }
                     let pasted = ui.input(|i| {
                         i.events.iter().find_map(|ev| {

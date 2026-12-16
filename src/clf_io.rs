@@ -358,6 +358,15 @@ impl CaliffoProject {
                 }
             }
         }
+        if idx + 5 < lines.len() && lines[idx].trim() == "BLOCCO_SISMA_RSL_V1" {
+            idx += 1;
+            project.gf.sis.imponi_ag_rsl = Self::parse_i32(&lines[idx])? != 0;
+            project.gf.sis.ag_rsl = Self::parse_f32(&lines[idx + 1], false)?;
+            project.gf.sis.f0_rsl = Self::parse_f32(&lines[idx + 2], false)?;
+            project.gf.sis.tc_rsl = Self::parse_f32(&lines[idx + 3], false)?;
+            project.gf.sis.kh_manuale = Self::parse_i32(&lines[idx + 4])? != 0;
+            idx += 5;
+        }
         if idx < lines.len() && lines[idx].trim() == "BLOCCO_CEDIMENTI_V1" {
             idx += 1;
             let mut cs = CedimentiStatoSalvato { presente: true, ..Default::default() };
@@ -453,6 +462,12 @@ impl CaliffoProject {
                 cs.bulbo_verticali.push(VerticaleBulboSalvata { attivo: att, nome, x_cm: nf(&lines, &mut idx)?, y_cm: nf(&lines, &mut idx)? });
             }
             project.cedimenti_stato = cs;
+        }
+        if idx + 13 < lines.len() && lines[idx].trim() == "BLOCCO_UTENTE_V1" {
+            idx += 1;
+            let mut arr = [0.0_f64; 13];
+            for k in 0..13 { arr[k] = Self::parse_f32(&lines[idx + k], false)? as f64; }
+            project.utente_stato = Some(arr);
         }
         Ok(project)
     }
@@ -590,6 +605,12 @@ impl CaliffoProject {
             writeln!(writer, "{:.6}", s.c_alpha)?;
         }
 
+        writeln!(writer, "BLOCCO_SISMA_RSL_V1")?;
+        writeln!(writer, "{}", if self.gf.sis.imponi_ag_rsl { 1 } else { 0 })?;
+        writeln!(writer, "{:.6}", self.gf.sis.ag_rsl)?;
+        writeln!(writer, "{:.6}", self.gf.sis.f0_rsl)?;
+        writeln!(writer, "{:.6}", self.gf.sis.tc_rsl)?;
+        writeln!(writer, "{}", if self.gf.sis.kh_manuale { 1 } else { 0 })?;
         let cs = &self.cedimenti_stato;
         writeln!(writer, "BLOCCO_CEDIMENTI_V1")?;
         writeln!(writer, "{}", cs.ed_numcomb)?; writeln!(writer, "{:.6}", cs.ed_step_h_cm)?; writeln!(writer, "{:.6}", cs.ed_perc_incr)?; writeln!(writer, "{}", if cs.ed_criterio {1} else {0})?;
@@ -618,6 +639,10 @@ impl CaliffoProject {
         writeln!(writer, "{}", cs.bulbo_verticali.len())?;
         for v in &cs.bulbo_verticali { writeln!(writer, "{}", if v.attivo {1} else {0})?; writeln!(writer, "{}", v.nome.replace('\n', " "))?; writeln!(writer, "{:.6}", v.x_cm)?; writeln!(writer, "{:.6}", v.y_cm)?; }
 
+        if let Some(arr) = &self.utente_stato {
+            writeln!(writer, "BLOCCO_UTENTE_V1")?;
+            for &v in arr { writeln!(writer, "{:.6}", v)?; }
+        }
         Ok(())
     }
 }

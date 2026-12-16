@@ -42,6 +42,8 @@ pub struct SismaDM2008Dialog {
     pub st_edit: f32,
     pub no_beta: bool,
     pub azz_kv: bool,
+    pub imponi_ag_rsl: bool,
+    pub kh_manuale: bool,
     // Valori calcolati
     pub cu: f32,
     pub vr: f32,
@@ -179,6 +181,8 @@ pub fn parametri_punti_dm2008(
 impl Default for SismaDM2008Dialog {
     fn default() -> Self {
         let mut dlg = Self {
+            imponi_ag_rsl: false,
+            kh_manuale: false,
             latid: 38.0,
             longit: 12.5,
             cat_terre_idx: 0,
@@ -230,13 +234,21 @@ impl SismaDM2008Dialog {
             st_edit: if sis.st > 0.0 { sis.st } else { 1.0 },
             no_beta: sis.nobeta,
             azz_kv: sis.azzkv,
+            imponi_ag_rsl: sis.imponi_ag_rsl,
+            kh_manuale: sis.kh_manuale,
             ..Default::default()
         };
+        if sis.imponi_ag_rsl {
+            dlg.aft.ag = sis.ag_rsl * 10.0;
+            dlg.aft.f0 = if sis.f0_rsl > 0.0 { sis.f0_rsl } else { 2.4 };
+            dlg.aft.Tc = if sis.tc_rsl > 0.0 { sis.tc_rsl } else { 0.30 };
+        }
         dlg.latid_exit();
-        // Ripristina eventuali valori personalizzati di khi, khk, kv salvati
-        if sis.khi > 0.0 { dlg.khi = sis.khi; }
-        if sis.khk > 0.0 { dlg.khk = sis.khk; }
+        // Conserva i coefficienti khi, khk, kv salvati dall'utente (senza sovrascriverli)
+        if sis.khi > 0.0 || sis.kh_manuale { dlg.khi = sis.khi; }
+        if sis.khk > 0.0 || sis.kh_manuale { dlg.khk = sis.khk; }
         dlg.kv = sis.kv;
+        dlg.teta = 180.0 * (dlg.khk / (1.0 - dlg.kv).max(1e-6)).atan() / std::f32::consts::PI;
         dlg
     }
 
@@ -254,6 +266,11 @@ impl SismaDM2008Dialog {
         sis.kv = self.kv;
         sis.nobeta = self.no_beta;
         sis.azzkv = self.azz_kv;
+        sis.imponi_ag_rsl = self.imponi_ag_rsl;
+        sis.ag_rsl = self.aft.ag / 10.0;
+        sis.f0_rsl = self.aft.f0;
+        sis.tc_rsl = self.aft.Tc;
+        sis.kh_manuale = self.kh_manuale;
     }
 
     pub fn topogr_e_st(&mut self) {
@@ -291,9 +308,11 @@ impl SismaDM2008Dialog {
         if vn > 2475.0 { vn = 2475.0; }
         self.vn_ritorno = vn;
 
-        // calcola parametri sismici di base
+        // calcola parametri sismici di base dal reticolo INGV (oppure conserva ag, F0, Tc* imposti da RSL)
         let (aft, pbs, pas, pbd, pad) = parametri_punti_dm2008(self.latid, self.longit, vn);
-        self.aft = aft;
+        if !self.imponi_ag_rsl {
+            self.aft = aft;
+        }
         self.pbs = pbs;
         self.pas = pas;
         self.pbd = pbd;
@@ -337,14 +356,17 @@ impl SismaDM2008Dialog {
         };
         self.beta = beta;
 
-        // Determina khi, khk, kv, teta
-        self.khi = ss * st * ag_g;
         if self.no_beta {
             beta = 1.0;
         }
-        // Determina khk
-        self.khk = ss * st * beta * ag_g;
-        self.kv = if self.azz_kv { 0.0 } else { 0.5 * ss * st * ag_g };
+        // Ricalcola khi, khk, kv solo se non bloccati manualmente dall'utente
+        if !self.kh_manuale {
+            self.khi = ss * st * ag_g;
+            self.khk = ss * st * beta * ag_g;
+            self.kv = if self.azz_kv { 0.0 } else { 0.5 * ss * st * ag_g };
+        } else if self.azz_kv {
+            self.kv = 0.0;
+        }
         self.teta = 180.0 * (self.khk / (1.0 - self.kv).max(1e-6)).atan() / std::f32::consts::PI;
     }
 }
@@ -373,7 +395,7 @@ pub fn show_sisma_dm2008_dialog(
         .open(open)
         .resizable(false)
         .collapsible(false)
-        .fixed_size([406.0, 526.0])
+        .fixed_size([420.0, 568.0])
         .show(ctx, |ui| {
             // Bordo nitido su ComboBox e CheckBox in stile Windows Forms
             let vis = ui.visuals_mut();
@@ -395,11 +417,15 @@ pub fn show_sisma_dm2008_dialog(
                 ui.add_space(12.0);
                 ui.add_sized([124.0, 18.0], egui::Label::new("Longitudine ED50 (deg):"));
                 let mut t_lon = format!("{:.3}", state.longit);
-                if ui.add_sized([66.0, 18.0], egui::TextEdit::singleline(&mut t_lon).horizontal_align(egui::Align::RIGHT).font(font_sm.clone())).changed() {
+                if ui.add_sized([54.0, 18.0], egui::TextEdit::singleline(&mut t_lon).horizontal_align(egui::Align::RIGHT).font(font_sm.clone())).changed() {
                     if let Ok(v) = t_lon.replace(',', ".").parse::<f32>() {
                         state.longit = v;
                         state.latid_exit();
                     }
+                }
+                if ui.small_button("🌍").on_hover_text("Apri posizione su Google Earth / Maps").clicked() {
+                    let url = format!("https://google.com@{:.6},{:.6},500a,1500d,35y,0h,0t,0r", state.latid, state.longit);
+                    ui.ctx().open_url(egui::OpenUrl::new_tab(url));
                 }
             });
 
@@ -598,14 +624,38 @@ pub fn show_sisma_dm2008_dialog(
                     });
 
                     ui.horizontal(|ui| {
-                        ui.add_sized([62.0, 18.0], egui::Label::new("ag (g):"));
-                        ro_center(ui, 58.0, box_green, format!("{:.3}", state.aft.ag / 10.0));
-                        ui.add_space(48.0);
+                        if ui.checkbox(&mut state.imponi_ag_rsl, "Imponi ag, F0, T*c manualmente (es. da RSL)")
+                            .on_hover_text("Permette di inserire ag, F0 e Tc* da Risposta Sismica Locale e calcolare automaticamente khi, khk e kv")
+                            .changed()
+                        {
+                            state.kh_manuale = false;
+                            state.latid_exit();
+                        }
+                    });
+                    ui.horizontal(|ui| {
+                        ui.add_sized([54.0, 18.0], egui::Label::new("ag (g):"));
+                        if state.imponi_ag_rsl {
+                            let mut t_ag = format!("{:.3}", state.aft.ag / 10.0);
+                            if ui.add_sized([56.0, 18.0], egui::TextEdit::singleline(&mut t_ag).horizontal_align(egui::Align::RIGHT).font(font_sm.clone())).changed() {
+                                if let Ok(v) = t_ag.replace(',', ".").parse::<f32>() { state.aft.ag = v.max(0.0) * 10.0; state.latid_exit(); }
+                            }
+                        } else { ro_center(ui, 56.0, box_green, format!("{:.3}", state.aft.ag / 10.0)); }
+                        ui.add_space(16.0);
                         ui.label("F0:");
-                        ro_center(ui, 58.0, box_green, format!("{:.3}", state.aft.f0));
-                        ui.add_space(37.0);
+                        if state.imponi_ag_rsl {
+                            let mut t_f0 = format!("{:.3}", state.aft.f0);
+                            if ui.add_sized([54.0, 18.0], egui::TextEdit::singleline(&mut t_f0).horizontal_align(egui::Align::RIGHT).font(font_sm.clone())).changed() {
+                                if let Ok(v) = t_f0.replace(',', ".").parse::<f32>() { state.aft.f0 = v.max(0.1); state.latid_exit(); }
+                            }
+                        } else { ro_center(ui, 54.0, box_green, format!("{:.3}", state.aft.f0)); }
+                        ui.add_space(16.0);
                         ui.label("T*c (s):");
-                        ro_center(ui, 58.0, box_green, format!("{:.3}", state.aft.Tc));
+                        if state.imponi_ag_rsl {
+                            let mut t_tc = format!("{:.3}", state.aft.Tc);
+                            if ui.add_sized([54.0, 18.0], egui::TextEdit::singleline(&mut t_tc).horizontal_align(egui::Align::RIGHT).font(font_sm.clone())).changed() {
+                                if let Ok(v) = t_tc.replace(',', ".").parse::<f32>() { state.aft.Tc = v.max(0.01); state.latid_exit(); }
+                            }
+                        } else { ro_center(ui, 54.0, box_green, format!("{:.3}", state.aft.Tc)); }
                     });
                 });
             });
@@ -616,7 +666,14 @@ pub fn show_sisma_dm2008_dialog(
                 ui.vertical(|ui| {
                     ui.set_min_width(400.0);
                     ui.set_max_width(400.0);
-                    ui.label(egui::RichText::new("Determinazione khi, khk e kv").strong());
+                    ui.horizontal(|ui| {
+                        ui.label(egui::RichText::new("Determinazione khi, khk e kv").strong());
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if ui.checkbox(&mut state.kh_manuale, "Blocca manuali").on_hover_text("Conserva i valori khi, khk e kv imposti manualmente senza ricalcolarli dal sito").changed() && !state.kh_manuale {
+                                state.latid_exit();
+                            }
+                        });
+                    });
                     let font_pink = FontId::new(12.3, egui::FontFamily::Proportional);
                     let tc_pink = Color32::from_rgb(0, 0, 80);
 
@@ -637,6 +694,7 @@ pub fn show_sisma_dm2008_dialog(
                         if ui.add_sized([60.0, 18.0], egui::TextEdit::singleline(&mut t_khi).horizontal_align(egui::Align::RIGHT).background_color(box_pink).text_color(tc_pink).font(font_pink.clone())).changed() {
                             if let Ok(v) = t_khi.replace(',', ".").parse::<f32>() {
                                 state.khi = v;
+                                state.kh_manuale = true;
                                 if !state.azz_kv { state.kv = 0.5 * v; }
                             }
                         }
@@ -678,6 +736,7 @@ pub fn show_sisma_dm2008_dialog(
                         if ui.add_sized([60.0, 18.0], egui::TextEdit::singleline(&mut t_khk).horizontal_align(egui::Align::RIGHT).background_color(box_pink).text_color(tc_pink).font(font_pink.clone())).changed() {
                             if let Ok(v) = t_khk.replace(',', ".").parse::<f32>() {
                                 state.khk = v;
+                                state.kh_manuale = true;
                             }
                         }
                     });
@@ -713,6 +772,7 @@ pub fn show_sisma_dm2008_dialog(
                         if ui.add_sized([60.0, 18.0], egui::TextEdit::singleline(&mut t_kv).horizontal_align(egui::Align::RIGHT).background_color(box_pink).text_color(tc_pink).font(font_pink)).changed() {
                             if let Ok(v) = t_kv.replace(',', ".").parse::<f32>() {
                                 state.kv = v;
+                                state.kh_manuale = true;
                             }
                         }
                     });
