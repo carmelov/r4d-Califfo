@@ -20,6 +20,13 @@ pub struct StampaDialog {
     pub ver_tutto: bool,
     pub dettaglio: bool,
     pub cedimenti: bool,
+    pub ced_edometrico: bool,
+    pub ced_bowles: bool,
+    pub ced_mayne_poulos: bool,
+    pub ced_consolidazione: bool,
+    pub ced_skempton: bool,
+    pub ced_schmertmann: bool,
+    pub ced_bulbo: bool,
     pub no_stp_scorr: bool,
     pub stp_stat_sism: bool,
     pub sup_rottura_rigate: bool,
@@ -39,6 +46,13 @@ impl Default for StampaDialog {
             ver_tutto: false,
             dettaglio: false,
             cedimenti: false,
+            ced_edometrico: true,
+            ced_bowles: true,
+            ced_mayne_poulos: true,
+            ced_consolidazione: true,
+            ced_skempton: true,
+            ced_schmertmann: true,
+            ced_bulbo: true,
             no_stp_scorr: false,
             stp_stat_sism: false,
             sup_rottura_rigate: false,
@@ -87,7 +101,7 @@ pub fn show_stampa_dialog(ctx: &egui::Context, open: &mut bool, state: &mut Stam
         .open(open)
         .resizable(false)
         .collapsible(false)
-        .fixed_size([407.0, 288.0])
+        .fixed_size([430.0, 358.0])
         .show(ctx, |ui| {
             let vis = ui.visuals_mut();
             vis.widgets.inactive.weak_bg_fill = Color32::from_rgb(242, 242, 242);
@@ -125,7 +139,25 @@ pub fn show_stampa_dialog(ctx: &egui::Context, open: &mut bool, state: &mut Stam
                         ui.vertical(|ui| {
                             ui.add_enabled(!state.tutto && state.has_soll, egui::Checkbox::new(&mut state.ver_tutto, &crate::ui::language::tr("Tutte le verifiche")));
                             ui.checkbox(&mut state.dettaglio, &crate::ui::language::tr("Dettaglio dati sismici"));
-                            ui.add_enabled(!state.tutto, egui::Checkbox::new(&mut state.cedimenti, "Cedimenti (Edometrico, Bowles, Mayne & Poulos, Consolidazione, Bulbo)"));
+                            if ui.add_enabled(!state.tutto, egui::Checkbox::new(&mut state.cedimenti, "Cedimenti (seleziona i metodi da stampare):")).changed() && state.cedimenti {
+                                if !(state.ced_edometrico || state.ced_bowles || state.ced_mayne_poulos || state.ced_consolidazione || state.ced_skempton || state.ced_schmertmann || state.ced_bulbo) {
+                                    state.ced_edometrico = true; state.ced_bowles = true; state.ced_mayne_poulos = true;
+                                    state.ced_consolidazione = true; state.ced_skempton = true; state.ced_schmertmann = true; state.ced_bulbo = true;
+                                }
+                            }
+                            if state.cedimenti {
+                                ui.indent("ced_sub_checks", |ui| {
+                                    ui.horizontal_wrapped(|ui| {
+                                        ui.checkbox(&mut state.ced_edometrico, "Edometrico/Es");
+                                        ui.checkbox(&mut state.ced_bowles, "Bowles");
+                                        ui.checkbox(&mut state.ced_mayne_poulos, "Mayne & Poulos");
+                                        ui.checkbox(&mut state.ced_consolidazione, "Consolidazione");
+                                        ui.checkbox(&mut state.ced_skempton, "Skempton-Bjerrum");
+                                        ui.checkbox(&mut state.ced_schmertmann, "Schmertmann");
+                                        ui.checkbox(&mut state.ced_bulbo, "Bulbo");
+                                    });
+                                });
+                            }
                         });
                     });
                 });
@@ -269,7 +301,7 @@ pub fn genera_tabulato_rtf(
     nome_file: &str,
 ) -> String {
     let eng = opts.lingua == LinguaTabulato::Inglese;
-    let mut doc = RtfDoc::new("CALIFFO 2.4.0", nome_file);
+    let mut doc = RtfDoc::new("CALIFFO 2.5.0", nome_file);
 
     let (u0_f, u0_d, u0_dig) = (project.unita[0].fattU as f64, &project.unita[0].descr, project.unita[0].digit.max(0) as usize);
     let (u1_f, u1_d, u1_dig) = (project.unita[1].fattU as f64, &project.unita[1].descr, project.unita[1].digit.max(0) as usize);
@@ -551,13 +583,13 @@ pub fn genera_tabulato_rtf(
     }
 
     if opts.cedimenti {
-        stampa_cedimenti_rtf(&mut doc, project, eng);
+        stampa_cedimenti_rtf(&mut doc, project, opts, eng);
     }
 
     doc.finish()
 }
 
-fn stampa_cedimenti_rtf(doc: &mut RtfDoc, project: &CaliffoProject, eng: bool) {
+fn stampa_cedimenti_rtf(doc: &mut RtfDoc, project: &CaliffoProject, opts: &StampaDialog, eng: bool) {
     let (u0_f, u0_d, u0_dig) = (project.unita[0].fattU as f64, &project.unita[0].descr, project.unita[0].digit.max(0) as usize);
     let (u3_f, u3_d, u3_dig) = (project.unita[3].fattU as f64, &project.unita[3].descr, project.unita[3].digit.max(0) as usize);
     let soll = &project.soll_sle;
@@ -587,6 +619,7 @@ fn stampa_cedimenti_rtf(doc: &mut RtfDoc, project: &CaliffoProject, eng: bool) {
     let mut cons_dlg = crate::ui::consolidazione::ConsolidazioneDialog::default();
     cons_dlg.carica_da_progetto(project);
 
+    if opts.ced_edometrico {
     for k in 0..n_sle {
         bulbo_ref.numcomb = k;
         bulbo_ref.aggiorna_dimensioni_reagenti(project);
@@ -600,6 +633,8 @@ fn stampa_cedimenti_rtf(doc: &mut RtfDoc, project: &CaliffoProject, eng: bool) {
     }
     doc.line1();
 
+    }
+    if opts.ced_bowles {
     doc.titolo(if eng { " 2. Elastic Settlement - Bowles (1996)" } else { " 2. Cedimento Elastico - Metodo di Bowles (1996)" });
     doc.para_style("\\tqr\\tx800\\tqr\\tx2600\\tqr\\tx4600\\tqr\\tx6600");
     doc.txt(&format!("Comb.\tqnet [{}]\tw_centro [mm]\tw_spigolo [mm]\r", u3_d));
@@ -616,6 +651,8 @@ fn stampa_cedimenti_rtf(doc: &mut RtfDoc, project: &CaliffoProject, eng: bool) {
     }
     doc.line1();
 
+    }
+    if opts.ced_mayne_poulos {
     doc.titolo(if eng { " 3. Elastic Settlement - Mayne & Poulos (1999)" } else { " 3. Cedimento Elastico - Metodo di Mayne & Poulos (1999)" });
     doc.para_style("\\tqr\\tx800\\tqr\\tx2400\\tqr\\tx4000\\tqr\\tx5600\\tqr\\tx7200");
     doc.txt(&format!("Comb.\tqnet [{}]\tIG\tIF\tIE\tw_MP [mm]\r", u3_d));
@@ -632,6 +669,8 @@ fn stampa_cedimenti_rtf(doc: &mut RtfDoc, project: &CaliffoProject, eng: bool) {
     }
     doc.line1();
 
+    }
+    if opts.ced_consolidazione {
     doc.titolo(if eng { " 4. Primary & Secondary Consolidation over Time (Terzaghi 1D)" } else { " 4. Consolidazione Primaria e Secondaria nel Tempo (Terzaghi 1D / e-log σ')" });
     doc.txt(&format!("Drenaggio: {} | Tempo verifica t = {} anni | Soglia Δσz/σ'v0 >= {}%\r",
         if cons_dlg.doppio_drenaggio { "Doppio (Hdr = H/2)" } else { "Singolo (Hdr = H)" },
@@ -647,6 +686,8 @@ fn stampa_cedimenti_rtf(doc: &mut RtfDoc, project: &CaliffoProject, eng: bool) {
             fmt_f(rc.sc_tot_finale * 10.0, 2), fmt_f(rc.ss_t * 10.0, 2), fmt_f(rc.s_tot_t * 10.0, 2)));
     }
     doc.line1();
+    }
+    if opts.ced_skempton {
     // 4b. Metodo di Skempton & Bjerrum (1957)
     let mut sb_dlg = crate::ui::skempton_bjerrum::SkemptonBjerrumDialog::default();
     sb_dlg.aggiorna_dimensioni_reagenti(project);
@@ -656,6 +697,24 @@ fn stampa_cedimenti_rtf(doc: &mut RtfDoc, project: &CaliffoProject, eng: bool) {
         fmt_f(sb_dlg.skempton_a, 2), fmt_f(r_sb.h_su_b, 2), fmt_f(r_sb.alpha, 3), fmt_f(r_sb.mu_sb, 3),
         fmt_f(r_sb.s_ed_cm * 10.0, 2), fmt_f(r_sb.s_sb_cm * 10.0, 2)));
 
+    }
+    if opts.ced_schmertmann {
+    doc.titolo(if eng { " 4c. Coarse-Grained Soil Settlement - Schmertmann (1978)" } else { " 4c. Cedimento in Terreni a Grana Grossa - Metodo di Schmertmann (1978)" });
+    let mut schm_dlg = crate::ui::schmertmann::SchmertmannDialog::default();
+    schm_dlg.carica_da_progetto(project);
+    doc.para_style("\\tqr\\tx800\\tqr\\tx2300\\tqr\\tx3600\\tqr\\tx4900\\tqr\\tx6200\\tqr\\tx7700");
+    doc.txt(&format!("Comb.\tΔq [{}]\tIzp\tzmax [{}]\tC1·C2\tw [mm]\r", u3_d, u0_d));
+    for k in 0..n_sle {
+        schm_dlg.numcomb = k;
+        schm_dlg.aggiorna_dimensioni_reagenti(project);
+        let rs = schm_dlg.calcola(project);
+        doc.txt(&format!("{}\t{}\t{}\t{}\t{}\t{}\r",
+            k + 1, fmt_f(rs.dq_netta * u3_f, u3_dig), fmt_f(rs.izp, 3),
+            fmt_f(rs.zmax_cm * u0_f, u0_dig), fmt_f(rs.c1 * rs.c2, 3), fmt_f(rs.w_tot_cm * 10.0, 2)));
+    }
+    doc.line1();
+    }
+    if opts.ced_bulbo {
     // 5. Bulbo delle tensioni (Isobare Δσz) e Verticali di Indagine
     let cs = &project.cedimenti_stato;
     let mut bulbo = crate::ui::bulbo_tensioni::BulboTensioniDialog::default();
@@ -741,6 +800,7 @@ fn stampa_cedimenti_rtf(doc: &mut RtfDoc, project: &CaliffoProject, eng: bool) {
         }
     }
     doc.line1();
+    }
 }
 
 fn stampa_teoria_e_scorrimento(doc: &mut RtfDoc, project: &CaliffoProject, ctx: &CalcContext, eng: bool) {

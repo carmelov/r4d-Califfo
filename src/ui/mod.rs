@@ -1,6 +1,7 @@
 pub mod app;
 pub mod cedimenti;
 pub mod skempton_bjerrum;
+pub mod schmertmann;
 pub mod cedimenti_fox;
 pub mod confronto;
 pub mod parametri_normativi;

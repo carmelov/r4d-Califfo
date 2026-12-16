@@ -2,7 +2,7 @@ use super::*;
 
 impl CaliffoApp {
     pub(super) fn is_any_modal_open(&self) -> bool {
-        self.show_avvisi_window || self.show_bowles_window || self.show_mayne_poulos_window || self.show_bulbo_window || self.show_consolidazione_window || self.show_skempton_window || self.show_carichi_window || self.show_cedimenti_window || self.show_confronto_window || self.show_dati_fond_window || self.show_dati_sismici || self.show_fox_window || self.show_funzione_ny_window || self.show_generica_window || self.show_help_window || self.show_info_window || self.updater.show_dialog || self.show_language_window || self.show_magagna_parametri || self.show_manuale_g_window || self.show_param_terreno_window || self.show_parametri_window || self.show_preferenze_window || self.show_simbologia_window || self.show_sisma_window || self.show_stampa_window || self.show_superficie_rottura_window || self.show_tabella_combinazioni_window || self.show_unita_window
+        self.show_avvisi_window || self.show_bowles_window || self.show_mayne_poulos_window || self.show_bulbo_window || self.show_consolidazione_window || self.show_skempton_window || self.show_schmertmann_window || self.show_carichi_window || self.show_cedimenti_window || self.show_confronto_window || self.show_dati_fond_window || self.show_dati_sismici || self.show_fox_window || self.show_funzione_ny_window || self.show_generica_window || self.show_help_window || self.show_info_window || self.updater.show_dialog || self.show_language_window || self.show_magagna_parametri || self.show_manuale_g_window || self.show_param_terreno_window || self.show_parametri_window || self.show_preferenze_window || self.show_simbologia_window || self.show_sisma_window || self.show_stampa_window || self.show_superficie_rottura_window || self.show_tabella_combinazioni_window || self.show_unita_window
     }
 
     pub fn new() -> Self {
@@ -116,6 +116,8 @@ impl CaliffoApp {
             bulbo_dialog: BulboTensioniDialog::default(),
             show_consolidazione_window: false,
             show_skempton_window: false,
+            show_schmertmann_window: false,
+            schmertmann_dialog: crate::ui::schmertmann::SchmertmannDialog::default(),
             skempton_dialog: crate::ui::skempton_bjerrum::SkemptonBjerrumDialog::default(),
             consolidazione_dialog: ConsolidazioneDialog::default(),
             show_sisma_window: false,

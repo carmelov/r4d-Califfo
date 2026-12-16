@@ -10,7 +10,7 @@ impl eframe::App for CaliffoApp {
                 .and_then(|s| s.to_str())
                 .unwrap_or(self.current_file.as_str())
         };
-        ctx.send_viewport_cmd(egui::ViewportCommand::Title(format!("CALIFFO 2.4.0 - [{}]", nome_finestra)));
+        ctx.send_viewport_cmd(egui::ViewportCommand::Title(format!("CALIFFO 2.5.0 - [{}]", nome_finestra)));
 
         self.updater.poll();
         ctx.set_zoom_factor(self.ui_zoom);
@@ -116,6 +116,11 @@ impl eframe::App for CaliffoApp {
                     if menu_item_noicon(ui, &self.translator.tr("Cedimento elastico (formula di Bowles)"), true) {
                         if !self.cedimenti_stato_inizializzato { self.bowles_dialog.carica_valori_default(&self.project); }
                         self.show_bowles_window = true;
+                        ui.close_menu();
+                    }
+                    if menu_item_noicon(ui, &self.translator.tr("Cedimento in terreni a grana grossa (Schmertmann, 1978)"), true) {
+                        self.schmertmann_dialog.carica_da_progetto(&self.project);
+                        self.show_schmertmann_window = true;
                         ui.close_menu();
                     }
                     if menu_item_noicon(ui, &self.translator.tr("Cedimento elastico (formula di Mayne & Poulos)"), true) {
@@ -493,6 +498,11 @@ impl eframe::App for CaliffoApp {
                 }
             }
         }
+        if self.show_schmertmann_window {
+            let mut open = self.show_schmertmann_window;
+            crate::ui::schmertmann::show_schmertmann_dialog(ctx, &mut open, &mut self.schmertmann_dialog, &self.project);
+            self.show_schmertmann_window = open;
+        }
         if self.show_skempton_window {
             let mut open = self.show_skempton_window;
             crate::ui::skempton_bjerrum::show_skempton_bjerrum_dialog(ctx, &mut open, &mut self.skempton_dialog, &self.project);
@@ -748,7 +758,7 @@ impl eframe::App for CaliffoApp {
 
         if self.show_info_window {
             let mut open = self.show_info_window;
-            crate::ui::info::show_info_dialog(ctx, &mut open, "2.4.0", "Dicembre 2026");
+            crate::ui::info::show_info_dialog(ctx, &mut open, "2.5.0", "Dicembre 2026");
             self.show_info_window = open;
         }
 
