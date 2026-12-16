@@ -423,8 +423,12 @@ pub fn show_sisma_dm2008_dialog(
                         state.latid_exit();
                     }
                 }
-                if ui.small_button("🌍").on_hover_text("Apri posizione su Google Earth / Maps").clicked() {
-                    let url = format!("https://google.com@{:.6},{:.6},500a,1500d,35y,0h,0t,0r", state.latid, state.longit);
+                if ui.small_button("🗺 Maps").on_hover_text("Apri posizione su Google Maps").clicked() {
+                    let url = format!("https://google.com{:.6},{:.6}", state.latid, state.longit);
+                    ui.ctx().open_url(egui::OpenUrl::new_tab(url));
+                }
+                if ui.small_button("🌍 Earth").on_hover_text("Apri posizione su Google Earth").clicked() {
+                    let url = format!("https://google.com{:.6},{:.6}", state.latid, state.longit);
                     ui.ctx().open_url(egui::OpenUrl::new_tab(url));
                 }
             });
