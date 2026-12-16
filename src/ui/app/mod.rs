@@ -182,6 +182,8 @@ pub struct CaliffoApp {
     pub show_bulbo_window: bool,
     pub bulbo_dialog: BulboTensioniDialog,
     pub show_consolidazione_window: bool,
+    pub show_skempton_window: bool,
+    pub skempton_dialog: crate::ui::skempton_bjerrum::SkemptonBjerrumDialog,
     pub consolidazione_dialog: ConsolidazioneDialog,
     pub show_sisma_window: bool,
     pub sisma_dialog: SismaDM2008Dialog,

@@ -269,7 +269,7 @@ pub fn genera_tabulato_rtf(
     nome_file: &str,
 ) -> String {
     let eng = opts.lingua == LinguaTabulato::Inglese;
-    let mut doc = RtfDoc::new("CALIFFO 2.3.1", nome_file);
+    let mut doc = RtfDoc::new("CALIFFO 2.3.2", nome_file);
 
     let (u0_f, u0_d, u0_dig) = (project.unita[0].fattU as f64, &project.unita[0].descr, project.unita[0].digit.max(0) as usize);
     let (u1_f, u1_d, u1_dig) = (project.unita[1].fattU as f64, &project.unita[1].descr, project.unita[1].digit.max(0) as usize);
@@ -647,6 +647,15 @@ fn stampa_cedimenti_rtf(doc: &mut RtfDoc, project: &CaliffoProject, eng: bool) {
             fmt_f(rc.sc_tot_finale * 10.0, 2), fmt_f(rc.ss_t * 10.0, 2), fmt_f(rc.s_tot_t * 10.0, 2)));
     }
     doc.line1();
+    // 4b. Metodo di Skempton & Bjerrum (1957)
+    let mut sb_dlg = crate::ui::skempton_bjerrum::SkemptonBjerrumDialog::default();
+    sb_dlg.aggiorna_dimensioni_reagenti(project);
+    let r_sb = sb_dlg.calcola(project);
+    doc.bold(if eng { "Skempton & Bjerrum (1957) consolidation settlement (Comb. SLE 1):\r" } else { "Cedimento di consolidazione — Metodo di Skempton & Bjerrum (1957) (Comb. SLE 1):\r" });
+    doc.txt(&format!("A = {} | H/B' = {} | α = {} | μSB = {} | Sed = {} mm | Sc = {} mm\r\r",
+        fmt_f(sb_dlg.skempton_a, 2), fmt_f(r_sb.h_su_b, 2), fmt_f(r_sb.alpha, 3), fmt_f(r_sb.mu_sb, 3),
+        fmt_f(r_sb.s_ed_cm * 10.0, 2), fmt_f(r_sb.s_sb_cm * 10.0, 2)));
+
     // 5. Bulbo delle tensioni (Isobare Δσz) e Verticali di Indagine
     let cs = &project.cedimenti_stato;
     let mut bulbo = crate::ui::bulbo_tensioni::BulboTensioniDialog::default();
