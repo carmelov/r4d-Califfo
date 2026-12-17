@@ -20,6 +20,7 @@ pub struct CedimentiDialog {
     pub criterio: bool,  // true = Qlito ("del carico litostatico"), false = Qini ("del carico iniziale")
     pub usa_elastico: bool,
     pub riduzione_3d: bool,
+    pub scala_diagrammi: f64,
 }
 
 impl Default for CedimentiDialog {
@@ -39,6 +40,7 @@ impl Default for CedimentiDialog {
             criterio: true,  // Qlito.Checked = true
             usa_elastico: false,
             riduzione_3d: false,
+            scala_diagrammi: 1.0,
         }
     }
 }
@@ -183,6 +185,7 @@ fn draw_cedimenti_grafici(
     l1: f64,
     steph: f64,
     cedim: Cedimento,
+    scala_amp: f64,
 ) {
     let (resp, p) = ui.allocate_painter(Vec2::new(612.0, 242.0), Sense::hover());
     let ox = resp.rect.left();
@@ -240,11 +243,19 @@ fn draw_cedimenti_grafici(
         &project.m,
         &mut warnings,
     );
-    let mut scq = 1.0_f64;
-    if (q + p_base) * 80.0 * scq > 174.0 - scala_dis * (b_fond - b1 / 2.0) {
-        let denom = ((q + p_base) * 80.0).max(1e-6);
-        scq = ((174.0 - scala_dis * (b_fond - b1 / 2.0)) / denom).max(0.05);
+    let nmax = ((cedim.profmax / steph).ceil() as usize).min(2000);
+    let mut sig_max_glob = (q + p_base).max(1e-6);
+    for k in 0..=nmax {
+        let z = (k as f64) * steph;
+        let ql = pressione_z(z, project.gf.q0 as f64, false, project.soll_sle.approccio, &project.gf.str, project.gf.pfalda as f64, &project.m, &mut warnings);
+        let qs = if z >= h_fond { sovrapressione_q(z - h_fond, q, b1, l1) } else { 0.0 };
+        let qc = if z >= h_fond {
+            pressione_z(z, project.gf.q0 as f64, project.gf.drenata, project.soll_sle.approccio, &project.gf.str, project.gf.pfalda as f64, &project.m, &mut warnings) + qs
+        } else { 0.0 };
+        sig_max_glob = sig_max_glob.max(ql).max(qs).max(qc);
     }
+    let avail_w = (176.0 - scala_dis * (b_fond - b1 / 2.0)).max(36.0);
+    let scq = (avail_w / (sig_max_glob * 80.0)) * scala_amp.clamp(0.15, 8.0);
 
     let sd = scala_dis as f32;
     let bf = b_fond as f32;
@@ -398,41 +409,67 @@ fn draw_cedimenti_grafici(
         }
     };
 
-    let nmax = ((cedim.profmax / steph).ceil() as usize).min(2000);
+    let (fs, ds, digs) = get_unit(&project.unita, 3);
     let x_offset = sd * ((b_fond - b1 / 2.0) as f32);
+    let draw_scale_tag = |box_x0: f32, x_base: f32, y_tag: f32, val_kgcm2: f64, lbl: &str| {
+        let x_end = (x_base + (80.0 * scq * val_kgcm2) as f32).min(box_x0 + 195.0);
+        p.line_segment([Pos2::new(x_base, y_tag), Pos2::new(x_end, y_tag)], Stroke::new(1.2_f32, Color32::from_rgb(180, 0, 0)));
+        p.text(
+            Pos2::new((box_x0 + 195.0).min(x_end.max(x_base + 78.0)), y_tag - 2.0),
+            Align2::RIGHT_BOTTOM,
+            format!("{}={:.*} {}", lbl, digs, val_kgcm2 * fs, ds),
+            FontId::proportional(9.2),
+            Color32::from_rgb(150, 0, 0),
+        );
+    };
 
     // 1. Diagramma pressione litostatica
     let x_lito = ox + 26.0 + x_offset;
     let mut pts_lito = Vec::with_capacity(nmax + 1);
+    let mut ql_max = 0.0_f64;
+    let mut y_ql_max = y0;
     for k in 0..=nmax {
         let z = (k as f64) * steph;
         let ql = pressione_z(z, project.gf.q0 as f64, false, project.soll_sle.approccio, &project.gf.str, project.gf.pfalda as f64, &project.m, &mut warnings);
-        pts_lito.push(Pos2::new(x_lito + (80.0 * scq * ql) as f32, y0 + sd * (z as f32)));
+        let py = y0 + sd * (z as f32);
+        if ql >= ql_max { ql_max = ql; y_ql_max = py; }
+        pts_lito.push(Pos2::new((x_lito + (80.0 * scq * ql) as f32).min(ox + 200.0), py));
     }
     draw_stress_poly(x_lito, y0, pts_lito);
+    if ql_max > 0.0 { draw_scale_tag(ox + 3.0, x_lito, y_ql_max, ql_max, "σ'v0"); }
 
     // 2. Diagramma sovrapressione per q (sotto Hfond)
     let x_sovra = ox + 230.0 + x_offset;
     let mut pts_sovra = Vec::new();
+    let mut qs_max = 0.0_f64;
+    let mut y_qs_max = y0 + sd * hf;
     for k in 0..=nmax {
         let z = (k as f64) * steph;
         if z < h_fond { continue; }
         let qs = sovrapressione_q(z - h_fond, q, b1, l1);
-        pts_sovra.push(Pos2::new(x_sovra + (80.0 * scq * qs) as f32, y0 + sd * (z as f32)));
+        let py = y0 + sd * (z as f32);
+        if qs >= qs_max { qs_max = qs; y_qs_max = py; }
+        pts_sovra.push(Pos2::new((x_sovra + (80.0 * scq * qs) as f32).min(ox + 404.0), py));
     }
     draw_stress_poly(x_sovra, y0 + sd * hf, pts_sovra);
+    if qs_max > 0.0 { draw_scale_tag(ox + 207.0, x_sovra, y_qs_max, qs_max, "Δσz"); }
 
     // 3. Diagramma tensioni complessive (sotto Hfond)
     let x_comp = ox + 434.0 + x_offset;
     let mut pts_comp = Vec::new();
+    let mut qc_max = 0.0_f64;
+    let mut y_qc_max = y0 + sd * hf;
     for k in 0..=nmax {
         let z = (k as f64) * steph;
         if z < h_fond { continue; }
         let qc = pressione_z(z, project.gf.q0 as f64, project.gf.drenata, project.soll_sle.approccio, &project.gf.str, project.gf.pfalda as f64, &project.m, &mut warnings)
             + sovrapressione_q(z - h_fond, q, b1, l1);
-        pts_comp.push(Pos2::new(x_comp + (80.0 * scq * qc) as f32, y0 + sd * (z as f32)));
+        let py = y0 + sd * (z as f32);
+        if qc >= qc_max { qc_max = qc; y_qc_max = py; }
+        pts_comp.push(Pos2::new((x_comp + (80.0 * scq * qc) as f32).min(ox + 608.0), py));
     }
     draw_stress_poly(x_comp, y0 + sd * hf, pts_comp);
+    if qc_max > 0.0 { draw_scale_tag(ox + 411.0, x_comp, y_qc_max, qc_max, "σtot"); }
 }
 pub fn show_cedimenti_dialog(
     ctx: &egui::Context,
@@ -569,6 +606,17 @@ pub fn show_cedimenti_dialog(
                     fdig, (soll.Vx[idx] as f64) * ff, fd,
                     fdig, (soll.Vy[idx] as f64) * ff, fd,
                 ));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.small_button("Amp. +").on_hover_text("Amplifica ampiezza orizzontale diagrammi").clicked() {
+                        state.scala_diagrammi = (state.scala_diagrammi * 1.25).min(8.0);
+                    }
+                    if ui.small_button(&format!("Auto ({:.0}%)", state.scala_diagrammi * 100.0)).on_hover_text("Normalizza ampiezza diagrammi al riquadro").clicked() {
+                        state.scala_diagrammi = 1.0;
+                    }
+                    if ui.small_button("Amp. -").on_hover_text("Riduce ampiezza orizzontale diagrammi").clicked() {
+                        state.scala_diagrammi = (state.scala_diagrammi / 1.25).max(0.15);
+                    }
+                });
             });
 
             ui.add_space(4.0);
@@ -641,7 +689,7 @@ pub fn show_cedimenti_dialog(
                 });
                 // COLONNA DESTRA: 3 grafici + titoli Navy + panel1 Beige con i 3 risultati numerici
                 ui.vertical(|ui| {
-                    draw_cedimenti_grafici(ui, project, q, b1, l1, steph, cedim);
+                    draw_cedimenti_grafici(ui, project, q, b1, l1, steph, cedim, state.scala_diagrammi);
 
                     // Titoli sotto i 3 diagrammi (label5, label6, label7)
                     ui.horizontal(|ui| {
