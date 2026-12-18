@@ -65,7 +65,7 @@ pub fn show_info_dialog(
                 ui.label(egui::RichText::new("zax2013 (traduzione in C# - Interfaccia Utente)").italics().small());
                 ui.label(egui::RichText::new("Afazio (scrittura in VBA delle routine di calcolo)").italics().small());
                 ui.label(egui::RichText::new("reversi (scrittura del manuale teorico)").italics().small());
-                ui.label(egui::RichText::new("Carmelo Viavattene (routine di calcolo dal 2019 e traduzione in C# e rust)").italics().small());
+                ui.label(egui::RichText::new("RuggineAssistita (routine di calcolo dal 2019 e traduzione in C# e rust)").italics().small());
                 ui.label(egui::RichText::new("Ottimizzato con IA Qwen e Gemini").italics().small());
 
                 ui.add_space(6.0);
