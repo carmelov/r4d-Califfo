@@ -62,9 +62,9 @@ pub fn show_info_dialog(
 
                 ui.add_space(6.0);
                 ui.label(egui::RichText::new("Autori:").small());
-                ui.label(egui::RichText::new("Zax2013 (traduzione in C - Interfaccia Utente)").italics().small());
+                ui.label(egui::RichText::new("zax2013 (traduzione in C# - Interfaccia Utente)").italics().small());
                 ui.label(egui::RichText::new("Afazio (scrittura in VBA delle routine di calcolo)").italics().small());
-                ui.label(egui::RichText::new("Reversi (scrittura del manuale teorico)").italics().small());
+                ui.label(egui::RichText::new("reversi (scrittura del manuale teorico)").italics().small());
                 ui.label(egui::RichText::new("Carmelo Viavattene (routine di calcolo dal 2019 e traduzione in C# e rust)").italics().small());
                 ui.label(egui::RichText::new("Ottimizzato con IA Qwen e Gemini").italics().small());
 
@@ -73,7 +73,7 @@ pub fn show_info_dialog(
                 ui.label(egui::RichText::new("Lisa_Camayana (procedura per fondazioni non rettangolari)").italics().small());
                 ui.label(egui::RichText::new("e tutti gli utenti di:").italics().small());
 
-                let url = "http://forumfree.it";
+                let url = "https://bar-ingegneria.forumfree.it";
                 let link_resp = ui.add(
                     egui::Label::new(
                         egui::RichText::new(url)
