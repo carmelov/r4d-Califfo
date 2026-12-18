@@ -344,7 +344,7 @@ fn show_carichi_globali_dialog(
             ui.add_space(4.0);
             ui.label(egui::RichText::new("A tale scopo la combinazione di carico con cui la fondazione viene verificata dovrà derivare da sole azioni verticali, senza considerare momenti e tagli derivanti da azioni sismiche o da altre azioni che con il sisma non devono sovrapporsi.").color(maroon).small());
             ui.add_space(4.0);
-            ui.label(egui::RichText::new("Le sollecitazioni da inserire nei campi di input sottostanti deriveranno quindi da soli carichi verticali come previsto dalle combinazioni previste al paragrafo 2.5.4 dell'«Aggiornamento delle \"Norme tecniche delle costruzioni\"» di cui al D.M. 17/01/2018.").color(maroon).small());
+            ui.label(egui::RichText::new("Le sollecitazioni da inserire nei campi di input sottostanti deriveranno quindi da soli carichi verticali come previsto dalle combinazioni previste al paragrafo 2.5.5 dell'«Aggiornamento delle \"Norme tecniche delle costruzioni\"» di cui al D.M. 17/01/2018.").color(maroon).small());
             ui.add_space(6.0);
 
             ui.horizontal(|ui| {

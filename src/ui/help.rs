@@ -63,6 +63,46 @@ fn visible_topics() -> Vec<(usize, &'static HelpTopic)> {
         .collect()
 }
 
+fn normalize_help_blocks(raw: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for para in raw.split("\n\n") {
+        let mut cur = Vec::new();
+        for l in para.lines() {
+            let t = l.trim();
+            if t.is_empty() || t.starts_with("StyleTemplateId") { continue; }
+            if t.starts_with("[[IMG:") && t.ends_with("]]") {
+                if !cur.is_empty() {
+                    out.push(clean_inline(&cur.join(" ")));
+                    cur.clear();
+                }
+                out.push(t.to_string());
+            } else {
+                cur.push(t.to_string());
+            }
+        }
+        if !cur.is_empty() {
+            out.push(clean_inline(&cur.join(" ")));
+        }
+    }
+    out
+}
+
+fn clean_inline(s: &str) -> String {
+    let mut r = s.replace("\"\"", "")
+        .replace(") ) )", ")")
+        .replace(") )", ")")
+        .replace(" ,", ",")
+        .replace(" .", ".")
+        .replace(" ;", ";")
+        .replace(" :", ":")
+        .replace(" )", ")")
+        .replace("( ", "(");
+    while r.contains("  ") {
+        r = r.replace("  ", " ");
+    }
+    r.trim().to_string()
+}
+
 pub fn show_help_dialog(ctx: &egui::Context, open: &mut bool, state: &mut HelpDialog) {
     if !*open { return; }
     let topics = visible_topics();
@@ -151,8 +191,8 @@ pub fn show_help_dialog(ctx: &egui::Context, open: &mut bool, state: &mut HelpDi
                             if topic.body.is_empty() {
                                 ui.label(egui::RichText::new("Seleziona un argomento dall'albero a sinistra.").italics());
                             } else {
-                                for line in topic.body.lines() {
-                                    if let Some(img_id) = line.strip_prefix("[[IMG:").and_then(|s| s.strip_suffix("]]")) {
+                                for block in normalize_help_blocks(topic.body) {
+                                    if let Some(img_id) = block.strip_prefix("[[IMG:").and_then(|s| s.strip_suffix("]]")) {
                                         if let Some(tex) = get_help_image_texture(ctx, img_id) {
                                             let orig = tex.size_vec2();
                                             let scale = if orig.x > max_img_w { max_img_w / orig.x } else { 1.0 };
@@ -160,10 +200,9 @@ pub fn show_help_dialog(ctx: &egui::Context, open: &mut bool, state: &mut HelpDi
                                             ui.image((tex.id(), orig * scale));
                                             ui.add_space(4.0);
                                         }
-                                    } else if line.is_empty() {
-                                        ui.add_space(5.0);
-                                    } else {
-                                        ui.add(egui::Label::new(egui::RichText::new(line).size(13.0).color(egui::Color32::BLACK)).wrap());
+                                    } else if !block.is_empty() {
+                                        ui.add(egui::Label::new(egui::RichText::new(block).size(13.0).color(egui::Color32::BLACK)).wrap());
+                                        ui.add_space(6.0);
                                     }
                                 }
                             }
