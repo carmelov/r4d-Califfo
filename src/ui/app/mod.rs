@@ -210,6 +210,14 @@ pub struct CaliffoApp {
     pub cedimenti_stato_inizializzato: bool,
     pub show_tabella_combinazioni_window: bool,
     pub tabella_combinazioni_dialog: crate::ui::tabella_combinazioni::TabellaCombinazioniDialog,
+    /// Zoom dell'ultimo frame in cui è stato applicato il set_visuals/set_style (P2: one-shot).
+    pub applied_zoom: f32,
+    /// Titolo della finestra dell'ultimo frame in cui è stato inviato il comando (P3: one-shot).
+    pub applied_title: String,
+    /// Canale di comunicazione per l'esportazione/stampa in background (P4).
+    pub export_rx: Option<std::sync::mpsc::Receiver<()>>,
+    /// Contesto egui per request_repaint dal thread di export (P4).
+    pub export_ctx: Option<egui::Context>,
 
 
 }

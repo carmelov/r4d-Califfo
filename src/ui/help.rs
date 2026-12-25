@@ -166,14 +166,10 @@ pub fn show_help_dialog(ctx: &egui::Context, open: &mut bool, state: &mut HelpDi
                             let q = state.search_query.trim().to_lowercase();
                             egui::ScrollArea::vertical().id_salt("help_idx_scroll").show(ui, |ui| {
                                 for kw in HELP_KEYWORDS {
-                                    if q.is_empty() || kw.caption.to_lowercase().contains(&q) {
-                                        if ui.selectable_label(kw.topic_id == state.selected_id, kw.caption).clicked() { state.selected_id = kw.topic_id.to_string(); }
-                                    }
+                                    if (q.is_empty() || kw.caption.to_lowercase().contains(&q)) && ui.selectable_label(kw.topic_id == state.selected_id, kw.caption).clicked() { state.selected_id = kw.topic_id.to_string(); }
                                 }
                                 for (_, topic) in &topics {
-                                    if (HELP_KEYWORDS.is_empty() || !q.is_empty()) && (q.is_empty() || topic.title.to_lowercase().contains(&q) || topic.body.to_lowercase().contains(&q)) {
-                                        if ui.selectable_label(topic.id == state.selected_id, topic.title).clicked() { state.selected_id = topic.id.to_string(); }
-                                    }
+                                    if (HELP_KEYWORDS.is_empty() || !q.is_empty()) && (q.is_empty() || topic.title.to_lowercase().contains(&q) || topic.body.to_lowercase().contains(&q)) && ui.selectable_label(topic.id == state.selected_id, topic.title).clicked() { state.selected_id = topic.id.to_string(); }
                                 }
                             });
                         }

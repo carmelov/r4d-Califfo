@@ -307,19 +307,26 @@ fn draw_schema_sollecitazioni(ui: &mut egui::Ui) {
     let tex = ui.ctx().memory_mut(|mem| {
         mem.data.get_temp::<egui::TextureHandle>(egui::Id::new("schema_soll_tex"))
     });
+    // Cache della texture in memoria; se il PNG non è leggibile si salta il disegno (niente panic)
     let texture = match tex {
-        Some(t) => t,
+        Some(t) => Some(t),
         None => {
             let bytes = include_bytes!("../../assets/schema_sollecitazioni.png");
-            let img = image::load_from_memory(bytes).expect("PNG schema valid").to_rgba8();
-            let size = [img.width() as usize, img.height() as usize];
-            let color_image = egui::ColorImage::from_rgba_unmultiplied(size, img.as_raw());
-            let handle = ui.ctx().load_texture("schema_soll_tex", color_image, egui::TextureOptions::LINEAR);
-            ui.ctx().memory_mut(|mem| mem.data.insert_temp(egui::Id::new("schema_soll_tex"), handle.clone()));
-            handle
+            match image::load_from_memory(bytes) {
+                Ok(img) => {
+                    let size = [img.width() as usize, img.height() as usize];
+                    let color_image = egui::ColorImage::from_rgba_unmultiplied(size, img.to_rgba8().as_raw());
+                    let handle = ui.ctx().load_texture("schema_soll_tex", color_image, egui::TextureOptions::LINEAR);
+                    ui.ctx().memory_mut(|mem| mem.data.insert_temp(egui::Id::new("schema_soll_tex"), handle.clone()));
+                    Some(handle)
+                }
+                Err(_) => None,
+            }
         }
     };
-    ui.add(egui::Image::new(&texture).fit_to_exact_size(egui::vec2(198.0, 165.0)));
+    if let Some(texture) = texture {
+        ui.add(egui::Image::new(&texture).fit_to_exact_size(egui::vec2(198.0, 165.0)));
+    }
 }
 
 fn show_carichi_globali_dialog(
@@ -344,7 +351,7 @@ fn show_carichi_globali_dialog(
             ui.add_space(4.0);
             ui.label(egui::RichText::new("A tale scopo la combinazione di carico con cui la fondazione viene verificata dovrà derivare da sole azioni verticali, senza considerare momenti e tagli derivanti da azioni sismiche o da altre azioni che con il sisma non devono sovrapporsi.").color(maroon).small());
             ui.add_space(4.0);
-            ui.label(egui::RichText::new("Le sollecitazioni da inserire nei campi di input sottostanti deriveranno quindi da soli carichi verticali come previsto dalle combinazioni previste al paragrafo 2.5.6 dell'«Aggiornamento delle \"Norme tecniche delle costruzioni\"» di cui al D.M. 17/01/2018.").color(maroon).small());
+            ui.label(egui::RichText::new("Le sollecitazioni da inserire nei campi di input sottostanti deriveranno quindi da soli carichi verticali come previsto dalle combinazioni previste al paragrafo 2.6.0 dell'«Aggiornamento delle \"Norme tecniche delle costruzioni\"» di cui al D.M. 17/01/2018.").color(maroon).small());
             ui.add_space(6.0);
 
             ui.horizontal(|ui| {
@@ -682,10 +689,8 @@ pub fn show_sollecitazioni_dialog(
                     });
 
                     ui.add_space(4.0);
-                    if state.mode == 1 {
-                        if ui.add_sized([204.0, 23.0], egui::Button::new("Copia sollecitazioni da tabella statica")).clicked() {
-                            state.confirm_copia_statici = true;
-                        }
+                    if state.mode == 1 && ui.add_sized([204.0, 23.0], egui::Button::new("Copia sollecitazioni da tabella statica")).clicked() {
+                        state.confirm_copia_statici = true;
                     }
                     if ui.add_sized([204.0, 23.0], egui::Button::new("Incolla da clipboard")).clicked() {
                         ui.ctx().send_viewport_cmd(egui::ViewportCommand::RequestPaste);

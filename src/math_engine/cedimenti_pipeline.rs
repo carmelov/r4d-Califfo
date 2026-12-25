@@ -849,25 +849,25 @@ pub fn nymrt_default() -> PuntiDiagramma {
     pd.asc[38] = 38.0; pd.ord[38] = 58.9219;
     pd.asc[39] = 39.0; pd.ord[39] = 70.8787;
     pd.asc[40] = 40.0; pd.ord[40] = 85.5656;
-    pd.asc[41] = 41.0; pd.ord[41] = 103.6970;
-    pd.asc[42] = 42.0; pd.ord[42] = 126.2030;
-    pd.asc[43] = 43.0; pd.ord[43] = 154.3000;
-    pd.asc[44] = 44.0; pd.ord[44] = 189.5920;
-    pd.asc[45] = 45.0; pd.ord[45] = 234.2130;
-    pd.asc[46] = 46.0; pd.ord[46] = 291.0260;
-    pd.asc[47] = 47.0; pd.ord[47] = 363.9070;
-    pd.asc[48] = 48.0; pd.ord[48] = 458.1500;
-    pd.asc[49] = 49.0; pd.ord[49] = 581.0670;
-    pd.asc[50] = 50.0; pd.ord[50] = 742.8630;
-    pd.asc[51] = 51.0; pd.ord[51] = 957.9470;
-    pd.asc[52] = 52.0; pd.ord[52] = 1246.9200;
-    pd.asc[53] = 53.0; pd.ord[53] = 1639.6300;
-    pd.asc[54] = 54.0; pd.ord[54] = 2179.9300;
-    pd.asc[55] = 55.0; pd.ord[55] = 2933.2500;
-    pd.asc[56] = 56.0; pd.ord[56] = 3998.8500;
-    pd.asc[57] = 57.0; pd.ord[57] = 5529.9300;
-    pd.asc[58] = 58.0; pd.ord[58] = 7767.5800;
-    pd.asc[59] = 59.0; pd.ord[59] = 11099.1000;
+    pd.asc[41] = 41.0; pd.ord[41] = 103.697;
+    pd.asc[42] = 42.0; pd.ord[42] = 126.203;
+    pd.asc[43] = 43.0; pd.ord[43] = 154.3;
+    pd.asc[44] = 44.0; pd.ord[44] = 189.592;
+    pd.asc[45] = 45.0; pd.ord[45] = 234.213;
+    pd.asc[46] = 46.0; pd.ord[46] = 291.026;
+    pd.asc[47] = 47.0; pd.ord[47] = 363.907;
+    pd.asc[48] = 48.0; pd.ord[48] = 458.15;
+    pd.asc[49] = 49.0; pd.ord[49] = 581.067;
+    pd.asc[50] = 50.0; pd.ord[50] = 742.863;
+    pd.asc[51] = 51.0; pd.ord[51] = 957.947;
+    pd.asc[52] = 52.0; pd.ord[52] = 1246.92;
+    pd.asc[53] = 53.0; pd.ord[53] = 1639.63;
+    pd.asc[54] = 54.0; pd.ord[54] = 2179.93;
+    pd.asc[55] = 55.0; pd.ord[55] = 2933.25;
+    pd.asc[56] = 56.0; pd.ord[56] = 3998.85;
+    pd.asc[57] = 57.0; pd.ord[57] = 5529.93;
+    pd.asc[58] = 58.0; pd.ord[58] = 7767.58;
+    pd.asc[59] = 59.0; pd.ord[59] = 11099.1;
     pd.asc[60] = 60.0; pd.ord[60] = 16161.0000;
     pd
 }
@@ -944,7 +944,7 @@ pub fn nykbj_default() -> PuntiDiagramma {
     pd.asc[65] = 50.0; pd.ord[65] = 1072.797;
     pd.asc[66] = 50.5; pd.ord[66] = 1222.294;
     pd.asc[67] = 51.0; pd.ord[67] = 1395.915;
-    pd.asc[68] = 51.5; pd.ord[68] = 1598.120;
+    pd.asc[68] = 51.5; pd.ord[68] = 1598.12;
     pd.asc[69] = 52.0; pd.ord[69] = 1834.301;
     pd.asc[70] = 52.5; pd.ord[70] = 2111.003;
     pd.asc[71] = 53.0; pd.ord[71] = 2436.199;
@@ -1028,9 +1028,13 @@ pub fn MaynePoulos(
     let h_ratio = if h_strato > 0.0 { (h_strato / d_eq).clamp(0.1, 1.0e4) } else { 1.0e4 };
 
     // Griglia log10(beta) per beta = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, inf]
-    const LOG_B: [f64; 14] = [
-        -2.0, -1.69897, -1.30103, -1.0, -0.69897, -0.30103,
-        0.0, 0.30103, 0.69897, 1.0, 1.30103, 1.69897, 2.0, 6.0,
+    // I nodi sono calcolati esattamente come log10(beta) (log10(2) e log10(5) esatti)
+    // per evitare approssimazioni decimali tronche sui valori della griglia.
+    let l2 = f64::log10(2.0);
+    let l5 = f64::log10(5.0);
+    let log_b = [
+        -2.0, l2 - 2.0, l5 - 2.0, -1.0, l2 - 1.0, l5 - 1.0,
+        0.0, l2, l5, 1.0, l2 + 1.0, l5 + 1.0, 2.0, 6.0,
     ];
     // Griglia h/d_eq = [0.1, 0.2, 0.5, 1.0, 1.45, 2.0, 3.0, 5.0, 10.0, inf]
     const H_R: [f64; 10] = [0.1, 0.2, 0.5, 1.0, 1.45, 2.0, 3.0, 5.0, 10.0, 1.0e4];
@@ -1060,8 +1064,8 @@ pub fn MaynePoulos(
 
     let lb = beta.log10().clamp(-2.0, 6.0);
     let mut ib = 0;
-    while ib + 1 < LOG_B.len() - 1 && lb > LOG_B[ib + 1] { ib += 1; }
-    let tb = ((lb - LOG_B[ib]) / (LOG_B[ib + 1] - LOG_B[ib])).clamp(0.0, 1.0);
+    while ib + 1 < log_b.len() - 1 && lb > log_b[ib + 1] { ib += 1; }
+    let tb = ((lb - log_b[ib]) / (log_b[ib + 1] - log_b[ib])).clamp(0.0, 1.0);
 
     let mut ih = 0;
     while ih + 1 < H_R.len() - 1 && h_ratio > H_R[ih + 1] { ih += 1; }

@@ -212,7 +212,8 @@ pub fn parse_dxf_str(txt: &str) -> DxfImportResult {
         let layer = segs[start].0.clone();
         let mut chain = vec![segs[start].1, segs[start].2];
         loop {
-            let tail = *chain.last().unwrap();
+            // chain ha sempre almeno 2 elementi (inizializzato con 2 punti): accesso indicizzato sicuro
+            let tail = chain[chain.len() - 1];
             if chain.len() >= 4 && (tail.0 - chain[0].0).hypot(tail.1 - chain[0].1) < 1e-3 {
                 chain.pop();
                 res.polygons.push(DxfPolygon { layer, vertices: chain });

@@ -213,7 +213,8 @@ impl SchmertmannDialog {
             let iz = iz_schmertmann(z_rel_mid, iz0, izp, zp_cm, zmax_cm);
             let es = if self.usa_profilo_custom && !self.profilo_custom.is_empty() {
                 let mut h_cum = 0.0;
-                let mut row_ref = self.profilo_custom.last().unwrap();
+                // Il vettore è garantito non vuoto dalla guard above: accesso indicizzato sicuro
+                let mut row_ref = &self.profilo_custom[self.profilo_custom.len() - 1];
                 for r in &self.profilo_custom {
                     h_cum += r.spessore_cm.max(0.1);
                     row_ref = r;
@@ -231,6 +232,42 @@ impl SchmertmannDialog {
             profilo.push(PuntoProfiloSchmertmann { z_dal_piano_fond_cm: z_next, iz: iz_schmertmann(z_next, iz0, izp, zp_cm, zmax_cm), es, dw_cum_cm: w_cum });
         }
         RisultatoSchmertmann { b_eff: b1, l_eff: l1, l_su_b, q_lorda, sig_v0_d, dq_netta, sig_vp, iz0, izp, zp_cm, zmax_cm, c1, c2, w_tot_cm: w_cum, profilo }
+    }
+
+    /// Esporta in CSV il profilo di calcolo Schmertmann (z; Iz; Es; w_cum)
+    /// più i parametri di sintesi del calcolo, usando le unità correnti del progetto.
+    /// Separatore: punto e virgola (come l'import), decimali fissi per compatibilità.
+    pub fn esporta_csv(&self, project: &CaliffoProject, path: &std::path::Path) -> std::io::Result<()> {
+        use std::io::Write;
+        let (fl, ul, _digl) = get_unit(&project.unita, 0);
+        let (fp, up, _digp) = get_unit(&project.unita, 3);
+        let res = self.calcola(project);
+        let mut f = std::fs::File::create(path)?;
+        // Parametri di sintesi come righe di commento (ignorabili da un re-import)
+        writeln!(f, "# CALIFFO — Cedimento in terreni a grana grossa (Schmertmann, Hartman & Brown, 1978)")?;
+        writeln!(f, "# Combinazione SLE: {}", self.numcomb + 1)?;
+        writeln!(f, "# B' = {0:.3} {1}", res.b_eff * fl, ul)?;
+        writeln!(f, "# L' = {0:.3} {1}", res.l_eff * fl, ul)?;
+        writeln!(f, "# L'/B' = {0:.3}", res.l_su_b)?;
+        writeln!(f, "# q = {0:.3} {1}", res.q_lorda * fp, up)?;
+        writeln!(f, "# sigma'v0,D = {0:.3} {1}", res.sig_v0_d * fp, up)?;
+        writeln!(f, "# delta_q = {0:.3} {1}", res.dq_netta * fp, up)?;
+        writeln!(f, "# sigma'vp = {0:.3} {1}", res.sig_vp * fp, up)?;
+        writeln!(f, "# Iz0 = {0:.3}", res.iz0)?;
+        writeln!(f, "# Izp = {0:.3}", res.izp)?;
+        writeln!(f, "# zp = {0:.3} {1}", res.zp_cm * fl, ul)?;
+        writeln!(f, "# zmax = {0:.3} {1}", res.zmax_cm * fl, ul)?;
+        writeln!(f, "# C1 = {0:.3}", res.c1)?;
+        writeln!(f, "# C2 = {0:.3}", res.c2)?;
+        writeln!(f, "# t = {0:.1} anni", self.tempo_anni)?;
+        writeln!(f, "# w_tot = {0:.2} mm", res.w_tot_cm * 10.0)?;
+        // Intestazione tabella profilo
+        writeln!(f, "z [{0}];Iz(z);Es [{1}];w_cum [mm]", ul, up)?;
+        // Tabella del profilo di calcolo
+        for p in &res.profilo {
+            writeln!(f, "{0:.4};{1:.4};{2:.3};{3:.4}", p.z_dal_piano_fond_cm * fl, p.iz, p.es * fp, p.dw_cum_cm * 10.0)?;
+        }
+        Ok(())
     }
 }
 
@@ -276,6 +313,14 @@ pub fn show_schmertmann_dialog(ctx: &egui::Context, open: &mut bool, state: &mut
                 ui.add(egui::DragValue::new(&mut state.tempo_anni).speed(0.1).range(0.1..=100.0).fixed_decimals(1));
                 ui.separator();
                 if ui.small_button("📸 PNG").clicked() { vp_ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(Default::default())); }
+                if ui.small_button("💾 Esporta CSV").clicked() {
+                    if let Some(p) = rfd::FileDialog::new().add_filter("CSV", &["csv"]).set_file_name("cedimento_schmertmann.csv").save_file() {
+                        match state.esporta_csv(project, &p) {
+                            Ok(_) => state.csv_status = format!("CSV esportato: {}", p.display()),
+                            Err(e) => state.csv_status = format!("Errore CSV: {}", e),
+                        }
+                    }
+                }
                 if ui.small_button("Chiudi").clicked() { win_open = false; }
             });
             ui.horizontal_top(|ui| {

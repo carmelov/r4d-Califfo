@@ -105,7 +105,7 @@ pub fn output_tab_tooltip(row: usize, col: usize, gf: &Geometria, ffvesic: bool,
         },
         (2, 2) => match teoria {
             1 => if drenata { "dy=1.0" } else { "dy=1+0.1·D·radq(Kp)/B" },
-            8 => if drenata { "dy=0.0" } else { "dy=1.0" },
+            8 if drenata => "dy=0.0",
             _ => "dy=1.0",
         },
         (3, 0) => match teoria {

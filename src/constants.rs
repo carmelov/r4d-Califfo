@@ -58,7 +58,7 @@ pub const PUNZVESIC: i32 = 1;
 pub const PUNZRIGID: i32 = 2;
 
 // Costanti dimensionali
-pub const NMAXCOMB: usize = 100;
+pub const NMAXCOMB: usize = 500;
 pub const NMAXSTR: usize = 5;
 pub const NMAXFRZ: usize = 20;
 
@@ -68,6 +68,8 @@ pub const ENG: i32 = 1;
 pub const FRA: i32 = 2;
 
 // Costanti matematiche
-pub const M_PI: f64 = 3.14159265358979323846;
-pub const M_PI_2: f64 = 1.57079632679489661923;
-pub const M_PI_4: f64 = 0.785398163397448309616;
+// Si usano le costanti esatte della libreria standard per garantire
+// fedeltà bit-a-bit ai valori tabulati (evita l'errore `approx_constant`).
+pub const M_PI: f64 = std::f64::consts::PI;
+pub const M_PI_2: f64 = std::f64::consts::FRAC_PI_2;
+pub const M_PI_4: f64 = std::f64::consts::FRAC_PI_4;

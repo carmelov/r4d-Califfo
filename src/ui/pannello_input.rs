@@ -15,7 +15,7 @@ impl CaliffoApp {
             .show(ui, |ui| {
                 ui.set_width(652.0);
                 // Titoli teorie di base
-                ui.label(egui::RichText::new(&self.translator.tr("Teoria statica di base")).strong());
+                ui.label(egui::RichText::new(self.translator.tr("Teoria statica di base")).strong());
 
                 egui::Grid::new("teorie_grid")
                     .num_columns(5)
@@ -65,7 +65,7 @@ impl CaliffoApp {
                 ];
                 let cur_ny = (self.project.gf.ennegamma as usize).min(ny_names.len() - 1);
                 ui.horizontal(|ui| {
-                    ui.add_sized([112.0, 20.0], egui::Label::new(&self.translator.tr("Sub-teoria per Ny:")));
+                    ui.add_sized([112.0, 20.0], egui::Label::new(self.translator.tr("Sub-teoria per Ny:")));
                     egui::ComboBox::from_id_salt("subteoria_ny")
                         .selected_text(ny_names[cur_ny])
                         .width(195.0)
@@ -79,11 +79,11 @@ impl CaliffoApp {
                         });
                     ui.add_space(28.0);
                     // FINESTRA DELLE LIMITAZIONI TEORIE //
-                    if ui.add_sized([92.0, 22.0], egui::Button::new(&self.translator.tr("Limitazioni"))).on_hover_text("Visualizza formula completa e limitazioni della teoria selezionata").clicked() {
+                    if ui.add_sized([92.0, 22.0], egui::Button::new(self.translator.tr("Limitazioni"))).on_hover_text("Visualizza formula completa e limitazioni della teoria selezionata").clicked() {
                         self.show_simbologia_window = true;
                     }
                 });
-                if ui.checkbox(&mut self.sismiche_attive, &self.translator.tr("Considera combinazioni sismiche per qlim, con:")).changed() {
+                if ui.checkbox(&mut self.sismiche_attive, self.translator.tr("Considera combinazioni sismiche per qlim, con:")).changed() {
                     if !self.sismiche_attive { self.project.gf.sisma = 0; }
                     else if self.project.gf.sisma == 0 { self.project.gf.sisma = 1; }
                     self.dirty = true;
@@ -94,16 +94,16 @@ impl CaliffoApp {
                         ui.set_width(636.0);
                         ui.horizontal(|ui| {
                             let is_pseudo = self.sismiche_attive && self.project.gf.sisma == 1 && self.project.gf.trsisma == 0;
-                            if ui.radio(is_pseudo, &self.translator.tr("Soltanto Teoria di base")).clicked() {
+                            if ui.radio(is_pseudo, self.translator.tr("Soltanto Teoria di base")).clicked() {
                                 self.project.gf.sisma = 1; self.project.gf.trsisma = 0; self.dirty = true;
                             }
                             ui.label(format!("khi={:.3}-khk={:.3}-kv=±{:.3}", self.project.gf.sis.khi, self.project.gf.sis.khk, self.project.gf.sis.kv.abs()));
                         });
                         ui.horizontal(|ui| {
-                            ui.label(&self.translator.tr("Oltre alla teoria di base includi l'effetto cinematico con:"));
+                            ui.label(self.translator.tr("Oltre alla teoria di base includi l'effetto cinematico con:"));
                             ui.add_space(24.0);
                             // Stampa i dati sismici se ci sono
-                            if ui.add_sized([88.0, 20.0], egui::Button::new(&self.translator.tr("Dati sismici"))).on_hover_text("Calcola khk, khi e kv secondo NTC 2018 dal reticolo INGV").clicked() {
+                            if ui.add_sized([88.0, 20.0], egui::Button::new(self.translator.tr("Dati sismici"))).on_hover_text("Calcola khk, khi e kv secondo NTC 2018 dal reticolo INGV").clicked() {
                                 self.sisma_dialog = SismaDM2008Dialog::from_sis(&self.project.gf.sis);
                                 self.show_sisma_window = true;
                             }
@@ -132,7 +132,7 @@ impl CaliffoApp {
                         });
                         let mut glob = self.project.gf.sisma == 2;
                         // Attenzione B=base vera della fondazione
-                        if ui.checkbox(&mut glob, &self.translator.tr("In alternativa applica Teorie globali (effetti inerziali e cinematici)")).changed() {
+                        if ui.checkbox(&mut glob, self.translator.tr("In alternativa applica Teorie globali (effetti inerziali e cinematici)")).changed() {
                             self.project.gf.sisma = if glob { 2 } else { 1 };
                             self.project.gf.trsisma = 0;
                             self.dirty = true;
@@ -207,7 +207,7 @@ impl CaliffoApp {
                 ui.set_min_size(egui::vec2(314.0, 86.0));
                 // Dimensioni fondazione
                 // Geometria fondazione
-                ui.label(egui::RichText::new(&self.translator.tr("Geometria fondazione-terreno")).strong());
+                ui.label(egui::RichText::new(self.translator.tr("Geometria fondazione-terreno")).strong());
                 egui::Grid::new("geom_grid")
                     .num_columns(4)
                     .min_col_width(10.0)
@@ -317,10 +317,10 @@ impl CaliffoApp {
                 ui.label(egui::RichText::new("Operazioni sui risultati").strong());
                 ui.add_space(18.0);
                 ui.horizontal(|ui| {
-                    if ui.button(&self.translator.tr("Dettaglio superficie rottura")).on_hover_text("Visualizza coordinate ed estensione del bulbo di rottura").clicked() {
+                    if ui.button(self.translator.tr("Dettaglio superficie rottura")).on_hover_text("Visualizza coordinate ed estensione del bulbo di rottura").clicked() {
                         self.show_superficie_rottura_window = true;
                     }
-                    if ui.button(&self.translator.tr("Copia grafico")).on_hover_text("Copia lo schema grafico della sezione negli appunti").clicked() {
+                    if ui.button(self.translator.tr("Copia grafico")).on_hover_text("Copia lo schema grafico della sezione negli appunti").clicked() {
                         self.status_msg = "Grafico copiato negli appunti".into();
                     }
                 });
@@ -338,7 +338,7 @@ impl CaliffoApp {
 
         // Tabella con parametri geotecnici terreno
         ui.horizontal_wrapped(|ui| {
-            ui.label(egui::RichText::new(&self.translator.tr("Parametri caratteristici terreno (premi INVIO per confermare i dati)")).small());
+            ui.label(egui::RichText::new(self.translator.tr("Parametri caratteristici terreno (premi INVIO per confermare i dati)")).small());
             ui.separator();
             if ui.small_button("Es ← da Eed").on_hover_text("Calcola Es = Eed · (1+ν)(1-2ν)/(1-ν) per tutti gli strati").clicked() {
                 for k in 0..5 {
@@ -650,15 +650,15 @@ impl CaliffoApp {
             if ui.add_sized([60.0, 18.0], egui::DragValue::new(&mut pf).speed(0.1).fixed_decimals(digl)).changed() {
                 self.project.gf.pfalda = (pf / fl) as f32; self.dirty = true;
             }
-            ui.label(&self.translator.tr("(dal piano di campagna)"));
+            ui.label(self.translator.tr("(dal piano di campagna)"));
         });
-        if ui.checkbox(&mut self.project.gf.drenata, &self.translator.tr("Calcola carico ultimo in Condizioni non drenate")).changed() { self.dirty = true; }
+        if ui.checkbox(&mut self.project.gf.drenata, self.translator.tr("Calcola carico ultimo in Condizioni non drenate")).changed() { self.dirty = true; }
         // Fattori di forma Sy
         // Fattore di forma Sq
         let punz_en = !self.project.gf.drenata && self.project.gf.teoria != constants::ROCCIA;
         ui.add_enabled_ui(punz_en, |ui| {
             // Punzonamento
-            if ui.checkbox(&mut self.project.gf.punz, &self.translator.tr("Considera punzonamento con il criterio di:")).changed() { self.dirty = true; }
+            if ui.checkbox(&mut self.project.gf.punz, self.translator.tr("Considera punzonamento con il criterio di:")).changed() { self.dirty = true; }
             ui.add_enabled_ui(self.project.gf.punz, |ui| {
                 ui.horizontal(|ui| {
                     if ui.radio_value(&mut self.project.gf.critpunz, 0, "Terzaghi").on_hover_text("Riduce fi e c' a 2/3").changed() { self.dirty = true; }

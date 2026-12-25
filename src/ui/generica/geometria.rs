@@ -8,15 +8,15 @@ impl GenericaDialog {
         };
         let n_st = project.soll_stpf.len().min(NMAXFRZ);
         for k in 0..n_st {
-            dlg.soll_stpf[k] = project.soll_stpf[k].clone();
+            dlg.soll_stpf[k] = project.soll_stpf[k];
         }
         let n_si = project.soll_sipf.len().min(NMAXFRZ);
         for k in 0..n_si {
-            dlg.soll_sipf[k] = project.soll_sipf[k].clone();
+            dlg.soll_sipf[k] = project.soll_sipf[k];
         }
         let n_sle = project.soll_slepf.len().min(NMAXFRZ);
         for k in 0..n_sle {
-            dlg.soll_slepf[k] = project.soll_slepf[k].clone();
+            dlg.soll_slepf[k] = project.soll_slepf[k];
         }
         dlg.ricalcola_geometria();
         dlg.zoom_estensione(435.0, 350.0);
@@ -32,15 +32,15 @@ impl GenericaDialog {
         project.gf.alfab = (self.geo.alfa - std::f32::consts::FRAC_PI_2) * 180.0 / std::f32::consts::PI;
         let n_st = project.soll_stpf.len().min(NMAXFRZ);
         for k in 0..n_st {
-            project.soll_stpf[k] = self.soll_stpf[k].clone();
+            project.soll_stpf[k] = self.soll_stpf[k];
         }
         let n_si = project.soll_sipf.len().min(NMAXFRZ);
         for k in 0..n_si {
-            project.soll_sipf[k] = self.soll_sipf[k].clone();
+            project.soll_sipf[k] = self.soll_sipf[k];
         }
         let n_sle = project.soll_slepf.len().min(NMAXFRZ);
         for k in 0..n_sle {
-            project.soll_slepf[k] = self.soll_slepf[k].clone();
+            project.soll_slepf[k] = self.soll_slepf[k];
         }
     }
 
@@ -202,9 +202,9 @@ impl GenericaDialog {
                     self.gf.xpf[k] = self.gf.xpf[k + 1];
                     self.gf.ypf[k] = self.gf.ypf[k + 1];
                     self.selezpf[k] = self.selezpf[k + 1];
-                    self.soll_stpf[k] = self.soll_stpf[k + 1].clone();
-                    self.soll_sipf[k] = self.soll_sipf[k + 1].clone();
-                    self.soll_slepf[k] = self.soll_slepf[k + 1].clone();
+                    self.soll_stpf[k] = self.soll_stpf[k + 1];
+                    self.soll_sipf[k] = self.soll_sipf[k + 1];
+                    self.soll_slepf[k] = self.soll_slepf[k + 1];
                 }
                 self.gf.numpf -= 1;
                 let last = self.gf.numpf.max(0) as usize;
@@ -404,11 +404,9 @@ impl GenericaDialog {
                         self.gf.numpf += 1;
                     }
                 }
-                23 => {
-                    if u.numero < NMAXFRZ {
-                        self.gf.xpf[u.numero] = u.x[0];
-                        self.gf.ypf[u.numero] = u.y[0];
-                    }
+                23 if u.numero < NMAXFRZ => {
+                    self.gf.xpf[u.numero] = u.x[0];
+                    self.gf.ypf[u.numero] = u.y[0];
                 }
                 _ => {}
             }

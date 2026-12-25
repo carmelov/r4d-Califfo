@@ -150,6 +150,10 @@ impl CaliffoApp {
             cedimenti_stato_inizializzato: false,
             show_tabella_combinazioni_window: false,
             tabella_combinazioni_dialog: crate::ui::tabella_combinazioni::TabellaCombinazioniDialog::default(),
+            applied_zoom: 0.0,
+            applied_title: String::new(),
+            export_rx: None,
+            export_ctx: None,
 
         }
          

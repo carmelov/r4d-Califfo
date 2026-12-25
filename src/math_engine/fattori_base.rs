@@ -283,7 +283,7 @@ pub fn Sc(Bv: f64, Lv: f64, Be: f64, Le: f64, D: f64, C: f64, fi: f64, Vx: f64, 
             }
         }
         VESIC => {
-            if ctx.ffvesic == false {
+            if !ctx.ffvesic {
                 if fi == 0.0 {
                     1.0 + 0.2 * Be / Le
                 } else {
@@ -379,7 +379,7 @@ pub fn Sq(Bv: f64, Lv: f64, Be: f64, Le: f64, D: f64, C: f64, fi: f64, Vx: f64, 
             }
         }
         VESIC => {
-            if ctx.ffvesic == false {
+            if !ctx.ffvesic {
                 if fi == 0.0 {
                     1.0
                 } else {
@@ -473,7 +473,7 @@ pub fn Sy(Bv: f64, Lv: f64, Be: f64, Le: f64, C: f64, fi: f64, Vx: f64, Vy: f64,
             }
         }
         VESIC => {
-            if ctx.ffvesic == false {
+            if !ctx.ffvesic {
                 if fi == 0.0 {
                     0.0
                 } else {
@@ -539,7 +539,6 @@ pub fn Sy(Bv: f64, Lv: f64, Be: f64, Le: f64, C: f64, fi: f64, Vx: f64, Vy: f64,
 // Fattore correttivo di profondità
 pub fn Dc(D: f64, Bv: f64, Lv: f64, Be: f64, fi: f64, teoria: i32, prof: bool, ctx: &CalcContext) -> f64 {
     let mut Bv = Bv;
-    let Lv = Lv;
 
     if Bv > Lv {
         Bv = Lv;
@@ -556,8 +555,8 @@ pub fn Dc(D: f64, Bv: f64, Lv: f64, Be: f64, fi: f64, teoria: i32, prof: bool, c
         }
         BRINCH70 => {
             if fi == 0.0 {
-                if prof == false {
-                    if ctx.profBH == false {
+                if !prof {
+                    if !ctx.profBH {
                         0.4 * K(D, Be)
                     } else {
                         0.4 * K(D, Bv)
@@ -572,7 +571,7 @@ pub fn Dc(D: f64, Bv: f64, Lv: f64, Be: f64, fi: f64, teoria: i32, prof: bool, c
         }
         VESIC => {
             if fi == 0.0 {
-                if prof == false {
+                if !prof {
                     1.0 + 0.4 * K(D, Bv)
                 } else {
                     1.0
@@ -620,7 +619,6 @@ pub fn Dc(D: f64, Bv: f64, Lv: f64, Be: f64, fi: f64, teoria: i32, prof: bool, c
 // Fattore correttivo di profondità
 pub fn Dq(D: f64, Bv: f64, Lv: f64, Be: f64, fi: f64, teoria: i32, prof: bool, ctx: &CalcContext) -> f64 {
     let mut Bv = Bv;
-    let Lv = Lv;
 
     if Bv > Lv {
         Bv = Lv;
@@ -639,7 +637,7 @@ pub fn Dq(D: f64, Bv: f64, Lv: f64, Be: f64, fi: f64, teoria: i32, prof: bool, c
             if fi == 0.0 {
                 1.0
             } else {
-                if ctx.profBH == false {
+                if !ctx.profBH {
                     1.0 + 2.0 * K(D, Be) * (1.0 - fi.sin()).powi(2) * fi.tan()
                 } else {
                     1.0 + 2.0 * K(D, Bv) * (1.0 - fi.sin()).powi(2) * fi.tan()
@@ -676,7 +674,6 @@ pub fn Dq(D: f64, Bv: f64, Lv: f64, Be: f64, fi: f64, teoria: i32, prof: bool, c
 // Fattore correttivo di profondità
 pub fn Dy(D: f64, Bv: f64, Lv: f64, fi: f64, teoria: i32, prof: bool) -> f64 {
     let mut Bv = Bv;
-    let Lv = Lv;
 
     if Bv > Lv {
         Bv = Lv;

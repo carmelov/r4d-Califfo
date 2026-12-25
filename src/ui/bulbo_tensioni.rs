@@ -47,6 +47,138 @@ fn verticale_color(idx: usize) -> Color32 {
     PAL[idx % PAL.len()]
 }
 
+/// Cache della griglia di sovratensioni verticali (Boussinesq / trapezoidale).
+/// Ricomputa solo quando i parametri di input cambiano (pan, zoom, geometria, carichi).
+#[derive(Debug, Clone, Default)]
+pub struct BulboGridCache {
+    pub grid: Vec<Vec<f64>>,
+    pub xs: Vec<f64>,
+    pub zs: Vec<f64>,
+    pub nx: usize,
+    pub nz: usize,
+    pub x_min: f64,
+    pub x_max: f64,
+    pub z_min: f64,
+    pub z_max: f64,
+    pub q_fond: f64,
+    pub d_fond: f64,
+    pub q_ref: f64,
+    // Fingerprint dei parametri di input per validare la cache
+    fingerprint: u64,
+    pub valid: bool,
+}
+
+/// Calcola un fingerprint univoco dei parametri che influenzano la griglia.
+/// Se il fingerprint non cambia, la griglia non viene ricalcolata.
+fn compute_grid_fingerprint(
+    x_min: f64, x_max: f64, z_min: f64, z_max: f64,
+    nx: usize, nz: usize, q_fond: f64, d_fond: f64, q_ref: f64,
+    modello_piano_trap: bool, sezione_lungo_l: bool,
+    b1: f64, l1: f64, carichi_extra: &[CaricoTrapezoidale; 4],
+) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    x_min.to_bits().hash(&mut hasher);
+    x_max.to_bits().hash(&mut hasher);
+    z_min.to_bits().hash(&mut hasher);
+    z_max.to_bits().hash(&mut hasher);
+    nx.hash(&mut hasher);
+    nz.hash(&mut hasher);
+    q_fond.to_bits().hash(&mut hasher);
+    d_fond.to_bits().hash(&mut hasher);
+    q_ref.to_bits().hash(&mut hasher);
+    modello_piano_trap.hash(&mut hasher);
+    sezione_lungo_l.hash(&mut hasher);
+    b1.to_bits().hash(&mut hasher);
+    l1.to_bits().hash(&mut hasher);
+    for c in carichi_extra {
+        c.attivo.hash(&mut hasher);
+        c.xi.to_bits().hash(&mut hasher);
+        c.xf.to_bits().hash(&mut hasher);
+        c.yi.to_bits().hash(&mut hasher);
+        c.yf.to_bits().hash(&mut hasher);
+        c.qi.to_bits().hash(&mut hasher);
+        c.qf.to_bits().hash(&mut hasher);
+        c.zo.to_bits().hash(&mut hasher);
+    }
+    hasher.finish()
+}
+
+/// Restituisce la griglia calcolata, ricalcolandola solo se i parametri sono cambiati.
+/// Prende in input i parametri di stato già estratti per evitare conflitti di borrow checker.
+pub fn get_or_compute_grid(
+    cache: &mut BulboGridCache,
+    modello_piano_trap: bool,
+    sezione_lungo_l: bool,
+    b1: f64,
+    l1: f64,
+    carichi_extra: &[CaricoTrapezoidale; 4],
+    x_min: f64, x_max: f64, z_min: f64, z_max: f64,
+    nx: usize, nz: usize, q_fond: f64, d_fond: f64, q_ref: f64,
+) {
+    let fp = compute_grid_fingerprint(
+        x_min, x_max, z_min, z_max, nx, nz, q_fond, d_fond, q_ref,
+        modello_piano_trap, sezione_lungo_l,
+        b1, l1, carichi_extra,
+    );
+    if cache.valid && cache.fingerprint == fp {
+        return;
+    }
+    // Ricalcola la griglia
+    cache.nx = nx;
+    cache.nz = nz;
+    cache.x_min = x_min;
+    cache.x_max = x_max;
+    cache.z_min = z_min;
+    cache.z_max = z_max;
+    cache.q_fond = q_fond;
+    cache.d_fond = d_fond;
+    cache.q_ref = q_ref;
+    cache.xs = (0..nx).map(|i| x_min + (x_max - x_min) * (i as f64) / ((nx - 1) as f64)).collect();
+    cache.zs = (0..nz).map(|j| z_min + (z_max - z_min) * (j as f64) / ((nz - 1) as f64)).collect();
+    cache.grid = vec![vec![0.0_f64; nx]; nz];
+    for j in 0..nz {
+        for i in 0..nx {
+            // Calcola la sovratensione verticale in (x, y, z) usando il modello scelto
+            let x_cm = cache.xs[i];
+            let z_from_pc = cache.zs[j];
+            let z_base = z_from_pc - d_fond;
+            let mut sig = if z_base >= 0.0 {
+                if modello_piano_trap {
+                    let s_c = if sezione_lungo_l { 0.0 } else { x_cm };
+                    let w_s = if sezione_lungo_l { l1 } else { b1 };
+                    sigmaz_q_trap(s_c, z_from_pc, -0.5 * w_s, 0.5 * w_s, q_fond, q_fond, d_fond)
+                } else {
+                    boussinesq_rect_stress(x_cm, 0.0, z_base, -0.5 * b1, 0.5 * b1, -0.5 * l1, 0.5 * l1, q_fond)
+                }
+            } else {
+                0.0
+            };
+
+            for c in carichi_extra {
+                if !c.attivo || z_from_pc < c.zo { continue; }
+                if modello_piano_trap {
+                    let (s_c, c1, c2) = if sezione_lungo_l { (0.0, c.yi, c.yf) } else { (x_cm, c.xi, c.xf) };
+                    sig += sigmaz_q_trap(s_c, z_from_pc, c1, c2, c.qi, c.qf, c.zo);
+                } else {
+                    // Modello 3D rettangolare con dimensioni indipendenti [xi, xf] x [yi, yf]
+                    sig += boussinesq_rect_stress(x_cm, 0.0, z_from_pc - c.zo, c.xi, c.xf, c.yi, c.yf, 0.5 * (c.qi + c.qf));
+                }
+            }
+            cache.grid[j][i] = sig;
+        }
+    }
+    cache.fingerprint = fp;
+    cache.valid = true;
+}
+
+/// Invalida la cache (da chiamare quando cambiano i parametri di input).
+pub fn invalidate_grid_cache(cache: &mut BulboGridCache) {
+    cache.valid = false;
+}
+
+
+
 #[derive(Debug, Clone)]
 pub struct BulboTensioniDialog {
     pub numcomb: usize,
@@ -77,6 +209,8 @@ pub struct BulboTensioniDialog {
     pub verticali_extra: Vec<VerticaleIndagine>,
     pub nuova_vert_x_cm: f64,
     pub nuova_vert_y_cm: f64,
+    /// Cache della griglia di sovratensioni (ricalcola solo quando i parametri cambiano)
+    pub grid_cache: BulboGridCache,
 }
 
 impl Default for BulboTensioniDialog {
@@ -110,6 +244,7 @@ impl Default for BulboTensioniDialog {
             verticali_extra: Vec::new(),
             nuova_vert_x_cm: 50.0,
             nuova_vert_y_cm: 0.0,
+            grid_cache: BulboGridCache::default(),
         }
     }
 }
@@ -853,14 +988,24 @@ q={:.*} {}", ic + 1, digp, 0.5 * (c.qi + c.qf) * fp, up), FontId::proportional(1
             };
 
             let (nx, nz) = (92usize, 72usize);
-            let xs: Vec<f64> = (0..nx).map(|i| x_min + (x_max - x_min) * (i as f64) / ((nx - 1) as f64)).collect();
-            let zs: Vec<f64> = (0..nz).map(|j| z_min + (z_max - z_min) * (j as f64) / ((nz - 1) as f64)).collect();
             let mut q_max_ref = q_fond.abs();
             for c in &state.carichi_extra { if c.attivo { q_max_ref = q_max_ref.max(c.qi.abs()).max(c.qf.abs()); } }
             let q_ref = q_max_ref.max(1e-6);
 
-            let mut grid = vec![vec![0.0_f64; nx]; nz];
-            for j in 0..nz { for i in 0..nx { grid[j][i] = state.calcola_dsigma(xs[i], zs[j], d_fond, q_fond); } }
+            // Usa la cache della griglia (ricalcola solo se i parametri sono cambiati)
+            get_or_compute_grid(
+                &mut state.grid_cache,
+                state.modello_piano_trap,
+                state.sezione_lungo_l,
+                state.b1,
+                state.l1,
+                &state.carichi_extra,
+                x_min, x_max, z_min, z_max,
+                nx, nz, q_fond, d_fond, q_ref,
+            );
+            let grid = &state.grid_cache.grid;
+            let xs = &state.grid_cache.xs;
+            let zs = &state.grid_cache.zs;
 
             let p_clip = painter.with_clip_rect(plot);
             if state.mostra_mappa_colori {
@@ -875,7 +1020,7 @@ q={:.*} {}", ic + 1, digp, 0.5 * (c.qi + c.qf) * fp, up), FontId::proportional(1
                 let nl = state.n_livelli.max(1);
                 for k in 1..=nl {
                     let frac = (k as f64) / ((nl + 1) as f64);
-                    let segs = marching_squares_segments(&grid, &xs, &zs, frac * q_ref);
+                    let segs = marching_squares_segments(grid, xs, zs, frac * q_ref);
                     let strk = Stroke::new(if k % 2 == 0 { 1.15_f32 } else { 0.75_f32 }, Color32::from_rgb(25, 25, 25));
                     for (idx_s, &(a, b)) in segs.iter().enumerate() {
                         let (pa, pb) = (to_px(a.0, a.1), to_px(b.0, b.1));
@@ -967,10 +1112,10 @@ q={:.*} {}", ic + 1, digp, 0.5 * (c.qi + c.qf) * fp, up), FontId::proportional(1
             let mut riep_v = Vec::new();
             for (vi, (vn, vx, vy, vc)) in lista_verticali.iter().enumerate() {
                 let mut prev_pt: Option<Pos2> = None;
-                for j in 0..nz {
-                    let ds_v = state.calcola_dsigma_xy(*vx, *vy, zs[j], d_fond, q_fond);
+                for &z_val in zs.iter() {
+                    let ds_v = state.calcola_dsigma_xy(*vx, *vy, z_val, d_fond, q_fond);
                     let u_p = (ds_v / q_ref).clamp(0.0, 1.25) as f32;
-                    let v_p = ((zs[j] - z_min) / (z_max - z_min).max(1e-6)) as f32;
+                    let v_p = ((z_val - z_min) / (z_max - z_min).max(1e-6)) as f32;
                     let cur_pt = Pos2::new(prof_rect.left() + (u_p / 1.25) * prof_rect.width(), prof_rect.top() + v_p * prof_rect.height());
                     if let Some(pp) = prev_pt { painter.line_segment([pp, cur_pt], Stroke::new(1.6_f32, *vc)); }
                     prev_pt = Some(cur_pt);

@@ -381,7 +381,7 @@ fn draw_cedimenti_grafici(
     let draw_stress_poly = |x_base: f32, y_top: f32, pts_right: Vec<Pos2>| {
         if pts_right.len() < 2 { return; }
         let mut poly = pts_right.clone();
-        let last_y = pts_right.last().unwrap().y;
+        let last_y = pts_right.last().map(|p| p.y).unwrap_or(y_top);
         poly.push(Pos2::new(x_base, last_y));
         poly.push(Pos2::new(x_base, y_top));
         p.add(Shape::Path(egui::epaint::PathShape {

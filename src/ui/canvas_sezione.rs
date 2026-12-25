@@ -8,10 +8,10 @@ impl CaliffoApp {
     pub(crate) fn section_canvas(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
             // Titoli linguette finestra grafica
-            if ui.selectable_label(self.active_canvas_tab == 0, &self.translator.tr("Sezione/Stratigrafia")).clicked() {
+            if ui.selectable_label(self.active_canvas_tab == 0, self.translator.tr("Sezione/Stratigrafia")).clicked() {
                 self.active_canvas_tab = 0;
             }
-            if ui.selectable_label(self.active_canvas_tab == 1, &self.translator.tr("Vista dall'alto")).clicked() {
+            if ui.selectable_label(self.active_canvas_tab == 1, self.translator.tr("Vista dall'alto")).clicked() {
                 self.active_canvas_tab = 1;
             }
         });
@@ -47,7 +47,7 @@ impl CaliffoApp {
         let mut n_str = 0usize;
         for i in 0..5 {
             if self.project.gf.str.h[i] > 0.0 {
-                total_h += (self.project.gf.str.h[i] as f32) / 100.0;
+                total_h += self.project.gf.str.h[i] / 100.0;
                 n_str = i + 1;
             }
         }
@@ -60,7 +60,7 @@ impl CaliffoApp {
         // Disegna i singoli strati con sfumatura rosa/beige come nel C#
         let mut cur_y = y_pc;
         for i in 0..n_str {
-            let h_m = (self.project.gf.str.h[i] as f32) / 100.0;
+            let h_m = self.project.gf.str.h[i] / 100.0;
             if h_m <= 0.0 { continue; }
             let sh = (h_m * scale).min(y_pc + terr_h - cur_y);
             let shade = (240 - (i as u8) * 10, 206 - (i as u8) * 10, 200 - (i as u8) * 10);
@@ -75,8 +75,8 @@ impl CaliffoApp {
         painter.line_segment([egui::pos2(left + 6.0, y_pc), egui::pos2(right - 6.0, y_pc)], egui::Stroke::new(2.0_f32, brown));
 
         // Fondazione
-        let b_px = ((self.project.gf.Bfond as f32) / 100.0) * scale;
-        let d_px = ((self.project.gf.Hfond as f32) / 100.0) * scale;
+        let b_px = (self.project.gf.Bfond / 100.0) * scale;
+        let d_px = (self.project.gf.Hfond / 100.0) * scale;
         let fx = left + 26.0;
         let fond_rect = egui::Rect::from_min_size(egui::pos2(fx, y_pc), egui::vec2(b_px, d_px));
         painter.rect_filled(fond_rect, 0.0, grey);
@@ -131,7 +131,7 @@ impl CaliffoApp {
         painter.add(egui::Shape::line(spir_pts, gray_pen));
 
         // Falda
-        let pfalda_m = (self.project.gf.pfalda as f32) / 100.0;
+        let pfalda_m = self.project.gf.pfalda / 100.0;
         if pfalda_m > 0.0 && pfalda_m < total_h {
             let fy = y_pc + pfalda_m * scale;
             painter.line_segment([egui::pos2(left + 6.0, fy), egui::pos2(right - 6.0, fy)], egui::Stroke::new(1.5_f32, egui::Color32::from_rgb(0, 140, 220)));
@@ -180,7 +180,7 @@ impl CaliffoApp {
                 let depth_m = (pos.y - y_pc) / scale;
                 let mut acc = 0.0_f32;
                 for i in 0..n_str {
-                    let h_m = (self.project.gf.str.h[i] as f32) / 100.0;
+                    let h_m = self.project.gf.str.h[i] / 100.0;
                     if depth_m <= acc + h_m || i == n_str - 1 {
                         let (fv, dv, _) = self.get_u(4);
                         let (fs, ds, _) = self.get_u(3);
@@ -222,8 +222,8 @@ impl CaliffoApp {
 
         painter.rect_filled(response.rect, 0.0, egui::Color32::from_rgb(250, 250, 250));
 
-        let b_m = (self.project.gf.Bfond as f32) / 100.0;
-        let l_m = (self.project.gf.Lfond as f32) / 100.0;
+        let b_m = self.project.gf.Bfond / 100.0;
+        let l_m = self.project.gf.Lfond / 100.0;
         let scale = ((response.rect.width() - 140.0) / l_m.max(0.2))
             .min((response.rect.height() - 95.0) / b_m.max(0.2))
             .clamp(15.0, 90.0);

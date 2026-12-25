@@ -2,6 +2,7 @@ use super::*;
 
 impl eframe::App for CaliffoApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        // P3: Invia il comando del titolo solo quando cambia rispetto al frame precedente.
         let nome_finestra = if self.current_file.is_empty() {
             "Nuovo.clf"
         } else {
@@ -10,34 +11,64 @@ impl eframe::App for CaliffoApp {
                 .and_then(|s| s.to_str())
                 .unwrap_or(self.current_file.as_str())
         };
-        ctx.send_viewport_cmd(egui::ViewportCommand::Title(format!("CALIFFO 2.5.6 - [{}]", nome_finestra)));
+        let nuovo_titolo = format!("CALIFFO 2.6.0 - [{}]", nome_finestra);
+        if nuovo_titolo != self.applied_title {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Title(nuovo_titolo.clone()));
+            self.applied_title = nuovo_titolo;
+        }
 
+        // P5: request_repaint nel polling dell'updater per aggiornare la UI quando cambia lo stato.
         self.updater.poll();
-        ctx.set_zoom_factor(self.ui_zoom);
-        ctx.style_mut(|s| {
-            s.interaction.tooltip_delay = 0.25;
-            s.text_styles.insert(egui::TextStyle::Small, egui::FontId::proportional(12.0));
-            s.text_styles.insert(egui::TextStyle::Body, egui::FontId::proportional(13.0));
-            s.text_styles.insert(egui::TextStyle::Button, egui::FontId::proportional(12.5));
-        });
+        if self.updater.show_dialog || matches!(self.updater.status, crate::updater::UpdateStatus::Checking | crate::updater::UpdateStatus::Downloading) {
+            ctx.request_repaint();
+        }
+
+        // P2: Applica style/visuals solo quando lo zoom cambia (one-shot), non a ogni frame.
+        let zoom_cambiato = (self.ui_zoom - self.applied_zoom).abs() > 0.001;
+        if zoom_cambiato {
+            ctx.set_zoom_factor(self.ui_zoom);
+            ctx.style_mut(|s| {
+                s.interaction.tooltip_delay = 0.25;
+                s.text_styles.insert(egui::TextStyle::Small, egui::FontId::proportional(12.0));
+                s.text_styles.insert(egui::TextStyle::Body, egui::FontId::proportional(13.0));
+                s.text_styles.insert(egui::TextStyle::Button, egui::FontId::proportional(12.5));
+            });
+            let mut visuals = egui::Visuals::light();
+            visuals.panel_fill = califfo_colors::BG_MAIN;
+            visuals.window_fill = califfo_colors::BG_PANEL;
+            visuals.extreme_bg_color = califfo_colors::INPUT_BG;
+            visuals.override_text_color = Some(califfo_colors::TEXT);
+            visuals.widgets.noninteractive.bg_fill = califfo_colors::BG_PANEL;
+            visuals.widgets.noninteractive.weak_bg_fill = califfo_colors::BG_PANEL;
+            visuals.widgets.noninteractive.bg_stroke = egui::Stroke::new(1.0_f32, califfo_colors::BORDER);
+            visuals.widgets.noninteractive.fg_stroke = egui::Stroke::new(1.0_f32, califfo_colors::TEXT);
+            visuals.widgets.inactive.weak_bg_fill = califfo_colors::BG_PANEL;
+            visuals.widgets.hovered.weak_bg_fill = califfo_colors::BG_PANEL;
+            visuals.widgets.active.weak_bg_fill = califfo_colors::BG_PANEL;
+            visuals.widgets.open.weak_bg_fill = califfo_colors::BG_PANEL;
+            visuals.selection.bg_fill = califfo_colors::BOX_AZZURRO;
+            visuals.selection.stroke = egui::Stroke::new(1.0_f32, califfo_colors::TEXT);
+            ctx.set_visuals(visuals);
+            ctx.style_mut(|s| s.spacing.scroll.bar_width = 6.0);
+            self.applied_zoom = self.ui_zoom;
+        }
+
+        // P4: Polling non-bloccante del canale di export/stampa in background.
+        // Se il job è terminato, sblocca l'interfaccia e ripete il frame per aggiornare la UI.
+        let mut export_finito = false;
+        if let Some(rx) = &self.export_rx {
+            if rx.try_recv().is_ok() {
+                export_finito = true;
+            }
+        }
+        if export_finito {
+            self.export_rx = None;
+            if let Some(c) = &self.export_ctx {
+                c.request_repaint();
+            }
+        }
+
         let modal_open = self.is_any_modal_open();
-        let mut visuals = egui::Visuals::light();
-        visuals.panel_fill = califfo_colors::BG_MAIN;
-        visuals.window_fill = califfo_colors::BG_PANEL;
-        visuals.extreme_bg_color = califfo_colors::INPUT_BG;
-        visuals.override_text_color = Some(califfo_colors::TEXT);
-        visuals.widgets.noninteractive.bg_fill = califfo_colors::BG_PANEL;
-        visuals.widgets.noninteractive.weak_bg_fill = califfo_colors::BG_PANEL;
-        visuals.widgets.noninteractive.bg_stroke = egui::Stroke::new(1.0_f32, califfo_colors::BORDER);
-        visuals.widgets.noninteractive.fg_stroke = egui::Stroke::new(1.0_f32, califfo_colors::TEXT);
-        visuals.widgets.inactive.weak_bg_fill = califfo_colors::BG_PANEL;
-        visuals.widgets.hovered.weak_bg_fill = califfo_colors::BG_PANEL;
-        visuals.widgets.active.weak_bg_fill = califfo_colors::BG_PANEL;
-        visuals.widgets.open.weak_bg_fill = califfo_colors::BG_PANEL;
-        visuals.selection.bg_fill = califfo_colors::BOX_AZZURRO;
-        visuals.selection.stroke = egui::Stroke::new(1.0_f32, califfo_colors::TEXT);
-        ctx.set_visuals(visuals);
-        ctx.style_mut(|s| s.spacing.scroll.bar_width = 6.0);
 
         if self.dirty { self.calculate(); }
 
@@ -621,19 +652,39 @@ impl eframe::App for CaliffoApp {
             let mut open = self.show_stampa_window;
             match crate::ui::stampa::show_stampa_dialog(ctx, &mut open, &mut self.stampa_dialog) {
                 StampaDialogResult::Ok => {
+                    // P4: guardia di non-rientranza — se un export è già in corso,
+                    // non avviarne un altro; la richiesta viene ignorata.
+                    if self.export_rx.is_some() {
+                        self.show_stampa_window = false;
+                    } else {
                     let nome_clf = if self.current_file.is_empty() {
-                        "Nuovo.clf"
+                        "Nuovo.clf".to_string()
                     } else {
                         std::path::Path::new(&self.current_file)
                             .file_name()
                             .and_then(|s| s.to_str())
                             .unwrap_or(self.current_file.as_str())
+                            .to_string()
                     };
-                    let rtf = crate::ui::stampa::genera_tabulato_rtf(&self.project, &self.stampa_dialog, &self.calc_ctx, nome_clf);
+                    // P4: i dialog rfd restano sul main thread; risolviamo il percorso
+                    // di output qui, prima di passare il lavoro al worker.
+                    let output_path = match self.stampa_dialog.formato {
+                        FormatoStampa::Docx => rfd::FileDialog::new().set_file_name("Relazione_Califfo.doc").save_file(),
+                        FormatoStampa::Pdf => rfd::FileDialog::new().set_file_name("Relazione_Califfo.pdf").save_file(),
+                        FormatoStampa::Stampante => None,
+                    };
+                    // P4: sposta la generazione del tabulato e la scrittura dei file su un
+                    // worker thread, così la UI non si blocca durante l'export.
+                    let project = self.project.clone();
+                    let stampa_dialog = self.stampa_dialog.clone();
+                    let calc_ctx = self.calc_ctx.clone();
+                    let (tx, rx) = std::sync::mpsc::channel();
+                    std::thread::spawn(move || {
+                    let rtf = crate::ui::stampa::genera_tabulato_rtf(&project, &stampa_dialog, &calc_ctx, &nome_clf);
                     // Setta la dimensione della pagina della sezione
-                    match self.stampa_dialog.formato {
+                    match stampa_dialog.formato {
                         FormatoStampa::Docx => {
-                            if let Some(path) = rfd::FileDialog::new().set_file_name("Relazione_Califfo.doc").save_file() {
+                            if let Some(path) = output_path {
                                 let _ = std::fs::write(&path, rtf);
                                 #[cfg(target_os = "macos")]
                                 {
@@ -648,7 +699,7 @@ impl eframe::App for CaliffoApp {
                             }
                         }
                         FormatoStampa::Pdf => {
-                            if let Some(path) = rfd::FileDialog::new().set_file_name("Relazione_Califfo.pdf").save_file() {
+                            if let Some(path) = output_path {
                                 #[cfg(target_os = "macos")]
                                 {
                                     let tmp_rtf = std::env::temp_dir().join("califfo_report.rtf");
@@ -715,7 +766,12 @@ impl eframe::App for CaliffoApp {
                             }
                         }
                     }
+                    let _ = tx.send(());
+                    });
+                    self.export_rx = Some(rx);
+                    self.export_ctx = Some(ctx.clone());
                     self.show_stampa_window = false;
+                    }
                 }
                 StampaDialogResult::Cancel => { self.show_stampa_window = false; }
                 StampaDialogResult::None => { self.show_stampa_window = open; }
@@ -758,7 +814,7 @@ impl eframe::App for CaliffoApp {
 
         if self.show_info_window {
             let mut open = self.show_info_window;
-            crate::ui::info::show_info_dialog(ctx, &mut open, "2.5.6", "Dicembre 2026");
+            crate::ui::info::show_info_dialog(ctx, &mut open, "2.6.0", "Dicembre 2026");
             self.show_info_window = open;
         }
 

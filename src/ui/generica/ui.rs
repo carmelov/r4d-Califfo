@@ -280,7 +280,8 @@ pub fn show_generica_dialog(
                     let incl_rad = if state.geo.area > 0.0 {
                         state.geo.alfa - std::f32::consts::FRAC_PI_2
                     } else {
-                        -0.7854
+                        // Valore di default: -π/4 (inclinazione di 45°)
+                        -std::f32::consts::FRAC_PI_4
                     };
                     egui::Frame::none().stroke(border).inner_margin(5.0).show(ui, |ui| {
                         ui.vertical(|ui| {

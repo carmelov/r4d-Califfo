@@ -91,9 +91,7 @@ pub fn Ic(Bv: f64, Lv: f64, Be: f64, Le: f64, C: f64, fi: f64, Vx: f64, Vy: f64,
         }
         RICHARDS => 1.0,
         ROCCIA => {
-            if fi != 0.0 && V > N + Be * Le * C / fi.tan() {
-                0.0
-            } else if Nq(fi, teoria) == 1.0 {
+            if (fi != 0.0 && V > N + Be * Le * C / fi.tan()) || Nq(fi, teoria) == 1.0 {
                 0.0
             } else {
                 let iq = Iq(Bv, Lv, Be, Le, C, fi, Vx, Vy, N, teoria, ctx);
@@ -144,9 +142,7 @@ pub fn Iq(Bv: f64, Lv: f64, Be: f64, Le: f64, C: f64, fi: f64, Vx: f64, Vy: f64,
     match teoria {
         TERZAGHI => 1.0,
         MEYERHOF => {
-            if fi == 0.0 {
-                1.0
-            } else if V == 0.0 {
+            if fi == 0.0 || V == 0.0 {
                 1.0
             } else {
                 let teta = if N != 0.0 {
@@ -207,7 +203,7 @@ pub fn Iq(Bv: f64, Lv: f64, Be: f64, Le: f64, C: f64, fi: f64, Vx: f64, Vy: f64,
                 } else {
                     (Vy / Vx).atan()
                 };
-                let (mb, ml) = if ctx.mEC7 == false {
+                let (mb, ml) = if !ctx.mEC7 {
                     ((2.0 + Be / Le) / (1.0 + Be / Le), (2.0 + Le / Be) / (1.0 + Le / Be))
                 } else {
                     ((2.0 + Bv / Lv) / (1.0 + Bv / Lv), (2.0 + Lv / Bv) / (1.0 + Lv / Bv))
@@ -366,7 +362,7 @@ pub fn Iy(Bv: f64, Lv: f64, Be: f64, Le: f64, C: f64, fi: f64, Vx: f64, Vy: f64,
                 } else {
                     (Vy / Vx).atan()
                 };
-                let (mb, ml) = if ctx.mEC7 == false {
+                let (mb, ml) = if !ctx.mEC7 {
                     ((2.0 + Be / Le) / (1.0 + Be / Le), (2.0 + Le / Be) / (1.0 + Le / Be))
                 } else {
                     ((2.0 + Bv / Lv) / (1.0 + Bv / Lv), (2.0 + Lv / Bv) / (1.0 + Lv / Bv))
@@ -591,9 +587,7 @@ pub fn Psic(Bv: f64, Lv: f64, fi: f64, C: f64, sigma: f64, Eed: f64, dr: f64, te
             }
         }
         PUNZVESIC => {
-            if fi == 0.0 {
-                1.0
-            } else if dr > 2.0 / 3.0 {
+            if fi == 0.0 || dr > 2.0 / 3.0 {
                 1.0
             } else {
                 0.0
@@ -895,13 +889,7 @@ pub fn A4(Be: f64, Le: f64, beta: f64, fi: f64, gamma: f64, teoria: i32) -> f64 
                 0.0
             }
         }
-        BRINCH61 => {
-            if beta > 0.0 && fi == 0.0 {
-                -2.0 * beta.sin() * (1.0 - 0.4 * Be / Le)
-            } else {
-                0.0
-            }
-        }
+        BRINCH61 if beta > 0.0 && fi == 0.0 => -2.0 * beta.sin() * (1.0 - 0.4 * Be / Le),
         _ => 0.0,
     }
 }
